@@ -47,6 +47,7 @@ import { GuestSignupPage } from './register/GuestSignupPage.tsx';
 import { PresentCrownPage } from './present/PresentCrownPage.tsx';
 import { AdminConsolePage } from './admin/AdminConsolePage.tsx';
 import { ChristmasCastleMagic } from './components/ChristmasCastleMagic.tsx';
+import { OpeningLabPage } from './opening/OpeningLabPage.tsx';
 
 type RouteMode =
   | 'player'
@@ -54,6 +55,7 @@ type RouteMode =
   | 'storyboard'
   | 'winners'
   | 'register'
+  | 'opening'
   | 'present'
   | 'admin';
 
@@ -62,6 +64,7 @@ function resolveRouteMode(pathname: string): RouteMode {
   if (pathname.startsWith('/storyboard')) return 'storyboard';
   if (pathname.startsWith('/winners')) return 'winners';
   if (pathname.startsWith('/register')) return 'register';
+  if (pathname.startsWith('/opening')) return 'opening';
   if (pathname.startsWith('/present')) return 'present';
   if (pathname.startsWith('/admin')) return 'admin';
   return 'player';
@@ -356,9 +359,10 @@ export function App() {
     routeMode === 'storyboard' ||
     routeMode === 'winners' ||
     routeMode === 'register' ||
+    routeMode === 'opening' ||
     routeMode === 'present';
 
-  const isGuestInviteRoute = routeMode === 'register';
+  const isGuestInviteRoute = routeMode === 'register' || routeMode === 'opening';
 
   return (
     <div
@@ -496,6 +500,8 @@ export function App() {
           />
         ) : routeMode === 'register' ? (
           <GuestSignupPage />
+        ) : routeMode === 'opening' ? (
+          <OpeningLabPage />
         ) : routeMode === 'present' ? (
           <PresentCrownPage
             settings={settings}

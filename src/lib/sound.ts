@@ -965,4 +965,107 @@ export function playCinematicSoftTouch(rising = true): void {
   scheduleWarmPianoNote(ctx, dryBus, convolver, freq, now, 0.85, 0.036);
 }
 
+/**
+ * Cinematic Royal Christmas Express Train boarding sound:
+ * - Warm multi-chime orchestral steam locomotive whistle chord (D Major 6th)
+ * - Accelerating velvet steam puffs
+ * - Sweeping cathedral strings & felted grand piano arrival cadence
+ */
+export function playChristmasTrainSound(): void {
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const dryBus = ctx.createGain();
+  dryBus.gain.setValueAtTime(0.65, now);
+  dryBus.connect(ctx.destination);
+
+  const convolver = ctx.createConvolver();
+  convolver.buffer = getCathedralReverbBuffer(ctx);
+  const wetBus = ctx.createGain();
+  wetBus.gain.setValueAtTime(0.88, now);
+  convolver.connect(wetBus);
+  wetBus.connect(ctx.destination);
+
+  // 1. Warm 3-chime steam whistle chord ("Whooo — Whoooo!")
+  const whistleFreqs = [293.66, 369.99, 440.0, 493.88]; // D4, F#4, A4, B4
+  const scheduleWhistleBlast = (startOffset: number, holdSec: number, peakGain: number) => {
+    for (const freq of whistleFreqs) {
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      const t0 = now + startOffset;
+      osc.frequency.setValueAtTime(freq * 0.985, t0);
+      osc.frequency.exponentialRampToValueAtTime(freq, t0 + 0.08);
+      osc.frequency.setValueAtTime(freq, t0 + holdSec);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.99, t0 + holdSec + 0.35);
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(1350, t0);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.linearRampToValueAtTime(peakGain, t0 + 0.07);
+      gain.gain.setValueAtTime(peakGain * 0.9, t0 + holdSec);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + holdSec + 0.45);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(dryBus);
+      gain.connect(convolver);
+
+      osc.start(t0);
+      osc.stop(t0 + holdSec + 0.5);
+    }
+  };
+
+  scheduleWhistleBlast(0.02, 0.34, 0.036);
+  scheduleWhistleBlast(0.46, 0.68, 0.042);
+
+  // 2. Gentle accelerating steam chugs (filtered noise puffs)
+  const chugOffsets = [0.05, 0.32, 0.55, 0.74, 0.9, 1.04, 1.16, 1.27];
+  chugOffsets.forEach((offset, idx) => {
+    const dur = Math.max(0.08, 0.16 - idx * 0.01);
+    const bufLen = Math.floor(ctx.sampleRate * dur);
+    const noiseBuf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+    const data = noiseBuf.getChannelData(0);
+    for (let i = 0; i < bufLen; i++) {
+      const env = Math.sin((i / bufLen) * Math.PI);
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(380 + idx * 45, now + offset);
+    filter.Q.setValueAtTime(1.8, now + offset);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.032, now + offset);
+
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(dryBus);
+    g.connect(convolver);
+    src.start(now + offset);
+  });
+
+  // 3. Sweeping Cathedral Strings & Grand Piano Boarding Fanfare
+  for (const [freq, gain] of [
+    [146.83, 0.03], // D3
+    [220.0, 0.028], // A3
+    [293.66, 0.03], // D4
+    [369.99, 0.028], // F#4
+    [587.33, 0.026], // D5
+  ] as const) {
+    scheduleSymphonyStringVoice(ctx, dryBus, convolver, freq, now + 0.5, 0.55, 0.9, 1.5, gain);
+  }
+
+  const pianoNotes = [293.66, 369.99, 440.0, 587.33, 739.99, 880.0, 1174.66];
+  pianoNotes.forEach((freq, i) => {
+    scheduleWarmPianoNote(ctx, dryBus, convolver, freq, now + 0.65 + i * 0.14, 1.8, 0.048);
+  });
+}
+
 

@@ -242,7 +242,11 @@ function InviteHero() {
    Page
    ========================================================================== */
 
-export function GuestSignupPage() {
+export function GuestSignupPage({
+  skipOpeningOverlay = false,
+}: {
+  skipOpeningOverlay?: boolean;
+} = {}) {
   const [completed, setCompleted] = useState<GuestSignupResult | null>(() => loadSavedPass());
   const [justRegistered, setJustRegistered] = useState(false);
 
@@ -362,7 +366,7 @@ export function GuestSignupPage() {
 
   return (
     <div className="rg">
-      <ChristmasCastleMagic variant="register" />
+      {!skipOpeningOverlay && <ChristmasCastleMagic variant="register" />}
       <BrandBar />
 
       {completed ? (
