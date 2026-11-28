@@ -605,7 +605,7 @@ export function WinnerPass({
                     <span className="vip-invitation__badge">
                       <span>{KING_OF_GLORY_INVITE.tagline}</span>
                     </span>
-                    <span className="vip-invitation__free-tag">Christmas Eve · Free Entry</span>
+                    <span className="vip-invitation__free-tag">Free Entry</span>
                   </div>
 
                   <div className="vip-invitation__manger-row" aria-hidden="true">
@@ -614,7 +614,7 @@ export function WinnerPass({
 
                   <h2 className="vip-invitation__title">Come celebrate Christmas with us</h2>
                   <p className="vip-invitation__subtitle">
-                    You’re warmly invited to a Christmas Eve evening with us. Bring your loved ones — we’ll
+                    You’re warmly invited to a Christmas Celebration evening with us. Bring your loved ones — we’ll
                     save a place for you!
                   </p>
 
@@ -634,7 +634,7 @@ export function WinnerPass({
                       </dt>
                       <dd>
                         <strong>{dateText}</strong>
-                        <span>Christmas Eve</span>
+                        <span>Christmas Celebration</span>
                       </dd>
                     </div>
 
@@ -693,7 +693,7 @@ export function WinnerPass({
                 <TimerClockIcon size={13} />
                 <span>
                   {countdown.state === 'upcoming'
-                    ? 'Christmas Eve In'
+                    ? 'Celebration In'
                     : countdown.state === 'live'
                       ? 'Happening Live Now!'
                       : 'Christmas Celebration'}

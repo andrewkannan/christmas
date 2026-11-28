@@ -270,7 +270,7 @@ export function PhoneCallPropDialog({
           ) : (
             <div className="sb-lockscreen-stage">
               <div className="sb-lockscreen-clock" aria-hidden="true">
-                <span className="sb-lockscreen-date">Christmas Eve · Johor Bahru</span>
+                <span className="sb-lockscreen-date">Christmas Celebration · Johor Bahru</span>
                 <span className="sb-lockscreen-time">7:30</span>
               </div>
 

@@ -171,7 +171,7 @@ export function ChristmasCastleMagic({ variant = 'arcade' }: ChristmasCastleMagi
                   height="54"
                   className="royal-envelope__rising-crest"
                 />
-                <span className="royal-envelope__rising-label">Christmas Eve Invitation</span>
+                <span className="royal-envelope__rising-label">Christmas Celebration</span>
               </div>
             </div>
 

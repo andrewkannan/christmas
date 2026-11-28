@@ -167,7 +167,7 @@ function EventFacts({ variant }: { variant: 'hero' | 'ticket' }) {
         </dt>
         <dd>
           <strong>{KING_OF_GLORY_INVITE.dateLabel}</strong>
-          <span>Christmas Eve</span>
+          <span>Christmas Celebration</span>
         </dd>
       </div>
       <div className="rg-facts__row">
@@ -226,7 +226,7 @@ function InviteHero() {
               Come celebrate Christmas with us
             </h1>
             <p className="rg-hero__lead">
-              You’re warmly invited to a Christmas Eve evening with us. Bring your loved ones — we’ll save
+              You’re warmly invited to a Christmas Celebration evening with us. Bring your loved ones — we’ll save
               seats for all of you.
             </p>
             <EventFacts variant="hero" />
@@ -593,7 +593,7 @@ function GuestDone({ pass, justRegistered = false, headingRef, onRegisterAnother
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'cccjb-christmas-eve.ics';
+      a.download = 'cccjb-christmas-celebration.ics';
       document.body.append(a);
       a.click();
       a.remove();
@@ -624,7 +624,7 @@ function GuestDone({ pass, justRegistered = false, headingRef, onRegisterAnother
                   <span>You’re in, {pass.guestName}!</span>
                 </h2>
                 <p className="rg-ticket__lead">
-                  We’ve saved <strong>{seatsLabel(pass.seats)}</strong> for you. See you on Christmas Eve!
+                  We’ve saved <strong>{seatsLabel(pass.seats)}</strong> for you. See you at our Christmas Celebration!
                 </p>
                 <EventFacts variant="ticket" />
               </div>

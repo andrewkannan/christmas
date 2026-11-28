@@ -293,7 +293,7 @@ function paintTicketCanvas(params: {
   // Warm Invitation Lead
   ctx.fillStyle = '#fde68a';
   ctx.font = `600 24px ${sansFont}`;
-  ctx.fillText('You’re warmly invited to a Christmas Eve evening with us.', 540, paperY + 350);
+  ctx.fillText('You’re warmly invited to a Christmas Celebration evening with us.', 540, paperY + 350);
 
   // Greatest Gift Promise Ribbon inside Hero
   const promiseY = paperY + 435;
@@ -333,7 +333,7 @@ function paintTicketCanvas(params: {
   // Date & Time
   ctx.fillStyle = '#8b5e14';
   ctx.font = `800 20px ${sansFont}`;
-  ctx.fillText('CHRISTMAS EVE · DATE & TIME', 540, divY + 54);
+  ctx.fillText('CHRISTMAS CELEBRATION · DATE & TIME', 540, divY + 54);
 
   ctx.fillStyle = '#2a1810';
   ctx.font = `800 35px ${sansFont}`;

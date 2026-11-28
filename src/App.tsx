@@ -84,7 +84,7 @@ import {
 const FALLBACK_SETTINGS: EventSettings = {
   churchName: 'CCC JB Bilingual',
   eventTitle: 'Jesus, the King of Glory · Christmas Celebration',
-  eventSubtitle: 'You’re warmly invited to a Christmas Eve evening with us.',
+  eventSubtitle: 'You’re warmly invited to a Christmas Celebration evening with us.',
   eventDateIso: '2026-12-24T19:30',
   timezoneOffset: '+08:00',
   durationMinutes: 120,
