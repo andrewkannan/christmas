@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { KING_OF_GLORY_INVITE } from '../invite/kingOfGloryInvite.ts';
 import { playPalaceDoorSound, triggerHaptic } from '../lib/sound.ts';
 
 interface ChristmasCastleMagicProps {
@@ -28,19 +29,14 @@ function DoorCornerFiligree({ className }: { className: string }) {
 }
 
 /**
- * Clean, wordless Full-Screen 3D Royal Palace Double Doors covering 100% of the viewport.
- * - Zero text or overlays — only the grand carved doors, outer gold hinges, 3D door thickness,
- *   and continuously shining 24k Gold Door Knobs that invite the guest to tap.
- * - On tap/click:
- *   1. Plays the multi-layered King's Palace Door & Royal Brass Fanfare sound effect.
- *   2. The 24k gold door knobs turn (0ms -> 320ms).
- *   3. The heavy palace doors pivot slowly and majestically on their outer hinges in true 3D
- *      perspective (2.25s swing with visible 3D door thickness and foreshortening, never sliding)
- *      revealing pure clean white (#ffffff) shining behind the doors.
- *   4. As the doors open wide, the pure clean white light shines and immediately fades smoothly
- *      (550ms) into the page so there is no long blank white screen.
+ * Renders the entrance reveal:
+ * - For `variant="arcade"` (/): Clean, wordless Full-Screen 3D Royal Palace Double Doors with
+ *   continuously shining 24k Gold Door Knobs that swing open in 3D perspective into pure clean white.
+ * - For `variant="register"` (/register): "You have a special invitation" — a 3D Canva-themed
+ *   Christmas Invitation Postcard in the middle of the screen ("Click to Open") that unfolds
+ *   with the Royal Palace fanfare into pure clean white and smoothly fades into the registration page.
  */
-export function ChristmasCastleMagic(_props: ChristmasCastleMagicProps) {
+export function ChristmasCastleMagic({ variant = 'arcade' }: ChristmasCastleMagicProps) {
   const [phase, setPhase] = useState<DoorPhase>(() => {
     if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       return 'opened';
@@ -51,24 +47,20 @@ export function ChristmasCastleMagic(_props: ChristmasCastleMagicProps) {
   const phaseRef = useRef<DoorPhase>(phase);
   phaseRef.current = phase;
 
-  const handleOpenDoor = useCallback(() => {
+  const handleOpen = useCallback(() => {
     if (phaseRef.current !== 'closed') return;
     setPhase('opening');
     playPalaceDoorSound();
     triggerHaptic([20, 60, 35]);
   }, []);
 
-  // Choreography:
-  // - 'opening' (0ms -> 2050ms): Knobs turn (0-320ms), heavy palace doors swing open slowly in 3D perspective
-  //   (300ms -> 2550ms) with pure clean white (#ffffff) shining behind them.
-  // - 'white-fade' (2050ms -> 2600ms): As the doors reach wide open, the clean white light fades out
-  //   over just 550ms so the page appears smoothly with no lingering blank white screen.
-  // - 'opened' (2600ms): Overlay unmounts cleanly.
+  const openingDurationMs = variant === 'register' ? 1350 : 2050;
+
   useEffect(() => {
     if (phase === 'opening') {
       const t = window.setTimeout(() => {
         setPhase('white-fade');
-      }, 2050);
+      }, openingDurationMs);
       return () => window.clearTimeout(t);
     }
     if (phase === 'white-fade') {
@@ -77,32 +69,130 @@ export function ChristmasCastleMagic(_props: ChristmasCastleMagicProps) {
       }, 550);
       return () => window.clearTimeout(t);
     }
-  }, [phase]);
+  }, [phase, openingDurationMs]);
 
-  // Allow Enter / Space / Escape keyboard users to open the door
+  // Allow Enter / Space / Escape keyboard users to open
   useEffect(() => {
     if (phase !== 'closed') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') {
         e.preventDefault();
-        handleOpenDoor();
+        handleOpen();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [phase, handleOpenDoor]);
+  }, [phase, handleOpen]);
 
   if (phase === 'opened') {
     return null;
   }
 
+  /* ==========================================================================
+     /register: "You have a special invitation" — Postcard in the Middle — Click to Open
+     ========================================================================== */
+  if (variant === 'register') {
+    return (
+      <div
+        className={`invite-postcard-overlay invite-postcard-overlay--${phase} no-print`}
+        role="button"
+        tabIndex={0}
+        aria-label="You have a special invitation — Click to open"
+        onClick={handleOpen}
+      >
+        {/* Pure Clean White (#ffffff) Light Bloom that shines as the postcard opens */}
+        <div className="invite-postcard-overlay__white-shine" aria-hidden="true" />
+
+        <div className="invite-postcard-stage" aria-hidden="true">
+          {/* Top Heading: "You have a special invitation" */}
+          <div className="invite-postcard-header">
+            <span className="invite-postcard-header__eyebrow">
+              {KING_OF_GLORY_INVITE.churchShortName} · {KING_OF_GLORY_INVITE.churchFullName}
+            </span>
+            <h2 className="invite-postcard-header__title">You have a special invitation</h2>
+          </div>
+
+          {/* Centered 3D Postage-Stamp Christmas Postcard */}
+          <div className="invite-postcard">
+            <div className="rg-stamp rg-stamp--cream invite-postcard__stamp-outer">
+              <div className="rg-stamp__paper">
+                <div className="invite-postcard__card">
+                  <div className="rg-foil-sheen" />
+                  <DoorCornerFiligree className="royal-door__filigree--tl" />
+                  <DoorCornerFiligree className="royal-door__filigree--tr" />
+                  <DoorCornerFiligree className="royal-door__filigree--bl" />
+                  <DoorCornerFiligree className="royal-door__filigree--br" />
+
+                  {/* Postcard Top Row: Tagline + Christmas Eve Postage Stamp & Postmark */}
+                  <div className="invite-postcard__top">
+                    <div className="invite-postcard__sender">
+                      <span className="invite-postcard__tag">{KING_OF_GLORY_INVITE.tagline}</span>
+                      <strong className="invite-postcard__event">{KING_OF_GLORY_INVITE.title}</strong>
+                    </div>
+
+                    <div className="invite-postcard__postage">
+                      <div className="invite-postcard__postmark">
+                        <span>CHRISTMAS EVE</span>
+                        <strong>24 DEC</strong>
+                      </div>
+                      <div className="invite-postcard__mini-stamp">
+                        <span>DEC 24</span>
+                        <strong>7:30 PM</strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Center Shining 24k Gold Wax Seal & Personal Invitation Message */}
+                  <div className="invite-postcard__center">
+                    <div className="invite-postcard__seal-wrap">
+                      <div className="royal-door__knob-halo" />
+                      <div className="invite-postcard__wax-seal">
+                        <img src="/favicon.svg" alt="" width="62" height="62" />
+                        <span className="royal-door__knob-glint" />
+                      </div>
+                      <svg className="royal-door__knob-spark" viewBox="0 0 32 32">
+                        <path
+                          d="M16 1 L18.2 12.2 L29.5 14.5 L18.2 16.8 L16 28 L13.8 16.8 L2.5 14.5 L13.8 12.2 Z"
+                          fill="#ffffff"
+                        />
+                      </svg>
+                    </div>
+
+                    <p className="invite-postcard__lead">
+                      You’re warmly invited to a Christmas Eve evening with us.
+                    </p>
+                    <p className="invite-postcard__venue">
+                      {KING_OF_GLORY_INVITE.venue.building}, {KING_OF_GLORY_INVITE.venue.floor} ·{' '}
+                      {KING_OF_GLORY_INVITE.venue.room}
+                    </p>
+                  </div>
+
+                  {/* Bottom "Click to Open" Pill */}
+                  <div className="invite-postcard__footer">
+                    <span className="invite-postcard__cta">
+                      <span className="invite-postcard__cta-spark">✨</span>
+                      <span>Click to Open</span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  /* ==========================================================================
+     / (Main Arcade): Clean, Wordless Full-Screen 3D Royal Palace Double Doors
+     ========================================================================== */
   return (
     <div
       className={`royal-door-overlay royal-door-overlay--${phase} no-print`}
       role="button"
       tabIndex={0}
       aria-label="Open palace doors"
-      onClick={handleOpenDoor}
+      onClick={handleOpen}
     >
       {/* Pure Clean White (#ffffff) Light Behind the Doors (z-index: 1, NEVER in front of the doors) */}
       <div className="royal-door-overlay__white-shine" aria-hidden="true" />
@@ -112,10 +202,7 @@ export function ChristmasCastleMagic(_props: ChristmasCastleMagicProps) {
         <div className="royal-door-stage">
           {/* ==================== LEFT FULL-HEIGHT PALACE DOOR ==================== */}
           <div className="royal-door royal-door--left">
-            {/* 3D Inner Wood/Gold Door Thickness Slab (visible as the door pivots in 3D) */}
             <div className="royal-door__thickness royal-door__thickness--left" />
-
-            {/* Dynamic 3D Depth Shading Overlay as door swings */}
             <div className="royal-door__depth-shade" />
 
             <span className="royal-door__hinge royal-door__hinge--top" />
@@ -165,10 +252,7 @@ export function ChristmasCastleMagic(_props: ChristmasCastleMagicProps) {
 
           {/* ==================== RIGHT FULL-HEIGHT PALACE DOOR ==================== */}
           <div className="royal-door royal-door--right">
-            {/* 3D Inner Wood/Gold Door Thickness Slab (visible as the door pivots in 3D) */}
             <div className="royal-door__thickness royal-door__thickness--right" />
-
-            {/* Dynamic 3D Depth Shading Overlay as door swings */}
             <div className="royal-door__depth-shade" />
 
             <span className="royal-door__hinge royal-door__hinge--top" />
