@@ -558,10 +558,10 @@ test('/register, /present, and /admin flow: guest signs up from the invitation c
 
   await page.getByRole('button', { name: 'Save my 3 seats' }).click();
 
-  // 2. Confirmation: seats, code, time, location, directions and the interactive arrival tour
+  // 2. Confirmation: seats, time, location, directions and the interactive arrival tour
   const doneHeading = page.getByRole('heading', { name: /You.re in, Mr\. & Mrs\. Rajan!/ });
   await expect(doneHeading).toBeFocused();
-  await expect(page.getByText(/^KOG-[A-Z0-9]{4,6}$/)).toBeVisible();
+  await expect(page.getByText('3 seats')).toBeVisible();
   await expect(page.getByText('Thursday, 24 December 2026')).toBeVisible();
   await expect(page.getByText('Menara Zurich, Level 8')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Directions in Google Maps' })).toHaveAttribute(

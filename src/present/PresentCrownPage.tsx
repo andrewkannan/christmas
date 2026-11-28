@@ -376,7 +376,7 @@ export function PresentCrownPage({
                     <strong>{item.soulName}</strong>
                   </div>
                   <div className="present-feed-card__sub">
-                    Invited by <strong>{item.memberName}</strong> · <code>{item.confirmationCode}</code>
+                    Invited by <strong>{item.memberName}</strong>
                   </div>
                 </li>
               ))}

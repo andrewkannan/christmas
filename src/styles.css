@@ -9943,11 +9943,7 @@ body:has(.app-shell--invite) {
 }
 
 @media (min-width: 720px) {
-  .rg-ticket { grid-template-columns: minmax(0, 1fr) minmax(13rem, 16rem); }
-  .rg-ticket__stub {
-    border-block-start: 0;
-    border-inline-start: 2px dashed rgba(138, 16, 20, 0.35);
-  }
+  .rg-ticket { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (min-width: 960px) {

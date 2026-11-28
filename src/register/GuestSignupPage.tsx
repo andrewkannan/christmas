@@ -628,13 +628,6 @@ function GuestDone({ pass, justRegistered = false, headingRef, onRegisterAnother
                 </p>
                 <EventFacts variant="ticket" />
               </div>
-
-              <div className="rg-ticket__stub">
-                <span className="rg-ticket__stub-label">Confirmation code</span>
-                <strong className="rg-ticket__code">{pass.confirmationCode}</strong>
-                <span className="rg-ticket__stub-note">Show this at the welcome desk on {venue.floor}.</span>
-                <span className="rg-ticket__seats">{seatsLabel(pass.seats)}</span>
-              </div>
             </div>
           </div>
         </div>

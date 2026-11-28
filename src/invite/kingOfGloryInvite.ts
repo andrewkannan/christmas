@@ -186,7 +186,7 @@ export function buildInviteIcsContent(confirmationCode: string, nowMs = Date.now
     `SUMMARY:${escapeIcsText(`${KING_OF_GLORY_INVITE.title} — ${KING_OF_GLORY_INVITE.tagline}`)}`,
     `LOCATION:${escapeIcsText(`${VENUE_FULL_LABEL}, ${VENUE_ADDRESS_LABEL}`)}`,
     `DESCRIPTION:${escapeIcsText(
-      `Confirmation code: ${confirmationCode}\nTake the lift to ${KING_OF_GLORY_INVITE.venue.floor}, ${KING_OF_GLORY_INVITE.venue.room}.\nDirections: ${VENUE_NAV_LINKS.googleMaps}`
+      `Take the lift to ${KING_OF_GLORY_INVITE.venue.floor}, ${KING_OF_GLORY_INVITE.venue.room}.\nDirections: ${VENUE_NAV_LINKS.googleMaps}`
     )}`,
     `GEO:${KING_OF_GLORY_INVITE.venue.lat};${KING_OF_GLORY_INVITE.venue.lng}`,
     'BEGIN:VALARM',
