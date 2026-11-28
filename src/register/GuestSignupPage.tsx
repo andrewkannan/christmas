@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import type { GuestSignupResult } from '../types.ts';
 import { submitGuestSignup } from '../lib/api.ts';
-import { playArcadeTone } from '../lib/sound.ts';
+import {
+  playCinematicConfirmationSound,
+  playCinematicSoftTouch,
+} from '../lib/sound.ts';
 import {
   KING_OF_GLORY_INVITE,
   VENUE_ADDRESS_LABEL,
@@ -292,7 +295,7 @@ export function GuestSignupPage() {
     const clamped = Math.min(MAX_SEATS, Math.max(1, next));
     setSeats(clamped);
     markInteracted('seats');
-    playArcadeTone(clamped > seats ? 'pickup' : 'tap');
+    playCinematicSoftTouch(clamped > seats);
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -325,7 +328,7 @@ export function GuestSignupPage() {
       savePass(guest);
       setJustRegistered(true);
       setCompleted(guest);
-      playArcadeTone('fanfare');
+      playCinematicConfirmationSound();
       requestIdRef.current = newRequestId();
       window.scrollTo({ top: 0, behavior: 'auto' });
       window.setTimeout(() => doneHeadingRef.current?.focus(), 50);

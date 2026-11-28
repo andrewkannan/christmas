@@ -631,13 +631,180 @@ export function playArcadeTone(kind: 'pickup' | 'star' | 'hit' | 'tap' | 'win' |
   }
 }
 
+let cathedralReverbBuffer: AudioBuffer | null = null;
+let softAirNoiseBuffer: AudioBuffer | null = null;
+
 /**
- * Synthesizes a multi-layered cinematic "King's Palace Door" sound effect synchronized with the
- * 2.5s 3D palace door opening animation:
- * 1. (0.00s - 0.26s) Heavy 24k Gold Brass Knob Turn & Royal Lock Bolt Release
- * 2. (0.22s - 2.15s) Deep Palace Oak & Bronze Hinge Swing Resonance
- * 3. (0.32s - 2.85s) Majestic Royal Brass & Cathedral Organ Herald Fanfare ("King of Glory")
- * 4. (1.40s - 2.95s) Celestial Golden Harp Glissando & Tubular Bell Shimmer as white light shines
+ * Builds a lush 2.8-second true-stereo Cathedral / Concert Hall impulse response
+ * for a Web Audio ConvolverNode so cinematic chords sound like a real orchestral score.
+ */
+function getCathedralReverbBuffer(ctx: AudioContext): AudioBuffer {
+  if (cathedralReverbBuffer && cathedralReverbBuffer.sampleRate === ctx.sampleRate) {
+    return cathedralReverbBuffer;
+  }
+  const durationSec = 2.8;
+  const length = Math.max(1, Math.floor(ctx.sampleRate * durationSec));
+  const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
+
+  for (let ch = 0; ch < 2; ch++) {
+    const data = buffer.getChannelData(ch);
+    let lp = 0;
+    for (let i = 0; i < length; i++) {
+      const t = i / ctx.sampleRate;
+      // Smooth pre-delay build-up (0 -> 45ms) + natural exponential hall decay
+      const preEnv = Math.min(1, t / 0.045);
+      const decay = Math.exp(-t * 2.15);
+      const white = Math.random() * 2 - 1;
+      // Warm one-pole low-pass damping so the hall tail is velvety, never harsh
+      lp = lp * 0.78 + white * 0.22;
+      data[i] = lp * preEnv * decay * 0.45;
+    }
+  }
+  cathedralReverbBuffer = buffer;
+  return buffer;
+}
+
+/**
+ * Builds a 2.2-second smooth pink-ish noise buffer for warm cinematic air swells.
+ */
+function getSoftAirNoiseBuffer(ctx: AudioContext): AudioBuffer {
+  if (softAirNoiseBuffer && softAirNoiseBuffer.sampleRate === ctx.sampleRate) {
+    return softAirNoiseBuffer;
+  }
+  const length = Math.max(1, Math.floor(ctx.sampleRate * 2.2));
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  let b0 = 0;
+  let b1 = 0;
+  let b2 = 0;
+  for (let i = 0; i < length; i++) {
+    const white = Math.random() * 2 - 1;
+    b0 = 0.997 * b0 + white * 0.029;
+    b1 = 0.985 * b1 + white * 0.032;
+    b2 = 0.950 * b2 + white * 0.048;
+    data[i] = (b0 + b1 + b2) * 0.35;
+  }
+  softAirNoiseBuffer = buffer;
+  return buffer;
+}
+
+/**
+ * Schedules a warm, felted Concert Grand Piano / Harp note with natural harmonic decay.
+ */
+function scheduleWarmPianoNote(
+  ctx: AudioContext,
+  dryDest: AudioNode,
+  wetDest: AudioNode,
+  freq: number,
+  when: number,
+  duration: number,
+  peakGain: number
+): void {
+  const fund = ctx.createOscillator();
+  const harm2 = ctx.createOscillator();
+  const harm3 = ctx.createOscillator();
+  const filter = ctx.createBiquadFilter();
+  const env = ctx.createGain();
+  const harm2Gain = ctx.createGain();
+  const harm3Gain = ctx.createGain();
+
+  fund.type = 'sine';
+  fund.frequency.setValueAtTime(freq, when);
+
+  harm2.type = 'sine';
+  harm2.frequency.setValueAtTime(freq * 2, when);
+  harm2Gain.gain.setValueAtTime(0.24, when);
+  harm2Gain.gain.exponentialRampToValueAtTime(0.01, when + duration * 0.65);
+
+  harm3.type = 'sine';
+  harm3.frequency.setValueAtTime(freq * 3, when);
+  harm3Gain.gain.setValueAtTime(0.07, when);
+  harm3Gain.gain.exponentialRampToValueAtTime(0.005, when + duration * 0.45);
+
+  // Felted hammer warmth filter
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(Math.min(2800, freq * 3.8), when);
+  filter.frequency.exponentialRampToValueAtTime(Math.max(420, freq * 1.3), when + duration);
+
+  env.gain.setValueAtTime(0.0001, when);
+  env.gain.linearRampToValueAtTime(peakGain, when + 0.024);
+  env.gain.exponentialRampToValueAtTime(0.0004, when + duration);
+
+  fund.connect(filter);
+  harm2.connect(harm2Gain);
+  harm2Gain.connect(filter);
+  harm3.connect(harm3Gain);
+  harm3Gain.connect(filter);
+  filter.connect(env);
+  env.connect(dryDest);
+  env.connect(wetDest);
+
+  fund.start(when);
+  harm2.start(when);
+  harm3.start(when);
+  fund.stop(when + duration + 0.05);
+  harm2.stop(when + duration + 0.05);
+  harm3.stop(when + duration + 0.05);
+}
+
+/**
+ * Schedules one lush orchestral string / cathedral choir pad voice (triple-detuned warm ensemble).
+ */
+function scheduleSymphonyStringVoice(
+  ctx: AudioContext,
+  dryDest: AudioNode,
+  wetDest: AudioNode,
+  freq: number,
+  when: number,
+  attackSec: number,
+  holdSec: number,
+  releaseSec: number,
+  peakGain: number
+): void {
+  const totalDur = attackSec + holdSec + releaseSec;
+  const filter = ctx.createBiquadFilter();
+  const env = ctx.createGain();
+
+  // Silk string low-pass filter that swells gently open and closes warmly
+  filter.type = 'lowpass';
+  filter.Q.setValueAtTime(0.7, when);
+  filter.frequency.setValueAtTime(Math.min(520, freq * 1.6), when);
+  filter.frequency.exponentialRampToValueAtTime(
+    Math.min(1850, freq * 3.6),
+    when + attackSec + holdSec * 0.4
+  );
+  filter.frequency.exponentialRampToValueAtTime(
+    Math.min(680, freq * 1.8),
+    when + totalDur
+  );
+
+  env.gain.setValueAtTime(0.0001, when);
+  env.gain.linearRampToValueAtTime(peakGain, when + attackSec);
+  env.gain.setValueAtTime(peakGain * 0.92, when + attackSec + holdSec);
+  env.gain.exponentialRampToValueAtTime(0.0003, when + totalDur);
+
+  const detunes = [-8, 0, 8];
+  for (const cents of detunes) {
+    const osc = ctx.createOscillator();
+    osc.type = cents === 0 ? 'triangle' : 'sawtooth';
+    osc.frequency.setValueAtTime(freq, when);
+    osc.detune.setValueAtTime(cents, when);
+    osc.connect(filter);
+    osc.start(when);
+    osc.stop(when + totalDur + 0.05);
+  }
+
+  filter.connect(env);
+  env.connect(dryDest);
+  env.connect(wetDest);
+}
+
+/**
+ * Synthesizes a true cinema-grade Christmas Orchestral Reveal sound effect (zero game beeps):
+ * - Routed through a 2.8-second True-Stereo Cathedral Convolution Reverb (`ConvolverNode`).
+ * - Layer 1: Deep cinematic sub-bass bloom (D1 / D2 warm sine swell) + soft velvet air whoosh as the light opens.
+ * - Layer 2: Lush 8-voice Symphony Strings & Cathedral Choir Pad in D-Major Add9 (`D2, A2, D3, F#3, A3, D4, E4, F#4`).
+ * - Layer 3: Warm Felted Concert Grand Piano motif ringing gently in the cathedral hall.
  */
 export function playPalaceDoorSound(): void {
   const ctx = ensureAudioContext();
@@ -645,174 +812,157 @@ export function playPalaceDoorSound(): void {
 
   const now = ctx.currentTime;
 
-  // Master compressor/limiter node for rich, distortion-free orchestral dynamics
-  const master = ctx.createGain();
-  master.gain.setValueAtTime(0.88, now);
-  master.connect(ctx.destination);
+  const dryBus = ctx.createGain();
+  dryBus.gain.setValueAtTime(0.62, now);
+  dryBus.connect(ctx.destination);
+
+  const convolver = ctx.createConvolver();
+  convolver.buffer = getCathedralReverbBuffer(ctx);
+  const wetBus = ctx.createGain();
+  wetBus.gain.setValueAtTime(0.85, now);
+  convolver.connect(wetBus);
+  wetBus.connect(ctx.destination);
 
   // ---------------------------------------------------------------------------
-  // 1. Heavy Brass Door Knob Turn & Lock Bolt Release (0.00s - 0.26s)
+  // 1. Warm Cinematic Sub-Bass Bloom & Velvet Air Swell (0.00s - 2.40s)
   // ---------------------------------------------------------------------------
-  const playMetallicClick = (freq: number, offset: number, dur: number, gainVal: number) => {
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(freq, now + offset);
-    osc.frequency.exponentialRampToValueAtTime(freq * 0.58, now + offset + dur);
-    g.gain.setValueAtTime(0.0001, now + offset);
-    g.gain.linearRampToValueAtTime(gainVal, now + offset + 0.006);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + offset + dur);
-    osc.connect(g);
-    g.connect(master);
-    osc.start(now + offset);
-    osc.stop(now + offset + dur + 0.01);
-  };
+  const subOsc = ctx.createOscillator();
+  const subGain = ctx.createGain();
+  subOsc.type = 'sine';
+  subOsc.frequency.setValueAtTime(73.42, now); // D2
+  subOsc.frequency.exponentialRampToValueAtTime(55.0, now + 2.2);
+  subGain.gain.setValueAtTime(0.0001, now);
+  subGain.gain.linearRampToValueAtTime(0.14, now + 0.38);
+  subGain.gain.exponentialRampToValueAtTime(0.0004, now + 2.35);
+  subOsc.connect(subGain);
+  subGain.connect(dryBus);
+  subOsc.start(now);
+  subOsc.stop(now + 2.4);
 
-  // Golden latch unclick + heavy bolt thud
-  playMetallicClick(1480, 0.0, 0.055, 0.08);
-  playMetallicClick(2240, 0.015, 0.045, 0.055);
-  playMetallicClick(980, 0.11, 0.08, 0.09);
-  playMetallicClick(142, 0.12, 0.18, 0.16);
-
-  // ---------------------------------------------------------------------------
-  // 2. Heavy Palace Doors Swinging on Bronze Hinges (0.22s - 2.15s)
-  // ---------------------------------------------------------------------------
-  const rumbleOsc = ctx.createOscillator();
-  const rumbleSub = ctx.createOscillator();
-  const rumbleFilter = ctx.createBiquadFilter();
-  const rumbleGain = ctx.createGain();
-
-  rumbleOsc.type = 'sawtooth';
-  rumbleOsc.frequency.setValueAtTime(54, now + 0.22);
-  rumbleOsc.frequency.linearRampToValueAtTime(72, now + 1.05);
-  rumbleOsc.frequency.linearRampToValueAtTime(48, now + 2.15);
-
-  rumbleSub.type = 'sine';
-  rumbleSub.frequency.setValueAtTime(42, now + 0.22);
-  rumbleSub.frequency.linearRampToValueAtTime(56, now + 1.1);
-  rumbleSub.frequency.linearRampToValueAtTime(38, now + 2.15);
-
-  rumbleFilter.type = 'lowpass';
-  rumbleFilter.frequency.setValueAtTime(135, now + 0.22);
-  rumbleFilter.frequency.linearRampToValueAtTime(210, now + 1.1);
-  rumbleFilter.frequency.linearRampToValueAtTime(95, now + 2.15);
-
-  rumbleGain.gain.setValueAtTime(0.0001, now + 0.22);
-  rumbleGain.gain.linearRampToValueAtTime(0.075, now + 0.55);
-  rumbleGain.gain.setValueAtTime(0.07, now + 1.45);
-  rumbleGain.gain.exponentialRampToValueAtTime(0.0001, now + 2.2);
-
-  rumbleOsc.connect(rumbleFilter);
-  rumbleSub.connect(rumbleFilter);
-  rumbleFilter.connect(rumbleGain);
-  rumbleGain.connect(master);
-
-  rumbleOsc.start(now + 0.22);
-  rumbleSub.start(now + 0.22);
-  rumbleOsc.stop(now + 2.25);
-  rumbleSub.stop(now + 2.25);
+  // Velvet air light-bloom whoosh
+  const airSrc = ctx.createBufferSource();
+  airSrc.buffer = getSoftAirNoiseBuffer(ctx);
+  const airFilter = ctx.createBiquadFilter();
+  airFilter.type = 'bandpass';
+  airFilter.Q.setValueAtTime(0.9, now);
+  airFilter.frequency.setValueAtTime(220, now);
+  airFilter.frequency.exponentialRampToValueAtTime(880, now + 0.95);
+  airFilter.frequency.exponentialRampToValueAtTime(280, now + 2.1);
+  const airGain = ctx.createGain();
+  airGain.gain.setValueAtTime(0.0001, now);
+  airGain.gain.linearRampToValueAtTime(0.055, now + 0.65);
+  airGain.gain.exponentialRampToValueAtTime(0.0003, now + 2.15);
+  airSrc.connect(airFilter);
+  airFilter.connect(airGain);
+  airGain.connect(dryBus);
+  airGain.connect(convolver);
+  airSrc.start(now);
+  airSrc.stop(now + 2.2);
 
   // ---------------------------------------------------------------------------
-  // 3. Royal King's Brass Ensemble & Cathedral Organ Fanfare (0.30s - 2.85s)
+  // 2. Lush Symphony Strings & Cathedral Choir Swell in D-Major Add9 (0.05s - 3.3s)
   // ---------------------------------------------------------------------------
-  const scheduleBrassVoice = (
-    freq: number,
-    startOffset: number,
-    duration: number,
-    peakGain: number,
-    detuneCents = 5
-  ) => {
-    const t0 = now + startOffset;
-    const osc1 = ctx.createOscillator();
-    const osc2 = ctx.createOscillator();
-    const filter = ctx.createBiquadFilter();
-    const env = ctx.createGain();
-
-    // Dual detuned oscillators (sawtooth + triangle) for warm royal horn timbre
-    osc1.type = 'sawtooth';
-    osc1.frequency.setValueAtTime(freq, t0);
-    osc1.detune.setValueAtTime(-detuneCents, t0);
-
-    osc2.type = 'triangle';
-    osc2.frequency.setValueAtTime(freq, t0);
-    osc2.detune.setValueAtTime(detuneCents, t0);
-
-    // Brass swell formant filter (opens brightly on attack, settles warmly)
-    filter.type = 'lowpass';
-    filter.Q.setValueAtTime(1.3, t0);
-    filter.frequency.setValueAtTime(Math.min(450, freq * 1.4), t0);
-    filter.frequency.exponentialRampToValueAtTime(Math.min(3400, freq * 5.2), t0 + 0.14);
-    filter.frequency.exponentialRampToValueAtTime(Math.min(2200, freq * 3.4), t0 + duration);
-
-    env.gain.setValueAtTime(0.0001, t0);
-    env.gain.linearRampToValueAtTime(peakGain, t0 + 0.08);
-    env.gain.setValueAtTime(peakGain * 0.92, t0 + Math.max(0.1, duration - 0.32));
-    env.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
-
-    osc1.connect(filter);
-    osc2.connect(filter);
-    filter.connect(env);
-    env.connect(master);
-
-    osc1.start(t0);
-    osc2.start(t0);
-    osc1.stop(t0 + duration + 0.04);
-    osc2.stop(t0 + duration + 0.04);
-  };
-
-  // Herald Call 1 (0.30s): Royal Fifth (G3 + D4 + G4)
-  scheduleBrassVoice(196.0, 0.30, 0.34, 0.045); // G3
-  scheduleBrassVoice(293.66, 0.30, 0.34, 0.042); // D4
-  scheduleBrassVoice(392.0, 0.30, 0.34, 0.052); // G4
-
-  // Herald Call 2 (0.62s): First Majestic C-Major Fanfare Step (C3 +C4 + E4 + G4 + C5)
-  scheduleBrassVoice(130.81, 0.62, 0.38, 0.055); // C3
-  scheduleBrassVoice(261.63, 0.62, 0.38, 0.048); // C4
-  scheduleBrassVoice(329.63, 0.62, 0.38, 0.046); // E4
-  scheduleBrassVoice(392.0, 0.62, 0.38, 0.05); // G4
-  scheduleBrassVoice(523.25, 0.62, 0.38, 0.058); // C5
-
-  // Herald Call 3 (0.98s): Uplifting Royal Subdominant / Dominant Rise (F3 + A4 + C5 + D5)
-  scheduleBrassVoice(174.61, 0.98, 0.36, 0.052); // F3
-  scheduleBrassVoice(349.23, 0.98, 0.36, 0.046); // F4
-  scheduleBrassVoice(440.0, 0.98, 0.36, 0.05); // A4
-  scheduleBrassVoice(587.33, 0.98, 0.36, 0.062); // D5
-
-  // Grand Coronation Swell (1.34s - 2.85s): Full Cathedral C-Major Chord as Doors Open Wide into White Light
-  scheduleBrassVoice(65.41, 1.34, 1.5, 0.065, 3); // C2 Deep Cathedral Pedal
-  scheduleBrassVoice(130.81, 1.34, 1.5, 0.06, 4); // C3
-  scheduleBrassVoice(196.0, 1.34, 1.5, 0.052, 5); // G3
-  scheduleBrassVoice(261.63, 1.34, 1.5, 0.052, 6); // C4
-  scheduleBrassVoice(329.63, 1.34, 1.5, 0.052, 6); // E4
-  scheduleBrassVoice(392.0, 1.34, 1.5, 0.056, 7); // G4
-  scheduleBrassVoice(523.25, 1.34, 1.5, 0.065, 7); // C5
-  scheduleBrassVoice(659.25, 1.36, 1.48, 0.068, 8); // E5
-  scheduleBrassVoice(783.99, 1.38, 1.46, 0.064, 8); // G5
-
-  // ---------------------------------------------------------------------------
-  // 4. Celestial Palace Harp Glissando & Cathedral Bell Chimes (1.42s - 2.95s)
-  // ---------------------------------------------------------------------------
-  const harpNotes = [
-    523.25, // C5
-    587.33, // D5
-    659.25, // E5
-    783.99, // G5
-    880.0, // A5
-    1046.5, // C6
-    1174.66, // D6
-    1318.51, // E6
-    1567.98, // G6
-    1760.0, // A6
-    2093.0, // C7
+  const stringVoices: ReadonlyArray<{ freq: number; gain: number; delay: number }> = [
+    { freq: 73.42, gain: 0.032, delay: 0.04 }, // D2 Cello/Contrabass
+    { freq: 110.0, gain: 0.028, delay: 0.06 }, // A2 Cello
+    { freq: 146.83, gain: 0.028, delay: 0.08 }, // D3 Viola
+    { freq: 185.0, gain: 0.025, delay: 0.10 }, // F#3 Viola
+    { freq: 220.0, gain: 0.025, delay: 0.12 }, // A3 Violin II
+    { freq: 293.66, gain: 0.026, delay: 0.15 }, // D4 Violin I
+    { freq: 329.63, gain: 0.020, delay: 0.18 }, // E4 Lush Add9 Color
+    { freq: 369.99, gain: 0.024, delay: 0.22 }, // F#4 High Strings
+    { freq: 440.0, gain: 0.022, delay: 0.26 }, // A4 Shimmer Strings
   ];
 
-  harpNotes.forEach((freq, idx) => {
-    const start = 1.42 + idx * 0.055;
-    scheduleCelestaNote(ctx, master, freq, now + start, 0.78, 'sine', 0.044);
-  });
+  for (const v of stringVoices) {
+    scheduleSymphonyStringVoice(
+      ctx,
+      dryBus,
+      convolver,
+      v.freq,
+      now + v.delay,
+      0.68, // slow cinematic swell attack
+      0.85, // lush sustain while white light blooms
+      1.45, // long cathedral decay
+      v.gain
+    );
+  }
 
-  // Resonant Cathedral Tubular Bell strike at peak white light bloom (1.98s)
-  scheduleCelestaNote(ctx, master, 1046.5, now + 1.98, 1.05, 'triangle', 0.065);
-  scheduleCelestaNote(ctx, master, 1567.98, now + 2.0, 1.0, 'sine', 0.052);
+  // ---------------------------------------------------------------------------
+  // 3. Warm Felted Concert Grand Piano Motif in the Cathedral Hall
+  // ---------------------------------------------------------------------------
+  const pianoMotif: ReadonlyArray<{ freq: number; offset: number; dur: number; gain: number }> = [
+    { freq: 293.66, offset: 0.12, dur: 1.9, gain: 0.048 }, // D4
+    { freq: 440.0, offset: 0.36, dur: 1.85, gain: 0.046 }, // A4
+    { freq: 587.33, offset: 0.64, dur: 1.95, gain: 0.052 }, // D5
+    { freq: 659.25, offset: 0.94, dur: 1.95, gain: 0.048 }, // E5
+    { freq: 739.99, offset: 1.26, dur: 2.3, gain: 0.055 }, // F#5 (warm resolution)
+    { freq: 1174.66, offset: 1.56, dur: 2.2, gain: 0.032 }, // D6 soft upper harmonic bloom
+  ];
+
+  for (const note of pianoMotif) {
+    scheduleWarmPianoNote(ctx, dryBus, convolver, note.freq, now + note.offset, note.dur, note.gain);
+  }
 }
+
+/**
+ * Warm, peaceful cinematic orchestral & concert piano chord played when a guest
+ * completes their seat reservation on `/register` (replacing arcade game fanfare).
+ */
+export function playCinematicConfirmationSound(): void {
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const dryBus = ctx.createGain();
+  dryBus.gain.setValueAtTime(0.55, now);
+  dryBus.connect(ctx.destination);
+
+  const convolver = ctx.createConvolver();
+  convolver.buffer = getCathedralReverbBuffer(ctx);
+  const wetBus = ctx.createGain();
+  wetBus.gain.setValueAtTime(0.8, now);
+  convolver.connect(wetBus);
+  wetBus.connect(ctx.destination);
+
+  // Warm D-Major Cathedral Pad
+  for (const [freq, gain] of [
+    [146.83, 0.024], // D3
+    [220.0, 0.022], // A3
+    [293.66, 0.024], // D4
+    [369.99, 0.022], // F#4
+  ] as const) {
+    scheduleSymphonyStringVoice(ctx, dryBus, convolver, freq, now, 0.42, 0.55, 1.35, gain);
+  }
+
+  // Gentle 3-note Felted Concert Piano blessing cadence
+  scheduleWarmPianoNote(ctx, dryBus, convolver, 440.0, now + 0.04, 1.5, 0.045); // A4
+  scheduleWarmPianoNote(ctx, dryBus, convolver, 587.33, now + 0.22, 1.6, 0.048); // D5
+  scheduleWarmPianoNote(ctx, dryBus, convolver, 739.99, now + 0.42, 2.0, 0.052); // F#5
+}
+
+/**
+ * Whisper-soft felted concert piano harmonic touch for `/register` seat adjustments
+ * (never a retro arcade beep).
+ */
+export function playCinematicSoftTouch(rising = true): void {
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const dryBus = ctx.createGain();
+  dryBus.gain.setValueAtTime(0.45, now);
+  dryBus.connect(ctx.destination);
+
+  const convolver = ctx.createConvolver();
+  convolver.buffer = getCathedralReverbBuffer(ctx);
+  const wetBus = ctx.createGain();
+  wetBus.gain.setValueAtTime(0.65, now);
+  convolver.connect(wetBus);
+  wetBus.connect(ctx.destination);
+
+  const freq = rising ? 587.33 : 440.0; // D5 or A4 soft felted piano harmonic
+  scheduleWarmPianoNote(ctx, dryBus, convolver, freq, now, 0.85, 0.036);
+}
+
 
