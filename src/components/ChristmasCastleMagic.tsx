@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { KING_OF_GLORY_INVITE } from '../invite/kingOfGloryInvite.ts';
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { playPalaceDoorSound, triggerHaptic } from '../lib/sound.ts';
 
 interface ChristmasCastleMagicProps {
@@ -32,9 +31,13 @@ function DoorCornerFiligree({ className }: { className: string }) {
  * Renders the entrance reveal:
  * - For `variant="arcade"` (/): Clean, wordless Full-Screen 3D Royal Palace Double Doors with
  *   continuously shining 24k Gold Door Knobs that swing open in 3D perspective into pure clean white.
- * - For `variant="register"` (/register): "You have a special invitation" — a 3D Canva-themed
- *   Christmas Invitation Postcard in the middle of the screen ("Click to Open") that unfolds
- *   with the Royal Palace fanfare into pure clean white and smoothly fades into the registration page.
+ * - For `variant="register"` (/register): A mysterious, zero-spoiler 3D Royal Velvet & Gold-Foiled
+ *   Sealed Envelope tied with 24k Gold Satin Ribbons and a glowing Wax Seal, with warm light leaking
+ *   from inside the seams. When clicked:
+ *     1. The gold satin ribbons untie and the wax seal breaks in a starburst.
+ *     2. The 3D top envelope flap hinges open (`rotateX(180deg)`).
+ *     3. A glowing golden-white card rises out of the envelope pocket and shines pure clean white (#ffffff).
+ *     4. The clean white light smoothly fades out to reveal the `/register` invitation details for the first time.
  */
 export function ChristmasCastleMagic({ variant = 'arcade' }: ChristmasCastleMagicProps) {
   const [phase, setPhase] = useState<DoorPhase>(() => {
@@ -44,6 +47,7 @@ export function ChristmasCastleMagic({ variant = 'arcade' }: ChristmasCastleMagi
     return 'closed';
   });
 
+  const [tilt, setTilt] = useState<{ rx: number; ry: number }>({ rx: 0, ry: 0 });
   const phaseRef = useRef<DoorPhase>(phase);
   phaseRef.current = phase;
 
@@ -54,7 +58,23 @@ export function ChristmasCastleMagic({ variant = 'arcade' }: ChristmasCastleMagi
     triggerHaptic([20, 60, 35]);
   }, []);
 
-  const openingDurationMs = variant === 'register' ? 1350 : 2050;
+  const handlePointerMove = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
+    if (phaseRef.current !== 'closed') return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const nx = (e.clientX - rect.left) / rect.width - 0.5;
+    const ny = (e.clientY - rect.top) / rect.height - 0.5;
+    setTilt({
+      rx: Number((-ny * 12).toFixed(2)),
+      ry: Number((nx * 14).toFixed(2)),
+    });
+  }, []);
+
+  const handlePointerLeave = useCallback(() => {
+    setTilt({ rx: 0, ry: 0 });
+  }, []);
+
+  const openingDurationMs = variant === 'register' ? 1580 : 2050;
 
   useEffect(() => {
     if (phase === 'opening') {
@@ -89,94 +109,122 @@ export function ChristmasCastleMagic({ variant = 'arcade' }: ChristmasCastleMagi
   }
 
   /* ==========================================================================
-     /register: "You have a special invitation" — Postcard in the Middle — Click to Open
+     /register: Mysterious 3D Royal Wax-Sealed & Ribbon-Tied Envelope (Zero Spoilers)
      ========================================================================== */
   if (variant === 'register') {
     return (
       <div
-        className={`invite-postcard-overlay invite-postcard-overlay--${phase} no-print`}
+        className={`royal-envelope-overlay royal-envelope-overlay--${phase} no-print`}
         role="button"
         tabIndex={0}
-        aria-label="You have a special invitation — Click to open"
+        aria-label="You have a special invitation — Tap the gold seal to open"
         onClick={handleOpen}
+        onPointerMove={handlePointerMove}
+        onPointerLeave={handlePointerLeave}
       >
-        {/* Pure Clean White (#ffffff) Light Bloom that shines as the postcard opens */}
-        <div className="invite-postcard-overlay__white-shine" aria-hidden="true" />
+        {/* Pure Clean White (#ffffff) Light Bloom that fills the screen as the inner card rises */}
+        <div className="royal-envelope-overlay__white-shine" aria-hidden="true" />
 
-        <div className="invite-postcard-stage" aria-hidden="true">
-          {/* Top Heading: "You have a special invitation" */}
-          <div className="invite-postcard-header">
-            <span className="invite-postcard-header__eyebrow">
-              {KING_OF_GLORY_INVITE.churchShortName} · {KING_OF_GLORY_INVITE.churchFullName}
-            </span>
-            <h2 className="invite-postcard-header__title">You have a special invitation</h2>
+        {/* Ambient Floating Starlight Orbs & God-Rays behind the Envelope */}
+        <div className="royal-envelope-overlay__rays" aria-hidden="true" />
+        <div className="royal-envelope-overlay__stars" aria-hidden="true">
+          <span className="env-star env-star--1" />
+          <span className="env-star env-star--2" />
+          <span className="env-star env-star--3" />
+          <span className="env-star env-star--4" />
+          <span className="env-star env-star--5" />
+          <span className="env-star env-star--6" />
+        </div>
+
+        <div className="royal-envelope-stage" aria-hidden="true">
+          {/* Top Intrigue Headline — Zero Event Spoilers! */}
+          <div className="royal-envelope-header">
+            <span className="royal-envelope-header__badge">✨ Personal Delivery For You</span>
+            <h2 className="royal-envelope-header__title">You have a special invitation</h2>
           </div>
 
-          {/* Centered 3D Postage-Stamp Christmas Postcard */}
-          <div className="invite-postcard">
-            <div className="rg-stamp rg-stamp--cream invite-postcard__stamp-outer">
-              <div className="rg-stamp__paper">
-                <div className="invite-postcard__card">
-                  <div className="rg-foil-sheen" />
-                  <DoorCornerFiligree className="royal-door__filigree--tl" />
-                  <DoorCornerFiligree className="royal-door__filigree--tr" />
-                  <DoorCornerFiligree className="royal-door__filigree--bl" />
-                  <DoorCornerFiligree className="royal-door__filigree--br" />
+          {/* 3D Interactive Royal Velvet & 24k Gold Sealed Envelope */}
+          <div
+            className="royal-envelope-3d"
+            style={
+              phase === 'closed'
+                ? {
+                    transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+                  }
+                : undefined
+            }
+          >
+            {/* Warm Golden Sanctuary Light Leaking from Inside the Envelope */}
+            <div className="royal-envelope__inner-aura" />
 
-                  {/* Postcard Top Row: Tagline + Christmas Eve Postage Stamp & Postmark */}
-                  <div className="invite-postcard__top">
-                    <div className="invite-postcard__sender">
-                      <span className="invite-postcard__tag">{KING_OF_GLORY_INVITE.tagline}</span>
-                      <strong className="invite-postcard__event">{KING_OF_GLORY_INVITE.title}</strong>
-                    </div>
+            {/* Back Pocket of the Envelope */}
+            <div className="royal-envelope__back" />
 
-                    <div className="invite-postcard__postage">
-                      <div className="invite-postcard__postmark">
-                        <span>CHRISTMAS EVE</span>
-                        <strong>24 DEC</strong>
-                      </div>
-                      <div className="invite-postcard__mini-stamp">
-                        <span>DEC 24</span>
-                        <strong>7:30 PM</strong>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Center Shining 24k Gold Wax Seal & Personal Invitation Message */}
-                  <div className="invite-postcard__center">
-                    <div className="invite-postcard__seal-wrap">
-                      <div className="royal-door__knob-halo" />
-                      <div className="invite-postcard__wax-seal">
-                        <img src="/favicon.svg" alt="" width="62" height="62" />
-                        <span className="royal-door__knob-glint" />
-                      </div>
-                      <svg className="royal-door__knob-spark" viewBox="0 0 32 32">
-                        <path
-                          d="M16 1 L18.2 12.2 L29.5 14.5 L18.2 16.8 L16 28 L13.8 16.8 L2.5 14.5 L13.8 12.2 Z"
-                          fill="#ffffff"
-                        />
-                      </svg>
-                    </div>
-
-                    <p className="invite-postcard__lead">
-                      You’re warmly invited to a Christmas Eve evening with us.
-                    </p>
-                    <p className="invite-postcard__venue">
-                      {KING_OF_GLORY_INVITE.venue.building}, {KING_OF_GLORY_INVITE.venue.floor} ·{' '}
-                      {KING_OF_GLORY_INVITE.venue.room}
-                    </p>
-                  </div>
-
-                  {/* Bottom "Click to Open" Pill */}
-                  <div className="invite-postcard__footer">
-                    <span className="invite-postcard__cta">
-                      <span className="invite-postcard__cta-spark">✨</span>
-                      <span>Click to Open</span>
-                    </span>
-                  </div>
-                </div>
+            {/* The Glowing Golden-White Invitation Card Tucked Inside (Rises Out on Click!) */}
+            <div className="royal-envelope__rising-card">
+              <div className="royal-envelope__rising-card-inner">
+                <div className="royal-envelope__rising-burst" />
+                <img
+                  src="/favicon.svg"
+                  alt=""
+                  width="54"
+                  height="54"
+                  className="royal-envelope__rising-crest"
+                />
+                <span className="royal-envelope__rising-label">Christmas Eve Invitation</span>
               </div>
             </div>
+
+            {/* Front Left, Right & Bottom Folded Envelope Flaps (Pocket Front) */}
+            <div className="royal-envelope__pocket">
+              <DoorCornerFiligree className="royal-door__filigree--bl" />
+              <DoorCornerFiligree className="royal-door__filigree--br" />
+              <div className="rg-foil-sheen" />
+
+              {/* Crossed 24k Gold Satin Ribbons (Untie & Retract on Click!) */}
+              <div className="royal-envelope__ribbon-h" />
+              <div className="royal-envelope__ribbon-v" />
+            </div>
+
+            {/* 3D Top Triangular Envelope Flap (Hinges Open 180deg on Click!) */}
+            <div className="royal-envelope__top-flap">
+              <div className="royal-envelope__top-flap-face">
+                <DoorCornerFiligree className="royal-door__filigree--tl" />
+                <DoorCornerFiligree className="royal-door__filigree--tr" />
+              </div>
+            </div>
+
+            {/* Center 3D 24k Gold Wax Seal & Rotating Starlight Ring */}
+            <div className="royal-envelope__seal-hub">
+              <div className="royal-door__knob-halo" />
+              <div className="royal-envelope__orbit-ring" />
+              <div className="royal-envelope__wax-seal">
+                <div className="royal-envelope__wax-inner">
+                  <img src="/favicon.svg" alt="" width="58" height="58" />
+                  <span className="royal-door__knob-glint" />
+                </div>
+                <svg className="royal-door__knob-spark" viewBox="0 0 32 32">
+                  <path
+                    d="M16 1 L18.2 12.2 L29.5 14.5 L18.2 16.8 L16 28 L13.8 16.8 L2.5 14.5 L13.8 12.2 Z"
+                    fill="#ffffff"
+                  />
+                </svg>
+                <svg className="royal-door__knob-spark royal-door__knob-spark--delayed" viewBox="0 0 32 32">
+                  <path
+                    d="M16 1 L18.2 12.2 L29.5 14.5 L18.2 16.8 L16 28 L13.8 16.8 L2.5 14.5 L13.8 12.2 Z"
+                    fill="#ffffff"
+                  />
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          {/* Pulsing Call-to-Action Below the Envelope */}
+          <div className="royal-envelope-footer">
+            <span className="royal-envelope-footer__cta">
+              <span className="royal-envelope-footer__pulse-dot" />
+              <span>Tap the Gold Seal to Open</span>
+            </span>
           </div>
         </div>
       </div>

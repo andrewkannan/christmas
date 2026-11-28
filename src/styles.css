@@ -10537,7 +10537,7 @@ body:has(.app-shell--invite) {
 
 @media (prefers-reduced-motion: reduce) {
   .royal-door-overlay,
-  .invite-postcard-overlay,
+  .royal-envelope-overlay,
   .rg-foil-sheen {
     display: none !important;
   }
@@ -10547,9 +10547,13 @@ body:has(.app-shell--invite) {
 }
 
 /* ==========================================================================
-   /register Entrance: "You have a special invitation" — Centered Postcard
+   /register Entrance: Mysterious 3D Royal Wax-Sealed & Ribbon-Tied Envelope
+   - Zero spoilers on the outside — creates pure curiosity and tactile wonder
+   - On click: Gold ribbons untie -> 3D top flap hinges open 180deg ->
+     Glowing inner card rises out of the pocket -> Shines pure clean white (#ffffff)
+     -> Smoothly fades into /register
    ========================================================================== */
-.invite-postcard-overlay {
+.royal-envelope-overlay {
   position: fixed;
   inset: 0;
   z-index: 200;
@@ -10563,328 +10567,457 @@ body:has(.app-shell--invite) {
   user-select: none;
   outline: none;
   background:
-    radial-gradient(circle at 50% 42%, rgba(245, 210, 123, 0.22) 0%, transparent 56%),
-    radial-gradient(circle at 50% 30%, #7c0c0f 0%, #4d0609 55%, #2b0204 100%);
+    radial-gradient(circle at 50% 48%, rgba(245, 210, 123, 0.25) 0%, transparent 52%),
+    radial-gradient(circle at 50% 35%, #6e0a0e 0%, #3d0407 58%, #1a0103 100%);
   transition: opacity 550ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
-.invite-postcard-overlay--opening {
+.royal-envelope-overlay--opening {
   pointer-events: none;
 }
 
-.invite-postcard-overlay--white-fade {
+.royal-envelope-overlay--white-fade {
   pointer-events: none;
   opacity: 0;
 }
 
-/* Pure Clean White (#ffffff) Light Bloom when Postcard Opens */
-.invite-postcard-overlay__white-shine {
+/* Pure Clean White (#ffffff) Light Bloom as the Rising Card Expands */
+.royal-envelope-overlay__white-shine {
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 10;
   pointer-events: none;
   background: #ffffff;
   opacity: 0;
-  transition: opacity 520ms cubic-bezier(0.22, 1, 0.36, 1) 760ms;
+  transition: opacity 480ms cubic-bezier(0.22, 1, 0.36, 1) 1050ms;
 }
 
-.invite-postcard-overlay--opening .invite-postcard-overlay__white-shine,
-.invite-postcard-overlay--white-fade .invite-postcard-overlay__white-shine {
+.royal-envelope-overlay--opening .royal-envelope-overlay__white-shine,
+.royal-envelope-overlay--white-fade .royal-envelope-overlay__white-shine {
   opacity: 1;
 }
 
-.invite-postcard-stage {
+/* Slowly Rotating Golden God-Rays behind the Sealed Envelope */
+.royal-envelope-overlay__rays {
+  position: absolute;
+  inset-inline-start: 50%;
+  inset-block-start: 52%;
+  inline-size: 110vmax;
+  block-size: 110vmax;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(245, 210, 123, 0.13) 0deg 12deg,
+    rgba(245, 210, 123, 0) 12deg 28deg
+  );
+  mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.45) 32%, transparent 64%);
+  -webkit-mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.45) 32%, transparent 64%);
+  pointer-events: none;
+  animation: envRaysSpin 28s linear infinite;
+}
+
+@keyframes envRaysSpin {
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+/* Floating Starlight Embers around the Envelope */
+.royal-envelope-overlay__stars {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.env-star {
+  position: absolute;
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: #fffbeb;
+  box-shadow: 0 0 12px 4px rgba(245, 210, 123, 0.85);
+  animation: knobSparkTwinkle 2.4s ease-in-out infinite;
+}
+
+.env-star--1 { inset-block-start: 18%; inset-inline-start: 18%; animation-delay: 0s; }
+.env-star--2 { inset-block-start: 24%; inset-inline-end: 16%; animation-delay: 0.6s; }
+.env-star--3 { inset-block-start: 68%; inset-inline-start: 14%; animation-delay: 1.1s; }
+.env-star--4 { inset-block-start: 72%; inset-inline-end: 18%; animation-delay: 0.3s; }
+.env-star--5 { inset-block-start: 44%; inset-inline-start: 10%; animation-delay: 1.5s; }
+.env-star--6 { inset-block-start: 48%; inset-inline-end: 10%; animation-delay: 0.9s; }
+
+.royal-envelope-stage {
   position: relative;
   z-index: 2;
-  inline-size: min(100%, 31rem);
+  inline-size: min(100%, 28.5rem);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: clamp(0.9rem, 2.4vh, 1.4rem);
-  perspective: 1100px;
+  gap: clamp(1.1rem, 2.8vh, 1.75rem);
+  perspective: 1200px;
 }
 
-.invite-postcard-header {
+/* Top Mysterious Headline (No Spoilers) */
+.royal-envelope-header {
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.35rem;
   transition: opacity 380ms ease, transform 460ms ease;
 }
 
-.invite-postcard-overlay--opening .invite-postcard-header,
-.invite-postcard-overlay--white-fade .invite-postcard-header {
+.royal-envelope-overlay--opening .royal-envelope-header,
+.royal-envelope-overlay--white-fade .royal-envelope-header {
   opacity: 0;
-  transform: translateY(-16px);
+  transform: translateY(-18px);
 }
 
-.invite-postcard-header__eyebrow {
+.royal-envelope-header__badge {
   display: inline-block;
-  padding: 0.2rem 0.78rem;
+  padding: 0.22rem 0.85rem;
   border-radius: 999px;
-  background: rgba(245, 210, 123, 0.14);
-  border: 1px solid rgba(245, 210, 123, 0.52);
+  background: rgba(245, 210, 123, 0.16);
+  border: 1px solid rgba(245, 210, 123, 0.58);
   color: #f5d27b;
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   font-weight: 800;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
+  box-shadow: 0 0 20px rgba(245, 210, 123, 0.22);
 }
 
-.invite-postcard-header__title {
+.royal-envelope-header__title {
   margin: 0;
   font-family: var(--rg-font-display);
-  font-size: clamp(1.85rem, 1.5rem + 1.8vw, 2.55rem);
+  font-size: clamp(1.95rem, 1.6rem + 1.8vw, 2.65rem);
   font-weight: 700;
-  line-height: 1.08;
-  color: #fbf6e8;
-  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+  line-height: 1.06;
+  color: #fffbeb;
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.55);
 }
 
-/* Centered 3D Postcard Card */
-.invite-postcard {
+/* ============================================================
+   3D Sealed Royal Envelope & Unfolding Parts
+   ============================================================ */
+.royal-envelope-3d {
+  position: relative;
   inline-size: 100%;
+  aspect-ratio: 16 / 11;
   transform-style: preserve-3d;
-  animation: postcardFloat 3s ease-in-out infinite;
-  transition:
-    transform 1150ms cubic-bezier(0.22, 1, 0.36, 1),
-    filter 1150ms ease;
+  transition: transform 280ms ease-out;
 }
 
-.invite-postcard:hover {
-  transform: translateY(-4px) scale(1.015);
+.royal-envelope-overlay--opening .royal-envelope-3d,
+.royal-envelope-overlay--white-fade .royal-envelope-3d {
+  transition: transform 1100ms cubic-bezier(0.22, 1, 0.36, 1) 450ms;
+  transform: translateY(14%) scale(1.18);
 }
 
-.invite-postcard-overlay--opening .invite-postcard,
-.invite-postcard-overlay--white-fade .invite-postcard {
-  animation: none;
-  transform: rotateX(16deg) scale(1.42);
-  filter: brightness(1.65);
+/* Warm Golden Light Leaking from Inside the Envelope Seams */
+.royal-envelope__inner-aura {
+  position: absolute;
+  inset: -12px;
+  border-radius: 1.25rem;
+  background: radial-gradient(
+    circle at 50% 45%,
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(254, 240, 138, 0.75) 38%,
+    rgba(245, 158, 11, 0) 72%
+  );
+  filter: blur(14px);
+  opacity: 0.75;
+  animation: knobHaloBeacon 2s ease-in-out infinite;
 }
 
-@keyframes postcardFloat {
-  0%,
-  100% {
-    transform: translateY(0) rotate(-0.6deg);
-  }
-  50% {
-    transform: translateY(-7px) rotate(0.6deg);
-  }
+.royal-envelope-overlay--opening .royal-envelope__inner-aura {
+  opacity: 1;
+  transform: scale(1.45);
+  transition: transform 800ms ease, opacity 400ms ease;
 }
 
-.invite-postcard__stamp-outer {
+/* Inside Back Wall of the Envelope Pocket */
+.royal-envelope__back {
+  position: absolute;
+  inset: 0;
+  border-radius: 0.95rem;
+  background: linear-gradient(180deg, #fffbeb 0%, #fde68a 45%, #d99b26 100%);
+  border: 2.5px solid #f5d27b;
   box-shadow:
-    0 24px 56px rgba(15, 1, 2, 0.65),
-    0 0 0 1px rgba(245, 210, 123, 0.35);
+    0 28px 65px rgba(10, 1, 2, 0.75),
+    0 0 40px rgba(245, 210, 123, 0.32);
 }
 
-.invite-postcard__card {
-  position: relative;
-  overflow: hidden;
-  padding: clamp(1.2rem, 3.5vw, 1.75rem);
-  border-radius: 0.6rem;
-  background:
-    radial-gradient(rgba(0, 0, 0, 0.08) 0.6px, transparent 1px) 0 0 / 4px 4px,
-    radial-gradient(120% 100% at 30% 0%, #9b1418 0%, #7c0c0f 55%, #5c0709 100%);
-  border: 2px solid #e9b65c;
-  box-shadow: inset 0 0 0 4px rgba(245, 210, 123, 0.16);
-  color: #fbf6e8;
-  display: flex;
-  flex-direction: column;
-  gap: 1.15rem;
-}
-
-/* Postcard Top Row: Left Sender Info + Right Postage Stamp & Postmark */
-.invite-postcard__top {
-  position: relative;
+/* Glowing Golden-White Card Tucked Inside the Envelope (Slides Upward & Expands on Click!) */
+.royal-envelope__rising-card {
+  position: absolute;
+  inset: 6% 7%;
   z-index: 2;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding-block-end: 0.85rem;
-  border-block-end: 1.5px dashed rgba(245, 210, 123, 0.42);
+  border-radius: 0.75rem;
+  background: #ffffff;
+  border: 2px solid #f5d27b;
+  box-shadow:
+    0 0 35px 10px rgba(255, 255, 255, 0.9),
+    0 0 80px 25px rgba(254, 240, 138, 0.75);
+  display: grid;
+  place-items: center;
+  transform: translateY(6%) scale(0.92);
+  opacity: 0.95;
+  transition:
+    transform 980ms cubic-bezier(0.22, 1, 0.36, 1) 520ms,
+    box-shadow 980ms ease 520ms;
 }
 
-.invite-postcard__sender {
-  display: flex;
-  flex-direction: column;
-  gap: 0.18rem;
-  text-align: start;
+.royal-envelope-overlay--opening .royal-envelope__rising-card,
+.royal-envelope-overlay--white-fade .royal-envelope__rising-card {
+  transform: translateY(-54%) scale(1.55);
+  box-shadow:
+    0 0 90px 45px #ffffff,
+    0 0 180px 90px #ffffff;
 }
 
-.invite-postcard__tag {
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #f5d27b;
-}
-
-.invite-postcard__event {
-  font-family: var(--rg-font-display);
-  font-size: clamp(1.3rem, 1.15rem + 0.8vw, 1.65rem);
-  font-weight: 700;
-  line-height: 1.08;
-  color: #fbf6e8;
-}
-
-.invite-postcard__postage {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  flex: none;
-}
-
-.invite-postcard__postmark {
-  inline-size: 3.4rem;
-  block-size: 3.4rem;
-  border-radius: 50%;
-  border: 1.5px dashed rgba(245, 210, 123, 0.72);
+.royal-envelope__rising-card-inner {
+  position: relative;
+  inline-size: calc(100% - 16px);
+  block-size: calc(100% - 16px);
+  border-radius: 0.55rem;
+  border: 1.5px solid rgba(200, 146, 42, 0.55);
+  background: radial-gradient(circle at 50% 45%, #ffffff 0%, #fffdf7 70%, #fef3c7 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  text-align: center;
-  transform: rotate(-11deg);
-  color: #f5d27b;
-}
-
-.invite-postcard__postmark span {
-  font-size: 0.44rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-}
-
-.invite-postcard__postmark strong {
-  font-size: 0.66rem;
-  font-weight: 900;
-}
-
-.invite-postcard__mini-stamp {
-  padding: 0.35rem 0.52rem;
-  border-radius: 0.35rem;
-  background: #fbf6e8;
-  color: #7c0c0f;
-  border: 2px dotted #c8922a;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  line-height: 1.1;
-}
-
-.invite-postcard__mini-stamp span {
-  font-size: 0.56rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  color: #8b5e14;
-}
-
-.invite-postcard__mini-stamp strong {
-  font-size: 0.74rem;
-  font-weight: 900;
-}
-
-/* Postcard Center: Glowing 24k Gold Wax Seal & Invitation Lead */
-.invite-postcard__center {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 0.55rem;
-  padding-block: 0.25rem;
-}
-
-.invite-postcard__seal-wrap {
-  position: relative;
-  display: grid;
-  place-items: center;
-  margin-block-end: 0.2rem;
-}
-
-.invite-postcard__wax-seal {
-  position: relative;
+  gap: 0.45rem;
   overflow: hidden;
-  inline-size: 4.5rem;
-  block-size: 4.5rem;
-  border-radius: 50%;
-  padding: 0.22rem;
-  background: linear-gradient(135deg, #ffffff 0%, #f5d27b 45%, #b47b1c 100%);
-  border: 2px solid #ffffff;
-  box-shadow:
-    0 0 0 5px rgba(255, 251, 235, 0.38),
-    0 0 30px 6px rgba(254, 240, 138, 0.88),
-    0 10px 24px rgba(0, 0, 0, 0.55);
-  display: grid;
-  place-items: center;
-  animation: doorKnobPulse 1.6s ease-in-out infinite;
-  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 380ms ease;
 }
 
-.invite-postcard-overlay--opening .invite-postcard__wax-seal {
-  animation: none;
-  transform: scale(1.45) rotate(18deg);
+.royal-envelope__rising-crest {
+  border-radius: 50%;
+  box-shadow: 0 6px 18px rgba(124, 12, 15, 0.25);
+}
+
+.royal-envelope__rising-label {
+  font-family: var(--rg-font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #7c0c0f;
+}
+
+/* Front Envelope Pocket & Gold Satin Ribbons */
+.royal-envelope__pocket {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: 0.95rem;
+  overflow: hidden;
+  background:
+    linear-gradient(148deg, rgba(155, 20, 24, 0.96) 0%, rgba(114, 10, 14, 0.98) 52%, rgba(74, 5, 8, 1) 100%);
+  border: 2.5px solid #e9b65c;
+  box-shadow:
+    inset 0 0 0 5px rgba(245, 210, 123, 0.16),
+    inset 0 12px 28px rgba(255, 251, 235, 0.18);
+  /* Envelope pocket V-cutout at the top so the rising card is visible emerging out of the pocket! */
+  clip-path: polygon(0% 0%, 50% 42%, 100% 0%, 100% 100%, 0% 100%);
+}
+
+/* Crossed 24k Gold Satin Ribbons that untie when clicked */
+.royal-envelope__ribbon-h {
+  position: absolute;
+  inset-block-start: 52%;
+  inset-inline: 0;
+  block-size: 1.35rem;
+  transform: translateY(-50%);
+  background: linear-gradient(180deg, #9e6b14 0%, #f5d27b 35%, #fffbeb 50%, #d99b26 70%, #8b5e14 100%);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+  transition: transform 420ms cubic-bezier(0.4, 0, 0.2, 1), opacity 380ms ease;
+}
+
+.royal-envelope__ribbon-v {
+  position: absolute;
+  inset-inline-start: 50%;
+  inset-block: 0;
+  inline-size: 1.35rem;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, #9e6b14 0%, #f5d27b 35%, #fffbeb 50%, #d99b26 70%, #8b5e14 100%);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+  transition: transform 420ms cubic-bezier(0.4, 0, 0.2, 1), opacity 380ms ease;
+}
+
+.royal-envelope-overlay--opening .royal-envelope__ribbon-h,
+.royal-envelope-overlay--white-fade .royal-envelope__ribbon-h {
+  transform: translateY(-50%) scaleX(0);
   opacity: 0;
 }
 
-.invite-postcard__wax-seal img {
+.royal-envelope-overlay--opening .royal-envelope__ribbon-v,
+.royal-envelope-overlay--white-fade .royal-envelope__ribbon-v {
+  transform: translateX(-50%) scaleY(0);
+  opacity: 0;
+}
+
+/* 3D Triangular Top Envelope Flap that Hinges Open 180deg on Click */
+.royal-envelope__top-flap {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  block-size: 56%;
+  z-index: 4;
+  transform-origin: 50% 0%;
+  transform-style: preserve-3d;
+  transition:
+    transform 680ms cubic-bezier(0.32, 0.08, 0.18, 1) 180ms,
+    z-index 0ms linear 480ms;
+}
+
+.royal-envelope-overlay--opening .royal-envelope__top-flap,
+.royal-envelope-overlay--white-fade .royal-envelope__top-flap {
+  transform: rotateX(180deg);
+  z-index: 1;
+}
+
+.royal-envelope__top-flap-face {
+  position: relative;
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: 0.95rem 0.95rem 0 0;
+  background: linear-gradient(180deg, #a3151a 0%, #7c0c0f 65%, #580609 100%);
+  border-block-start: 2.5px solid #f5d27b;
+  clip-path: polygon(0% 0%, 100% 0%, 50% 100%);
+  box-shadow: inset 0 -4px 12px rgba(245, 210, 123, 0.45);
+}
+
+.royal-envelope__top-flap-face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-inline: 3px solid #f5d27b;
+  clip-path: polygon(0% 0%, 100% 0%, 50% 100%);
+  pointer-events: none;
+}
+
+/* Center Glowing 24k Gold Wax Seal & Orbiting Starlight Ring */
+.royal-envelope__seal-hub {
+  position: absolute;
+  inset-block-start: 52%;
+  inset-inline-start: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 6;
+  display: grid;
+  place-items: center;
+}
+
+.royal-envelope__orbit-ring {
+  position: absolute;
+  inline-size: 6.4rem;
+  block-size: 6.4rem;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(255, 251, 235, 0.78);
+  box-shadow: 0 0 18px rgba(254, 240, 138, 0.45);
+  animation: envOrbitSpin 9s linear infinite;
+}
+
+@keyframes envOrbitSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.royal-envelope-overlay--opening .royal-envelope__orbit-ring {
+  opacity: 0;
+  transform: scale(1.6);
+  transition: opacity 260ms ease, transform 360ms ease;
+}
+
+.royal-envelope__wax-seal {
+  position: relative;
+  inline-size: 4.9rem;
+  block-size: 4.9rem;
+  border-radius: 50%;
+  padding: 0.25rem;
+  background: radial-gradient(
+    circle at 32% 28%,
+    #ffffff 0%,
+    #fffbeb 22%,
+    #fde047 50%,
+    #c8922a 78%,
+    #6b4508 100%
+  );
+  border: 2.5px solid #ffffff;
+  box-shadow:
+    0 0 0 6px rgba(255, 251, 235, 0.38),
+    0 0 36px 10px rgba(254, 240, 138, 0.92),
+    0 12px 26px rgba(0, 0, 0, 0.75);
+  display: grid;
+  place-items: center;
+  animation: doorKnobPulse 1.6s ease-in-out infinite;
+  transition:
+    transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 320ms ease;
+}
+
+.royal-envelope-overlay--opening .royal-envelope__wax-seal,
+.royal-envelope-overlay--white-fade .royal-envelope__wax-seal {
+  animation: none;
+  transform: scale(1.55) rotate(24deg);
+  opacity: 0;
+}
+
+.royal-envelope__wax-inner {
+  position: relative;
+  overflow: hidden;
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: 50%;
+}
+
+.royal-envelope__wax-inner img {
   inline-size: 100%;
   block-size: 100%;
   border-radius: 50%;
   display: block;
 }
 
-.invite-postcard__lead {
-  margin: 0;
-  font-family: var(--rg-font-display);
-  font-size: clamp(1.22rem, 1.08rem + 0.65vw, 1.5rem);
-  font-weight: 700;
-  line-height: 1.22;
-  color: #fffbeb;
-  max-inline-size: 24ch;
-}
-
-.invite-postcard__venue {
-  margin: 0;
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: #f5d27b;
-}
-
-/* Postcard Bottom: "Click to Open" Pill */
-.invite-postcard__footer {
-  position: relative;
-  z-index: 2;
+/* Bottom Call-to-Action Pill Below the Envelope */
+.royal-envelope-footer {
   display: flex;
   justify-content: center;
+  transition: opacity 280ms ease, transform 340ms ease;
 }
 
-.invite-postcard__cta {
+.royal-envelope-overlay--opening .royal-envelope-footer,
+.royal-envelope-overlay--white-fade .royal-envelope-footer {
+  opacity: 0;
+  transform: translateY(14px);
+}
+
+.royal-envelope-footer__cta {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  min-block-size: 2.85rem;
-  padding: 0.55rem 1.45rem;
+  gap: 0.55rem;
+  min-block-size: 2.95rem;
+  padding: 0.58rem 1.5rem;
   border-radius: 999px;
   border: 2px solid #ffffff;
   background: linear-gradient(135deg, #fffbeb 0%, #f5d27b 48%, #c8922a 100%);
   color: #2a1008;
-  font-size: 0.94rem;
+  font-size: 0.95rem;
   font-weight: 900;
   letter-spacing: 0.03em;
   box-shadow:
     0 0 0 4px rgba(245, 210, 123, 0.32),
-    0 8px 22px rgba(0, 0, 0, 0.45);
+    0 10px 26px rgba(0, 0, 0, 0.55);
 }
 
-.invite-postcard__cta-spark {
-  font-size: 1.05rem;
+.royal-envelope-footer__pulse-dot {
+  inline-size: 0.55rem;
+  block-size: 0.55rem;
+  border-radius: 50%;
+  background: #9b1418;
+  box-shadow: 0 0 0 4px rgba(155, 20, 24, 0.28);
+  animation: pulseDot 1.2s ease-in-out infinite;
 }
+
 
 
 
