@@ -705,6 +705,45 @@ export interface SoulRegistrationInput {
  */
 export const GUEST_SIGNUP_ZONE = 'Guest Self Sign-up';
 export const GUEST_SIGNUP_DEFAULT_INVITER = 'Self sign-up (invitation card)';
+export const MEMBER_SELF_NOTE = 'Church member seat';
+export const MEMBER_SOUL_NOTE = 'Invited soul / friend';
+
+export interface MemberReserveSoulInput {
+  name: string;
+  phone: string;
+  seats?: number;
+}
+
+export interface MemberReserveInput {
+  memberName: string;
+  memberPhone: string;
+  churchZone: string;
+  includeSelf: boolean;
+  memberSeats?: number;
+  souls: MemberReserveSoulInput[];
+  countryCode?: string;
+  clientRequestId?: string;
+}
+
+export interface MemberReservedEntry {
+  id: number;
+  name: string;
+  phone: string;
+  seats: number;
+  isSelf: boolean;
+  whatsappInviteUrl?: string;
+}
+
+export interface MemberReserveResult {
+  memberName: string;
+  memberPhone: string;
+  churchZone: string;
+  totalSeats: number;
+  memberSeats: number;
+  soulsSeats: number;
+  entries: MemberReservedEntry[];
+  createdAt: string;
+}
 
 export interface GuestSignupInput {
   guestName: string;

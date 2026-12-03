@@ -1259,6 +1259,126 @@ describe('Christmas Pocket Arcade API & Security', () => {
     const daniel = overview.body.records.find((r: { soulName: string }) => r.soulName === 'Daniel Wong');
     expect(daniel.memberName).toBe('Self sign-up (invitation card)');
   });
+
+  it('supports /reserve church member seat + multiple souls/friends batch reservation, idempotency, validation, and /admin + /present sync', async () => {
+    // Reject empty reservation (neither self nor any souls)
+    await request(app)
+      .post('/api/public/member-reserve')
+      .send({
+        memberName: 'Grace Lim',
+        memberPhone: '012-888 9900',
+        churchZone: 'Zone 1 · JB Central & City',
+        includeSelf: false,
+        souls: [],
+      })
+      .expect(400);
+
+    // Reject invalid friend phone without inserting partial rows
+    await request(app)
+      .post('/api/public/member-reserve')
+      .send({
+        memberName: 'Grace Lim',
+        memberPhone: '012-888 9900',
+        churchZone: 'Zone 1 · JB Central & City',
+        includeSelf: true,
+        memberSeats: 2,
+        souls: [{ name: 'Kevin Tan', phone: '123', seats: 1 }],
+      })
+      .expect(400);
+
+    const payload = {
+      memberName: 'Grace Lim',
+      memberPhone: '012-888 9900',
+      churchZone: 'Zone 1 · JB Central & City',
+      includeSelf: true,
+      memberSeats: 2,
+      souls: [
+        { name: 'Kevin Tan', phone: '016-555 1122', seats: 1 },
+        { name: 'Mei Ling', phone: '019-777 3344', seats: 3 },
+      ],
+      clientRequestId: 'mres-test-batch-1',
+    };
+
+    const created = await request(app).post('/api/public/member-reserve').send(payload).expect(201);
+    expect(created.body.reservation).toMatchObject({
+      memberName: 'Grace Lim',
+      churchZone: 'Zone 1 · JB Central & City',
+      totalSeats: 6,
+      memberSeats: 2,
+      soulsSeats: 4,
+    });
+    expect(created.body.reservation.entries).toHaveLength(3);
+    expect(created.body.reservation.entries[0]).toMatchObject({
+      name: 'Grace Lim',
+      seats: 2,
+      isSelf: true,
+    });
+    expect(created.body.reservation.entries[0].whatsappInviteUrl).toBeUndefined();
+    expect(created.body.reservation.entries[1]).toMatchObject({
+      name: 'Kevin Tan',
+      seats: 1,
+      isSelf: false,
+    });
+    expect(created.body.reservation.entries[1].whatsappInviteUrl).toContain('https://wa.me/60165551122');
+
+    // Retrying same clientRequestId is idempotent (no duplicate seats)
+    const retried = await request(app).post('/api/public/member-reserve').send(payload).expect(200);
+    expect(retried.body.reservation.totalSeats).toBe(6);
+    expect(retried.body.reservation.entries).toHaveLength(3);
+
+    // Souls-only follow-up reservation (includeSelf: false)
+    const friendsOnly = await request(app)
+      .post('/api/public/member-reserve')
+      .send({
+        memberName: 'Grace Lim',
+        memberPhone: '012-888 9900',
+        churchZone: 'Zone 1 · JB Central & City',
+        includeSelf: false,
+        souls: [{ name: 'Arjun Raj', phone: '017-222 4455', seats: 2 }],
+        clientRequestId: 'mres-test-batch-2',
+      })
+      .expect(201);
+    expect(friendsOnly.body.reservation).toMatchObject({
+      totalSeats: 2,
+      memberSeats: 0,
+      soulsSeats: 2,
+    });
+
+    // Live /present Crown status reflects all 8 reserved seats across 4 rows
+    const crownRes = await request(app).get('/api/public/crown-status').expect(200);
+    expect(crownRes.body).toMatchObject({
+      registeredSoulsHeadcount: 8,
+      registeredGroupsCount: 4,
+    });
+
+    // Admin overview sees both Grace's own seat and each friend/soul
+    const agent = request.agent(app);
+    await agent
+      .post('/api/team/login')
+      .set('X-Forwarded-For', '203.0.113.92')
+      .send({ pin: '7788' })
+      .expect(200);
+    const overview = await agent.get('/api/team/admin-overview').expect(200);
+    const selfRow = overview.body.records.find(
+      (r: { soulName: string; notes: string }) => r.soulName === 'Grace Lim'
+    );
+    expect(selfRow).toMatchObject({
+      memberName: 'Grace Lim',
+      memberCount: 2,
+      notes: 'Church member seat',
+      churchZone: 'Zone 1 · JB Central & City',
+    });
+    expect(selfRow.memberWhatsappUrl || '').toBe('');
+
+    const meiRow = overview.body.records.find((r: { soulName: string }) => r.soulName === 'Mei Ling');
+    expect(meiRow).toMatchObject({
+      memberName: 'Grace Lim',
+      memberCount: 3,
+      notes: 'Invited soul / friend',
+      soulNormalizedPhone: '60197773344',
+    });
+    expect(meiRow.memberWhatsappUrl).toContain('https://wa.me/60128889900');
+  });
 });
 
 

@@ -36,6 +36,9 @@ import {
   type GuestSignupResult,
   type LeadPatchInput,
   type MasterAnalyticsResponse,
+  type MemberReserveInput,
+  type MemberReserveResult,
+  type MemberReservedEntry,
   type PublicClaimResult,
   type RecentActivityItem,
   type RunFinishResult,
@@ -52,6 +55,8 @@ import {
   type VolunteerAnalyticsRow,
   GUEST_SIGNUP_DEFAULT_INVITER,
   GUEST_SIGNUP_ZONE,
+  MEMBER_SELF_NOTE,
+  MEMBER_SOUL_NOTE,
 } from '../src/types.ts';
 import {
   KING_OF_GLORY_INVITE,
@@ -59,6 +64,7 @@ import {
   VENUE_FULL_LABEL,
   VENUE_NAV_LINKS,
   buildGuestConfirmationMessage,
+  buildMemberFriendInviteMessage,
 } from '../src/invite/kingOfGloryInvite.ts';
 import { RUN_EXPIRY_MS, isPlausibleScore, type RoundEndReason } from '../src/games/rules.ts';
 import { formatBoardName } from '../src/games/boardName.ts';
@@ -2814,6 +2820,7 @@ export class ArcadeDatabase {
     const seatsLabel =
       row.member_count > 1 ? `${row.member_count} reserved VIP seats` : '1 reserved VIP seat';
     const isGuestSignup = row.church_zone === GUEST_SIGNUP_ZONE;
+    const isMemberSelfSeat = row.notes === MEMBER_SELF_NOTE;
 
     const soulMessage = isGuestSignup
       ? buildGuestConfirmationMessage({
@@ -2821,13 +2828,19 @@ export class ArcadeDatabase {
           seats: Math.max(1, Number(row.member_count) || 1),
           confirmationCode: row.confirmation_code,
         })
-      : `Hi ${row.soul_name}! 🎄✨\n\n` +
-        `${row.member_name} from *${settings.churchName}* (${row.church_zone}) has registered *${seatsLabel}* for you at *${settings.eventTitle}*!\n\n` +
-        `👑 *Reservation Code:* ${row.confirmation_code}\n` +
-        `📅 *Date & Time:* ${readableDate}\n` +
-        `📍 *Venue:* ${settings.venueName} (${settings.venueAddress})\n\n` +
-        `🕹️ Preview the Christmas Arcade & E-Invitation here:\n${guestInviteLink}\n\n` +
-        `We cannot wait to welcome you this Christmas!`;
+      : isMemberSelfSeat
+        ? `Hi ${row.soul_name}! 🎄✨\n\n` +
+          `Thank you for reserving *${seatsLabel}* for *${settings.eventTitle}* at *${settings.churchName}* (${row.church_zone})!\n\n` +
+          `📅 *Date & Time:* ${readableDate}\n` +
+          `📍 *Venue:* ${settings.venueName} (${settings.venueAddress})\n\n` +
+          `We can't wait to celebrate Christmas with you! ✨`
+        : `Hi ${row.soul_name}! 🎄✨\n\n` +
+          `${row.member_name} from *${settings.churchName}* (${row.church_zone}) has registered *${seatsLabel}* for you at *${settings.eventTitle}*!\n\n` +
+          `👑 *Reservation Code:* ${row.confirmation_code}\n` +
+          `📅 *Date & Time:* ${readableDate}\n` +
+          `📍 *Venue:* ${settings.venueName} (${settings.venueAddress})\n\n` +
+          `🕹️ Preview the Christmas Arcade & E-Invitation here:\n${guestInviteLink}\n\n` +
+          `We cannot wait to welcome you this Christmas!`;
 
     const memberMessage =
       `Hi ${row.member_name}! 👑🎄\n\n` +
@@ -2854,10 +2867,254 @@ export class ArcadeDatabase {
       notes: row.notes || '',
       createdAt: row.created_at,
       soulWhatsappUrl: `https://wa.me/${row.soul_normalized_phone}?text=${encodeURIComponent(soulMessage)}`,
-      // Guest self sign-ups have no inviting church member phone on record.
-      memberWhatsappUrl: row.member_normalized_phone
-        ? `https://wa.me/${row.member_normalized_phone}?text=${encodeURIComponent(memberMessage)}`
-        : '',
+      // Guest self sign-ups and member-self rows do not need a separate inviter WhatsApp link.
+      memberWhatsappUrl:
+        row.member_normalized_phone && !isMemberSelfSeat
+          ? `https://wa.me/${row.member_normalized_phone}?text=${encodeURIComponent(memberMessage)}`
+          : '',
+    };
+  }
+
+  /**
+   * /reserve church member seat + souls/friends batch reservation.
+   * Atomically inserts 1 row for the church member's own seat(s) (when includeSelf is true)
+   * plus 1 row per invited soul/friend into soul_registrations, so /admin, CSV export,
+   * PostgreSQL persistence, and /present Crown tracking all work out of the box.
+   */
+  createMemberReservation(
+    input: MemberReserveInput
+  ):
+    | {
+        ok: true;
+        reservation: MemberReserveResult;
+        crownStatus: CrownStatusResponse;
+        created: boolean;
+      }
+    | { ok: false; status: number; error: string } {
+    const memberName = (input.memberName || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+    if (memberName.length < 2) {
+      return {
+        ok: false,
+        status: 400,
+        error: 'Please enter your name (at least 2 characters).',
+      };
+    }
+
+    const churchZone = (input.churchZone || '').trim().slice(0, 80);
+    if (!churchZone) {
+      return {
+        ok: false,
+        status: 400,
+        error: 'Please select your Home Church Zone.',
+      };
+    }
+
+    const settings = this.getSettings();
+    const defaultCc = input.countryCode || settings.defaultCountryCode || '60';
+    const memberPhoneRaw = (input.memberPhone || '').trim().slice(0, 30);
+    const memberPhoneRes = normalizePhoneForWhatsApp(memberPhoneRaw, defaultCc);
+    if (!memberPhoneRes.valid) {
+      return {
+        ok: false,
+        status: 400,
+        error: memberPhoneRes.error || 'Please enter a valid WhatsApp / mobile number.',
+      };
+    }
+
+    const includeSelf = Boolean(input.includeSelf);
+    const maxSeats = KING_OF_GLORY_INVITE.maxSeatsPerRegistration;
+    const memberSeats = includeSelf ? Math.round(Number(input.memberSeats ?? 1)) : 0;
+    if (includeSelf && (!Number.isFinite(memberSeats) || memberSeats < 1 || memberSeats > maxSeats)) {
+      return {
+        ok: false,
+        status: 400,
+        error: `Please choose between 1 and ${maxSeats} seats for yourself.`,
+      };
+    }
+
+    const rawSouls = Array.isArray(input.souls) ? input.souls : [];
+    if (rawSouls.length > 20) {
+      return {
+        ok: false,
+        status: 400,
+        error: 'You can add up to 20 souls or friends per submission.',
+      };
+    }
+
+    interface PlannedRow {
+      clientRequestId: string;
+      soulName: string;
+      soulPhoneRaw: string;
+      soulNormalizedPhone: string;
+      seats: number;
+      notes: string;
+    }
+
+    const batchId =
+      (input.clientRequestId || '').trim().slice(0, 64) || `mres-${crypto.randomUUID()}`;
+    const plannedRows: PlannedRow[] = [];
+
+    if (includeSelf) {
+      plannedRows.push({
+        clientRequestId: `${batchId}-self`,
+        soulName: memberName,
+        soulPhoneRaw: memberPhoneRaw,
+        soulNormalizedPhone: memberPhoneRes.normalizedPhone,
+        seats: memberSeats,
+        notes: MEMBER_SELF_NOTE,
+      });
+    }
+
+    for (let i = 0; i < rawSouls.length; i++) {
+      const s = rawSouls[i];
+      const name = (s?.name || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+      const phoneRaw = (s?.phone || '').trim().slice(0, 30);
+      if (name.length < 2) {
+        return {
+          ok: false,
+          status: 400,
+          error: `Please enter the name for Soul / Friend #${i + 1} (at least 2 characters).`,
+        };
+      }
+      const phoneRes = normalizePhoneForWhatsApp(phoneRaw, defaultCc);
+      if (!phoneRes.valid) {
+        return {
+          ok: false,
+          status: 400,
+          error: `Please enter a valid mobile number for ${name}.`,
+        };
+      }
+      const seats = Math.round(Number(s?.seats ?? 1));
+      if (!Number.isFinite(seats) || seats < 1 || seats > maxSeats) {
+        return {
+          ok: false,
+          status: 400,
+          error: `Please choose between 1 and ${maxSeats} seats for ${name}.`,
+        };
+      }
+      plannedRows.push({
+        clientRequestId: `${batchId}-soul-${i}`,
+        soulName: name,
+        soulPhoneRaw: phoneRaw,
+        soulNormalizedPhone: phoneRes.normalizedPhone,
+        seats,
+        notes: MEMBER_SOUL_NOTE,
+      });
+    }
+
+    if (plannedRows.length === 0) {
+      return {
+        ok: false,
+        status: 400,
+        error: 'Please reserve your own seat or add at least one soul / friend.',
+      };
+    }
+
+    const buildResult = (rows: PersistedSoulRegistrationRow[]): MemberReserveResult => {
+      const entries: MemberReservedEntry[] = rows.map((row) => {
+        const isSelf = row.notes === MEMBER_SELF_NOTE;
+        const seats = Math.max(1, Number(row.member_count) || 1);
+        return {
+          id: row.id,
+          name: row.soul_name,
+          phone: row.soul_phone,
+          seats,
+          isSelf,
+          whatsappInviteUrl: isSelf
+            ? undefined
+            : `https://wa.me/${row.soul_normalized_phone}?text=${encodeURIComponent(
+                buildMemberFriendInviteMessage({
+                  friendName: row.soul_name,
+                  memberName: row.member_name,
+                  seats,
+                })
+              )}`,
+        };
+      });
+      const selfSeatsSum = entries.filter((e) => e.isSelf).reduce((s, e) => s + e.seats, 0);
+      const soulsSeatsSum = entries.filter((e) => !e.isSelf).reduce((s, e) => s + e.seats, 0);
+      const first = rows[0];
+      return {
+        memberName: first?.member_name || memberName,
+        memberPhone: first?.member_phone || memberPhoneRaw,
+        churchZone: first?.church_zone || churchZone,
+        totalSeats: selfSeatsSum + soulsSeatsSum,
+        memberSeats: selfSeatsSum,
+        soulsSeats: soulsSeatsSum,
+        entries,
+        createdAt: first?.created_at || new Date(this.now()).toISOString(),
+      };
+    };
+
+    // Idempotency check for flaky network retries
+    const placeholders = plannedRows.map(() => '?').join(', ');
+    const existingRows = this.db
+      .prepare(
+        `SELECT * FROM soul_registrations WHERE client_request_id IN (${placeholders}) ORDER BY id ASC`
+      )
+      .all(...plannedRows.map((r) => r.clientRequestId)) as unknown as PersistedSoulRegistrationRow[];
+
+    if (existingRows.length > 0) {
+      return {
+        ok: true,
+        reservation: buildResult(existingRows),
+        crownStatus: this.getCrownStatus(),
+        created: false,
+      };
+    }
+
+    const createdAt = new Date(this.now()).toISOString();
+    const insertedIds: number[] = [];
+
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const insertStmt = this.db.prepare(
+        `INSERT INTO soul_registrations (
+           client_request_id, confirmation_code, member_name, member_phone,
+           member_normalized_phone, church_zone, soul_name, member_count,
+           soul_phone, soul_normalized_phone, address, attended,
+           attended_at, whatsapp_sent, notes, created_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 0, '', 0, ?, ?)`
+      );
+
+      for (const row of plannedRows) {
+        const confirmationCode = this.generateUniqueSoulConfirmationCode('CROWN');
+        const info = insertStmt.run(
+          row.clientRequestId,
+          confirmationCode,
+          memberName,
+          memberPhoneRaw,
+          memberPhoneRes.normalizedPhone,
+          churchZone,
+          row.soulName,
+          row.seats,
+          row.soulPhoneRaw,
+          row.soulNormalizedPhone,
+          row.notes,
+          createdAt
+        );
+        insertedIds.push(Number(info.lastInsertRowid));
+      }
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+
+    for (const id of insertedIds) {
+      this.syncSoulRegistrationById(id);
+    }
+
+    const idPlaceholders = insertedIds.map(() => '?').join(', ');
+    const createdRows = this.db
+      .prepare(`SELECT * FROM soul_registrations WHERE id IN (${idPlaceholders}) ORDER BY id ASC`)
+      .all(...insertedIds) as unknown as PersistedSoulRegistrationRow[];
+
+    return {
+      ok: true,
+      reservation: buildResult(createdRows),
+      crownStatus: this.getCrownStatus(),
+      created: true,
     };
   }
 

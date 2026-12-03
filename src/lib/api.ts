@@ -18,6 +18,8 @@ import type {
   LeadSubmissionInput,
   LeaderboardResponse,
   MasterAnalyticsResponse,
+  MemberReserveInput,
+  MemberReserveResult,
   PublicClaimResult,
   RunFinishResult,
   SoulRegistrationInput,
@@ -388,6 +390,18 @@ export async function submitGuestSignup(
   payload: GuestSignupInput
 ): Promise<{ guest: GuestSignupResult }> {
   const res = await fetch('/api/public/guest-signup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return parseJsonOrThrow(res);
+}
+
+/** /reserve church member seat + souls/friends batch reservation. */
+export async function submitMemberReservation(
+  payload: MemberReserveInput
+): Promise<{ reservation: MemberReserveResult; crownStatus: CrownStatusResponse }> {
+  const res = await fetch('/api/public/member-reserve', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),

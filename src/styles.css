@@ -12468,6 +12468,428 @@ body:has(.app-shell--invite) {
   white-space: nowrap;
 }
 
+/* ==========================================================================
+   /reserve — Church Member Seat & Souls Reservation Page (.mr-*)
+   ========================================================================== */
+
+.mr-crown-meter {
+  margin-block-start: 0.55rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.95rem;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(233, 182, 92, 0.42);
+  display: grid;
+  gap: 0.45rem;
+}
+
+.mr-crown-meter__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+}
+
+.mr-crown-meter__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--rg-gold);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.mr-crown-meter__count {
+  color: #fff8eb;
+  font-weight: 700;
+}
+
+.mr-crown-meter__track {
+  inline-size: 100%;
+  block-size: 0.5rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.mr-crown-meter__fill {
+  block-size: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e9b65c 0%, #fff3c4 100%);
+  transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mr-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 0.95rem;
+  min-inline-size: 0;
+}
+
+.mr-legend {
+  padding: 0;
+  margin-block-end: 0.25rem;
+  font-family: var(--rg-serif);
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: var(--rg-red-deep);
+}
+
+.mr-req {
+  color: #b42318;
+  font-weight: 700;
+}
+
+select.mr-select {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  background-color: #ffffff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23630b0e' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 0.95rem center;
+  background-size: 1.05rem 1.05rem;
+  background-repeat: no-repeat;
+  padding-inline-end: 2.75rem;
+  cursor: pointer;
+}
+
+.mr-self-box {
+  padding: 0.9rem 1rem;
+  border-radius: 1rem;
+  border: 1.5px solid #e2d6c8;
+  background: #fdf9f3;
+  display: grid;
+  gap: 0.75rem;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.mr-self-box--on {
+  border-color: rgba(138, 16, 20, 0.35);
+  background: #fff7ec;
+}
+
+.mr-self-box__check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+}
+
+.mr-checkbox {
+  flex: none;
+  inline-size: 1.35rem;
+  block-size: 1.35rem;
+  margin-block-start: 0.1rem;
+  accent-color: var(--rg-red);
+  cursor: pointer;
+}
+
+.mr-self-box__label {
+  display: grid;
+  gap: 0.15rem;
+  cursor: pointer;
+}
+
+.mr-self-box__label strong {
+  font-size: 0.96rem;
+  color: var(--rg-ink);
+}
+
+.mr-self-box__label span {
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--rg-ink-soft);
+}
+
+.mr-self-box__seats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding-block-start: 0.65rem;
+  border-block-start: 1px dashed #e2d6c8;
+}
+
+.mr-self-box__seats-label,
+.mr-soul-card__seats-label {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--rg-ink);
+}
+
+.mr-stepper--compact .rg-stepper__btn {
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  font-size: 1.3rem;
+}
+
+.mr-stepper--compact .rg-stepper__input {
+  inline-size: 2.8rem;
+  min-block-size: 2.5rem;
+  font-size: 1.1rem;
+}
+
+.mr-souls-intro {
+  margin-block: -0.45rem 0;
+}
+
+.mr-soul-list {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.mr-soul-card {
+  padding: 1rem;
+  border-radius: 1.1rem;
+  border: 1.5px solid #dfd2c4;
+  background: #ffffff;
+  box-shadow: 0 4px 14px rgba(70, 20, 10, 0.04);
+  display: grid;
+  gap: 0.8rem;
+}
+
+.mr-soul-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.mr-soul-card__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(138, 16, 20, 0.09);
+  color: var(--rg-red-deep);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.mr-soul-card__remove {
+  cursor: pointer;
+  min-block-size: 2.25rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid #e2d6c8;
+  background: #fffaf5;
+  color: #9b1418;
+  font-size: 0.8rem;
+  font-weight: 600;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.mr-soul-card__remove:hover {
+  background: #fdecea;
+  border-color: #d92d27;
+}
+
+.mr-soul-card__grid {
+  display: grid;
+  gap: 0.8rem;
+}
+
+@media (min-width: 560px) {
+  .mr-soul-card__grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+.mr-soul-card__seats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-block-start: 0.65rem;
+  border-block-start: 1px dashed #ebe0d4;
+}
+
+.mr-add-soul-btn {
+  border-style: dashed;
+  border-width: 1.5px;
+  border-color: rgba(138, 16, 20, 0.42);
+  color: var(--rg-red-deep);
+  background: #fffaf3;
+}
+
+.mr-add-soul-btn:hover {
+  background: #fff2e0;
+  border-color: var(--rg-red);
+}
+
+.mr-summary-bar {
+  padding: 0.9rem 1rem;
+  border-radius: 1rem;
+  background: linear-gradient(135deg, #fff9ee 0%, #f9ecd8 100%);
+  border: 1.5px solid rgba(233, 182, 92, 0.7);
+  display: grid;
+  gap: 0.35rem;
+}
+
+.mr-summary-bar__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.mr-summary-bar__label {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--rg-ink-soft);
+}
+
+.mr-summary-bar__total {
+  font-family: var(--rg-serif);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--rg-red-deep);
+}
+
+.mr-summary-bar__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+  font-size: 0.82rem;
+  color: var(--rg-ink-soft);
+}
+
+/* Post-Reservation Seat Roster & WhatsApp Invites */
+.mr-roster {
+  list-style: none;
+  margin: 0.35rem 0 0.55rem;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.mr-roster__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 0.9rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.95rem;
+  background: #ffffff;
+  border: 1px solid #e5d8c8;
+}
+
+.mr-roster__item--self {
+  background: #fffaf0;
+  border-color: rgba(233, 182, 92, 0.75);
+}
+
+.mr-roster__info {
+  display: grid;
+  gap: 0.2rem;
+  min-inline-size: 0;
+}
+
+.mr-roster__name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.mr-roster__name-row strong {
+  font-size: 0.98rem;
+  color: var(--rg-ink);
+  overflow-wrap: anywhere;
+}
+
+.mr-roster__tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(138, 16, 20, 0.1);
+  color: var(--rg-red-deep);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.mr-roster__tag--self {
+  background: rgba(201, 146, 42, 0.2);
+  color: #784f08;
+}
+
+.mr-roster__phone {
+  font-size: 0.82rem;
+  color: var(--rg-ink-soft);
+}
+
+.mr-roster__wa-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-block-size: 2.5rem;
+  padding: 0.4rem 0.9rem;
+  border-radius: 999px;
+  background: #1b873f;
+  color: #ffffff;
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.mr-roster__wa-btn:hover {
+  background: #146c31;
+}
+
+.mr-roster__wa-btn:active {
+  transform: translateY(1px);
+}
+
+.mr-done-crown {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 0.85rem;
+  background: rgba(233, 182, 92, 0.16);
+  border: 1px solid rgba(201, 146, 42, 0.35);
+  color: var(--rg-red-deep);
+  font-size: 0.88rem;
+  margin-block-end: 0.35rem;
+}
+
+.mr-done-crown svg {
+  flex: none;
+  color: #b47818;
+}
+
+.mr-done-more {
+  text-align: center;
+  display: grid;
+  gap: 0.75rem;
+  justify-items: center;
+}
+
+.mr-done-more p {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--rg-ink-soft);
+}
+
+.mr-done-more__btns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.65rem;
+}
+
+
 
 
 

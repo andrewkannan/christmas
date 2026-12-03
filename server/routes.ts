@@ -358,6 +358,73 @@ const GuestSignupSchema = z.object({
   clientRequestId: z.string().trim().min(6).max(80).optional(),
 });
 
+const MemberReserveSoulSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Please enter each friend or soul's name (at least 2 characters).")
+    .max(80, 'Name must be 80 characters or fewer.'),
+  phone: z
+    .string()
+    .trim()
+    .min(5, "Please enter each friend or soul's WhatsApp / mobile number.")
+    .max(30, 'Phone number is too long.'),
+  seats: z.coerce
+    .number()
+    .int('Seats must be a whole number.')
+    .min(1, 'Each guest must have at least 1 seat.')
+    .max(
+      KING_OF_GLORY_INVITE.maxSeatsPerRegistration,
+      `Up to ${KING_OF_GLORY_INVITE.maxSeatsPerRegistration} seats per guest.`
+    )
+    .optional()
+    .default(1),
+});
+
+const MemberReserveSchema = z
+  .object({
+    memberName: z
+      .string()
+      .trim()
+      .min(2, 'Please enter your name (at least 2 characters).')
+      .max(80, 'Name must be 80 characters or fewer.'),
+    memberPhone: z
+      .string()
+      .trim()
+      .min(5, 'Please enter your WhatsApp / mobile number.')
+      .max(30, 'Phone number is too long.'),
+    churchZone: z
+      .string()
+      .trim()
+      .min(1, 'Please select your Home Church Zone.')
+      .max(80, 'Church zone must be 80 characters or fewer.'),
+    includeSelf: z.boolean().default(true),
+    memberSeats: z.coerce
+      .number()
+      .int('Number of seats must be a whole number.')
+      .min(1, 'Please reserve at least 1 seat for yourself.')
+      .max(
+        KING_OF_GLORY_INVITE.maxSeatsPerRegistration,
+        `Up to ${KING_OF_GLORY_INVITE.maxSeatsPerRegistration} seats for yourself.`
+      )
+      .optional()
+      .default(1),
+    souls: z
+      .array(MemberReserveSoulSchema)
+      .max(20, 'You can add up to 20 souls or friends per submission.')
+      .default([]),
+    countryCode: z
+      .string()
+      .trim()
+      .regex(/^\+?\d{1,4}$/, 'Invalid country code.')
+      .optional()
+      .default('60'),
+    clientRequestId: z.string().trim().min(6).max(64).optional(),
+  })
+  .refine((data) => data.includeSelf || data.souls.length > 0, {
+    message: 'Please reserve your own seat or add at least one soul / friend.',
+  });
+
 const SoulRegistrationPatchSchema = z.object({
   attended: z.boolean().optional(),
   whatsappSent: z.boolean().optional(),
@@ -717,6 +784,39 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
       await db.flushPersistence();
       // Only the guest-facing summary is returned publicly (no admin/WhatsApp internals).
       res.status(outcome.created ? 201 : 200).json({ guest: outcome.guest });
+    })
+  );
+
+  // --- /reserve Church Member Seat + Souls/Friends Batch Reservation ---
+  router.post(
+    '/public/member-reserve',
+    asyncHandler(async (req, res) => {
+      const ip = getClientIp(req);
+      if (!leadLimiter.isAllowed(ip)) {
+        res.status(429).json({
+          error: 'Too many reservations right now. Please wait a moment and try again.',
+        });
+        return;
+      }
+
+      const parsed = MemberReserveSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        const firstIssue = parsed.error.issues[0]?.message || 'Please check your reservation details.';
+        res.status(400).json({ error: firstIssue });
+        return;
+      }
+
+      const outcome = db.createMemberReservation(parsed.data);
+      if (!outcome.ok) {
+        res.status(outcome.status).json({ error: outcome.error });
+        return;
+      }
+
+      await db.flushPersistence();
+      res.status(outcome.created ? 201 : 200).json({
+        reservation: outcome.reservation,
+        crownStatus: outcome.crownStatus,
+      });
     })
   );
 

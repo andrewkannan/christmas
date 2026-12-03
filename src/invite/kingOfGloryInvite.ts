@@ -218,3 +218,20 @@ export function buildGuestConfirmationMessage(args: {
     `Take the lift to ${KING_OF_GLORY_INVITE.venue.floor} and follow the signs to ${KING_OF_GLORY_INVITE.venue.room}. See you there!`
   );
 }
+
+/** Personal WhatsApp invitation a church member can send directly to a friend/soul they reserved seats for. */
+export function buildMemberFriendInviteMessage(args: {
+  friendName: string;
+  memberName: string;
+  seats: number;
+}): string {
+  const seatsLabel = args.seats === 1 ? 'a seat' : `${args.seats} seats`;
+  return (
+    `Hi ${args.friendName}! 🎄✨\n\n` +
+    `I’ve reserved ${seatsLabel} for you at our Christmas Celebration — *${KING_OF_GLORY_INVITE.title}* (${KING_OF_GLORY_INVITE.churchShortName})!\n\n` +
+    `📅 *When:* ${KING_OF_GLORY_INVITE.dateLabel}, ${KING_OF_GLORY_INVITE.timeLabel} (arrive by ${KING_OF_GLORY_INVITE.arriveByLabel})\n` +
+    `📍 *Where:* ${VENUE_FULL_LABEL}\n${VENUE_ADDRESS_LABEL}\n\n` +
+    `🗺️ Directions: ${VENUE_NAV_LINKS.googleMaps}\n\n` +
+    `Take the lift to ${KING_OF_GLORY_INVITE.venue.floor} and follow the signs to ${KING_OF_GLORY_INVITE.venue.room}. Can’t wait to celebrate together! — ${args.memberName}`
+  );
+}

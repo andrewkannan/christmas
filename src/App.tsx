@@ -48,6 +48,7 @@ import { PresentCrownPage } from './present/PresentCrownPage.tsx';
 import { AdminConsolePage } from './admin/AdminConsolePage.tsx';
 import { ChristmasCastleMagic } from './components/ChristmasCastleMagic.tsx';
 import { OpeningLabPage } from './opening/OpeningLabPage.tsx';
+import { MemberReservePage } from './reserve/MemberReservePage.tsx';
 
 type RouteMode =
   | 'player'
@@ -55,6 +56,7 @@ type RouteMode =
   | 'storyboard'
   | 'winners'
   | 'register'
+  | 'reserve'
   | 'opening'
   | 'present'
   | 'admin';
@@ -64,6 +66,7 @@ function resolveRouteMode(pathname: string): RouteMode {
   if (pathname.startsWith('/storyboard')) return 'storyboard';
   if (pathname.startsWith('/winners')) return 'winners';
   if (pathname.startsWith('/register')) return 'register';
+  if (pathname.startsWith('/reserve')) return 'reserve';
   if (pathname.startsWith('/opening')) return 'opening';
   if (pathname.startsWith('/present')) return 'present';
   if (pathname.startsWith('/admin')) return 'admin';
@@ -255,7 +258,8 @@ export function App() {
       routeMode === 'team' ||
       routeMode === 'admin' ||
       routeMode === 'storyboard' ||
-      routeMode === 'register'
+      routeMode === 'register' ||
+      routeMode === 'reserve'
     ) {
       setMusicScene('none');
       return;
@@ -281,13 +285,17 @@ export function App() {
           ? '/admin'
           : nextMode === 'register'
             ? '/register'
-            : nextMode === 'present'
-              ? '/present'
-              : nextMode === 'storyboard'
-                ? '/storyboard'
-                : nextMode === 'winners'
-                  ? '/winners'
-                  : `/${window.location.search}`;
+            : nextMode === 'reserve'
+              ? '/reserve'
+              : nextMode === 'opening'
+                ? '/opening'
+                : nextMode === 'present'
+                  ? '/present'
+                  : nextMode === 'storyboard'
+                    ? '/storyboard'
+                    : nextMode === 'winners'
+                      ? '/winners'
+                      : `/${window.location.search}`;
     window.history.pushState({}, '', targetPath);
     setRouteMode(nextMode);
   };
@@ -359,10 +367,12 @@ export function App() {
     routeMode === 'storyboard' ||
     routeMode === 'winners' ||
     routeMode === 'register' ||
+    routeMode === 'reserve' ||
     routeMode === 'opening' ||
     routeMode === 'present';
 
-  const isGuestInviteRoute = routeMode === 'register' || routeMode === 'opening';
+  const isGuestInviteRoute =
+    routeMode === 'register' || routeMode === 'reserve' || routeMode === 'opening';
 
   return (
     <div
@@ -466,6 +476,13 @@ export function App() {
               <button
                 type="button"
                 className="btn btn--ghost btn--sm"
+                onClick={() => navigateMode('reserve')}
+              >
+                /reserve
+              </button>
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
                 onClick={() => navigateMode('player')}
               >
                 Arcade
@@ -500,6 +517,8 @@ export function App() {
           />
         ) : routeMode === 'register' ? (
           <GuestSignupPage />
+        ) : routeMode === 'reserve' ? (
+          <MemberReservePage settings={settings} />
         ) : routeMode === 'opening' ? (
           <OpeningLabPage />
         ) : routeMode === 'present' ? (
