@@ -20,7 +20,6 @@ import {
 import {
   CalendarIcon,
   CheckCircleIcon,
-  CrownIcon,
   DownloadIcon,
   MapPinIcon,
   ShieldCheckIcon,
@@ -232,7 +231,7 @@ function BrandBar() {
   );
 }
 
-function MemberReserveHero({ crown }: { crown: CrownStatusResponse | null }) {
+function MemberReserveHero() {
   return (
     <section className="rg-hero rg-shadow" aria-labelledby="mr-hero-title">
       <div className="rg-stamp rg-stamp--red">
@@ -252,26 +251,6 @@ function MemberReserveHero({ crown }: { crown: CrownStatusResponse | null }) {
               new soul you’re bringing along.
             </p>
             <EventFacts variant="hero" />
-
-            {crown && (
-              <div className="mr-crown-meter" aria-label="Church Christmas seats progress">
-                <div className="mr-crown-meter__top">
-                  <span className="mr-crown-meter__label">
-                    <CrownIcon size={15} />
-                    <span>King of Glory Crown</span>
-                  </span>
-                  <strong className="mr-crown-meter__count">
-                    {crown.totalProgressSouls.toLocaleString()} / {crown.targetSouls.toLocaleString()} seats
-                  </strong>
-                </div>
-                <div className="mr-crown-meter__track" aria-hidden="true">
-                  <div
-                    className="mr-crown-meter__fill"
-                    style={{ width: `${Math.min(100, Math.max(2, crown.fillPercentage))}%` }}
-                  />
-                </div>
-              </div>
-            )}
 
             <MangerCrownMark className="rg-hero__manger" />
           </div>
@@ -621,14 +600,13 @@ export function MemberReservePage({ settings }: MemberReservePageProps = {}) {
         <MemberReserveDone
           reservation={completed}
           justReserved={justReserved}
-          crownStatus={crownStatus}
           headingRef={doneHeadingRef}
           onAddMoreFriends={handleAddMoreFriends}
           onStartFresh={handleStartFresh}
         />
       ) : (
         <div className="rg-layout">
-          <MemberReserveHero crown={crownStatus} />
+          <MemberReserveHero />
 
           <section className="rg-card" aria-labelledby="mr-form-title">
             <p className="rg-step">
@@ -1041,7 +1019,6 @@ export function MemberReservePage({ settings }: MemberReservePageProps = {}) {
 interface MemberReserveDoneProps {
   reservation: MemberReserveResult;
   justReserved: boolean;
-  crownStatus: CrownStatusResponse | null;
   headingRef: RefObject<HTMLHeadingElement | null>;
   onAddMoreFriends: () => void;
   onStartFresh: () => void;
@@ -1050,7 +1027,6 @@ interface MemberReserveDoneProps {
 function MemberReserveDone({
   reservation,
   justReserved,
-  crownStatus,
   headingRef,
   onAddMoreFriends,
   onStartFresh,
@@ -1132,19 +1108,6 @@ function MemberReserveDone({
                       </li>
                     ))}
                   </ul>
-
-                  {crownStatus && (
-                    <div className="mr-done-crown">
-                      <CrownIcon size={18} />
-                      <span>
-                        Church Christmas Progress:{' '}
-                        <strong>
-                          {crownStatus.totalProgressSouls.toLocaleString()} / {crownStatus.targetSouls.toLocaleString()} seats
-                        </strong>{' '}
-                        ({crownStatus.fillPercentage}%)
-                      </span>
-                    </div>
-                  )}
 
                   <EventFacts variant="ticket" />
                 </div>
