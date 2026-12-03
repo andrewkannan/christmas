@@ -5,10 +5,14 @@ import {
   type AdminOverviewResponse,
   type AdminUnifiedRecord,
   type EventSettings,
+  type MemberDirectoryStatus,
   type TeamSessionUser,
 } from '../types.ts';
 import {
+  clearMemberDirectory,
   fetchAdminOverview,
+  fetchMemberDirectoryStatus,
+  importMemberDirectoryCsv,
   logoutTeam,
   patchCrownSettings,
   patchSoulRegistration,
@@ -78,6 +82,15 @@ export function AdminConsolePage({
   const [editingNoteUid, setEditingNoteUid] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState<string>('');
 
+  // Private Past JB Member Autofill Directory (Admin-only)
+  const isAdminUser = currentUser?.role === 'admin';
+  const [dirStatus, setDirStatus] = useState<MemberDirectoryStatus | null>(null);
+  const [showDirImport, setShowDirImport] = useState(false);
+  const [dirCsvDraft, setDirCsvDraft] = useState('');
+  const [dirBusy, setDirBusy] = useState(false);
+  const [dirFeedback, setDirFeedback] = useState('');
+  const [confirmClearDir, setConfirmClearDir] = useState(false);
+
   const loadOverview = useCallback(async () => {
     setError('');
     try {
@@ -100,6 +113,65 @@ export function AdminConsolePage({
   useEffect(() => {
     void loadOverview();
   }, [loadOverview]);
+
+  useEffect(() => {
+    if (!isAdminUser) return;
+    fetchMemberDirectoryStatus()
+      .then((res) => setDirStatus(res.status))
+      .catch(() => {});
+  }, [isAdminUser]);
+
+  const handleDirCsvFileSelected = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      setDirCsvDraft(text);
+      setDirFeedback(`Loaded file "${file.name}" (${text.split(/\r?\n/).filter(Boolean).length} lines). Click "Import JB Contacts" to save.`);
+    } catch {
+      setDirFeedback('Could not read that file. Please select a plain .csv file.');
+    }
+  };
+
+  const handleImportMemberDirectory = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!dirCsvDraft.trim() || dirBusy) return;
+    setDirBusy(true);
+    setDirFeedback('');
+    setConfirmClearDir(false);
+    try {
+      const { result, status } = await importMemberDirectoryCsv(dirCsvDraft, 'JOHOR_BAHRU');
+      setDirStatus(status);
+      setDirCsvDraft('');
+      setShowDirImport(false);
+      setDirFeedback(
+        `Saved ${result.importedContacts} unique Johor Bahru contacts for /reserve autofill (` +
+          `${result.locationFilteredOut} other-branch rows skipped, ${result.duplicatesRemoved} duplicates removed).`
+      );
+    } catch (err) {
+      setDirFeedback(err instanceof Error ? err.message : 'Failed to import past member CSV.');
+    } finally {
+      setDirBusy(false);
+    }
+  };
+
+  const handleClearMemberDirectory = async () => {
+    if (!confirmClearDir) {
+      setConfirmClearDir(true);
+      return;
+    }
+    setDirBusy(true);
+    setDirFeedback('');
+    try {
+      const { status } = await clearMemberDirectory();
+      setDirStatus(status);
+      setConfirmClearDir(false);
+      setDirFeedback('Past member autofill directory has been permanently wiped from the database.');
+    } catch (err) {
+      setDirFeedback(err instanceof Error ? err.message : 'Failed to clear directory.');
+    } finally {
+      setDirBusy(false);
+    }
+  };
 
   const handleSaveCrownTarget = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -475,6 +547,108 @@ export function AdminConsolePage({
           </div>
         </div>
       </section>
+
+      {/* Section 1.5: Private Past JB Member Autofill Directory (/reserve) */}
+      {isAdminUser && (
+        <section className="card-panel admin-autofill-panel" aria-labelledby="admin-autofill-heading">
+          <div className="admin-autofill-panel__head">
+            <div>
+              <h2 id="admin-autofill-heading" className="section-title">
+                ⚡ /reserve Phone Autofill Directory (Johor Bahru Only)
+              </h2>
+              <p className="muted-text">
+                Privately stores only cleaned JB <strong>Name + Phone</strong> in your server database so returning
+                members get instant name autofill when they enter their exact WhatsApp number on <code>/reserve</code>.
+                Emails, amounts, and other branches are discarded automatically; phone numbers are never exposed publicly.
+              </p>
+            </div>
+            <div className="admin-autofill-panel__controls">
+              <button
+                type="button"
+                className="btn btn--primary btn--sm"
+                aria-expanded={showDirImport}
+                onClick={() => {
+                  setShowDirImport((v) => !v);
+                  setConfirmClearDir(false);
+                }}
+              >
+                {showDirImport ? 'Hide CSV Uploader' : 'Import / Update JB CSV'}
+              </button>
+              {(dirStatus?.totalContacts ?? 0) > 0 && (
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm"
+                  disabled={dirBusy}
+                  onClick={() => void handleClearMemberDirectory()}
+                >
+                  {confirmClearDir ? 'Click again to confirm wipe' : 'Purge Directory'}
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="admin-autofill-panel__meta">
+            <span>
+              Status:{' '}
+              <strong>
+                {dirStatus && dirStatus.totalContacts > 0
+                  ? `${dirStatus.totalContacts} unique Johor Bahru contacts active`
+                  : 'No past member directory loaded yet'}
+              </strong>
+            </span>
+            {dirStatus?.lastImportedAt && (
+              <span className="muted-text">
+                Last updated: {new Date(dirStatus.lastImportedAt).toLocaleString()}
+              </span>
+            )}
+          </div>
+
+          {dirFeedback && (
+            <div className="admin-save-feedback" role="status" aria-live="polite">
+              {dirFeedback}
+            </div>
+          )}
+
+          {showDirImport && (
+            <form onSubmit={handleImportMemberDirectory} className="admin-crown-form">
+              <div className="form-field">
+                <label htmlFor="admin-dir-file" className="form-label">
+                  Upload CSV file (.csv exported from Excel — raw or cleaned)
+                </label>
+                <input
+                  id="admin-dir-file"
+                  type="file"
+                  accept=".csv,text/csv"
+                  className="form-input"
+                  onChange={(e) => void handleDirCsvFileSelected(e.target.files?.[0])}
+                />
+              </div>
+              <div className="form-field">
+                <label htmlFor="admin-dir-csv" className="form-label">
+                  Or paste CSV rows directly (Name,Phone or full past-event export)
+                </label>
+                <textarea
+                  id="admin-dir-csv"
+                  rows={5}
+                  className="form-input form-textarea"
+                  placeholder="Name,Phone&#10;Andrew Kannan,+6585140508"
+                  value={dirCsvDraft}
+                  onChange={(e) => setDirCsvDraft(e.target.value)}
+                />
+              </div>
+              <div className="admin-crown-form__actions">
+                <button
+                  type="submit"
+                  className="btn btn--primary"
+                  disabled={dirBusy || !dirCsvDraft.trim()}
+                >
+                  {dirBusy ? 'Importing & Cleaning…' : 'Import JB Contacts'}
+                </button>
+              </div>
+            </form>
+          )}
+        </section>
+      )}
 
       {/* Section 2: Unified Registration & Christmas Attendance Tracker */}
       <section className="card-panel admin-directory-panel" aria-labelledby="admin-directory-heading">

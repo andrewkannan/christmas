@@ -705,8 +705,30 @@ export interface SoulRegistrationInput {
  */
 export const GUEST_SIGNUP_ZONE = 'Guest Self Sign-up';
 export const GUEST_SIGNUP_DEFAULT_INVITER = 'Self sign-up (invitation card)';
+export const MEMBER_RESERVE_DEFAULT_ZONE = 'Johor Bahru';
 export const MEMBER_SELF_NOTE = 'Church member seat';
 export const MEMBER_SOUL_NOTE = 'Invited soul / friend';
+
+export interface MemberDirectoryStatus {
+  totalContacts: number;
+  sharedPhonesSkipped: number;
+  lastImportedAt: string;
+}
+
+export interface MemberDirectoryImportResult {
+  totalRowsRead: number;
+  locationFilteredOut: number;
+  invalidRowsSkipped: number;
+  duplicatesRemoved: number;
+  sharedPhonesFlagged: number;
+  importedContacts: number;
+  lastImportedAt: string;
+}
+
+export interface MemberLookupResult {
+  matched: boolean;
+  name?: string;
+}
 
 export interface MemberReserveSoulInput {
   name: string;
@@ -717,7 +739,7 @@ export interface MemberReserveSoulInput {
 export interface MemberReserveInput {
   memberName: string;
   memberPhone: string;
-  churchZone: string;
+  churchZone?: string;
   includeSelf: boolean;
   memberSeats?: number;
   souls: MemberReserveSoulInput[];

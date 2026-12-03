@@ -36,6 +36,9 @@ import {
   type GuestSignupResult,
   type LeadPatchInput,
   type MasterAnalyticsResponse,
+  type MemberDirectoryImportResult,
+  type MemberDirectoryStatus,
+  type MemberLookupResult,
   type MemberReserveInput,
   type MemberReserveResult,
   type MemberReservedEntry,
@@ -55,6 +58,7 @@ import {
   type VolunteerAnalyticsRow,
   GUEST_SIGNUP_DEFAULT_INVITER,
   GUEST_SIGNUP_ZONE,
+  MEMBER_RESERVE_DEFAULT_ZONE,
   MEMBER_SELF_NOTE,
   MEMBER_SOUL_NOTE,
 } from '../src/types.ts';
@@ -85,11 +89,13 @@ import {
   normalizePhoneForWhatsApp,
   sanitizeCsvCell,
 } from './phone.ts';
+import { parseMemberDirectoryCsv } from './memberDirectory.ts';
 import type {
   PersistedAnalyticsEventRow,
   PersistedBoothWinnerRow,
   PersistedGameRunRow,
   PersistedLeadRow,
+  PersistedMemberDirectoryRow,
   PersistedSoulRegistrationRow,
   PersistedTeamUserRow,
   RemotePersistenceAdapter,
@@ -250,6 +256,7 @@ export class ArcadeDatabase {
     const snapTeamUsers = snap.teamUsers ?? [];
     const snapBoothWinners = snap.boothWinners ?? [];
     const snapSoulRegistrations = snap.soulRegistrations ?? [];
+    const snapMemberDirectory = snap.memberDirectory ?? [];
     const remoteHasData = Boolean(
       snap.settings ||
         snap.leads.length > 0 ||
@@ -257,7 +264,8 @@ export class ArcadeDatabase {
         snap.runs.length > 0 ||
         snapTeamUsers.length > 0 ||
         snapBoothWinners.length > 0 ||
-        snapSoulRegistrations.length > 0
+        snapSoulRegistrations.length > 0 ||
+        snapMemberDirectory.length > 0
     );
 
     if (remoteHasData) {
@@ -270,6 +278,7 @@ export class ArcadeDatabase {
           DELETE FROM team_users;
           DELETE FROM booth_winners;
           DELETE FROM soul_registrations;
+          DELETE FROM member_directory;
           DELETE FROM settings;
           DELETE FROM sqlite_sequence WHERE name IN ('leads', 'analytics_events', 'team_users', 'booth_winners', 'soul_registrations');
         `);
@@ -438,6 +447,14 @@ export class ArcadeDatabase {
           );
         }
 
+        const insertDir = this.db.prepare(`
+          INSERT INTO member_directory (normalized_phone, name, shared, imported_at)
+          VALUES (?, ?, ?, ?)
+        `);
+        for (const md of snapMemberDirectory) {
+          insertDir.run(md.normalized_phone, md.name, md.shared ? 1 : 0, md.imported_at || '');
+        }
+
         this.db.exec('COMMIT');
       } catch (err) {
         this.db.exec('ROLLBACK');
@@ -489,6 +506,14 @@ export class ArcadeDatabase {
           .all() as unknown as PersistedSoulRegistrationRow[];
         for (const sr of localSoulRegs) {
           await adapter.upsertSoulRegistration(sr);
+        }
+      }
+      if (adapter.replaceMemberDirectory) {
+        const localDir = this.db
+          .prepare('SELECT * FROM member_directory ORDER BY normalized_phone ASC')
+          .all() as unknown as PersistedMemberDirectoryRow[];
+        if (localDir.length > 0) {
+          await adapter.replaceMemberDirectory(localDir);
         }
       }
     }
@@ -734,6 +759,13 @@ export class ArcadeDatabase {
 
       CREATE INDEX IF NOT EXISTS idx_soul_registrations_created_at ON soul_registrations(created_at DESC);
       CREATE INDEX IF NOT EXISTS idx_soul_registrations_zone ON soul_registrations(church_zone);
+
+      CREATE TABLE IF NOT EXISTS member_directory (
+        normalized_phone TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        shared INTEGER NOT NULL DEFAULT 0,
+        imported_at TEXT NOT NULL
+      );
     `);
 
     // Safe backwards-compatible migrations for pre-existing leads tables
@@ -2900,14 +2932,7 @@ export class ArcadeDatabase {
       };
     }
 
-    const churchZone = (input.churchZone || '').trim().slice(0, 80);
-    if (!churchZone) {
-      return {
-        ok: false,
-        status: 400,
-        error: 'Please select your Home Church Zone.',
-      };
-    }
+    const churchZone = (input.churchZone || '').trim().slice(0, 80) || MEMBER_RESERVE_DEFAULT_ZONE;
 
     const settings = this.getSettings();
     const defaultCc = input.countryCode || settings.defaultCountryCode || '60';
@@ -3116,6 +3141,107 @@ export class ArcadeDatabase {
       crownStatus: this.getCrownStatus(),
       created: true,
     };
+  }
+
+  /**
+   * Imports a past-event CSV into the private server-side `member_directory` table.
+   * Strips Email/Amount/Status, filters to Johor Bahru (by default), deduplicates phones,
+   * and flags bulk shared coordinator phones so public lookup never leaks group lists.
+   */
+  importMemberDirectoryCsv(
+    csvText: string,
+    locationFilter = 'JOHOR_BAHRU'
+  ): MemberDirectoryImportResult {
+    const settings = this.getSettings();
+    const parsed = parseMemberDirectoryCsv(csvText, {
+      locationFilter,
+      defaultCountryCode: settings.defaultCountryCode || '60',
+    });
+    const importedAt = new Date(this.now()).toISOString();
+
+    const rowsToPersist: PersistedMemberDirectoryRow[] = parsed.entries.map((e) => ({
+      normalized_phone: e.normalizedPhone,
+      name: e.name,
+      shared: e.shared ? 1 : 0,
+      imported_at: importedAt,
+    }));
+
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      this.db.exec('DELETE FROM member_directory');
+      const insertStmt = this.db.prepare(
+        `INSERT INTO member_directory (normalized_phone, name, shared, imported_at)
+         VALUES (?, ?, ?, ?)`
+      );
+      for (const r of rowsToPersist) {
+        insertStmt.run(r.normalized_phone, r.name, r.shared, r.imported_at);
+      }
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+
+    this.enqueueRemote(async (remote) => {
+      if (remote.replaceMemberDirectory) {
+        await remote.replaceMemberDirectory(rowsToPersist);
+      }
+    });
+
+    return {
+      totalRowsRead: parsed.totalRowsRead,
+      locationFilteredOut: parsed.locationFilteredOut,
+      invalidRowsSkipped: parsed.invalidRowsSkipped,
+      duplicatesRemoved: parsed.duplicatesRemoved,
+      sharedPhonesFlagged: parsed.sharedPhonesFlagged,
+      importedContacts: rowsToPersist.filter((r) => r.shared === 0).length,
+      lastImportedAt: importedAt,
+    };
+  }
+
+  getMemberDirectoryStatus(): MemberDirectoryStatus {
+    const row = this.db
+      .prepare(
+        `SELECT
+           COALESCE(SUM(CASE WHEN shared = 0 THEN 1 ELSE 0 END), 0) AS active_cnt,
+           COALESCE(SUM(CASE WHEN shared = 1 THEN 1 ELSE 0 END), 0) AS shared_cnt,
+           COALESCE(MAX(imported_at), '') AS last_imported
+         FROM member_directory`
+      )
+      .get() as { active_cnt: number; shared_cnt: number; last_imported: string } | undefined;
+    return {
+      totalContacts: Number(row?.active_cnt || 0),
+      sharedPhonesSkipped: Number(row?.shared_cnt || 0),
+      lastImportedAt: String(row?.last_imported || ''),
+    };
+  }
+
+  clearMemberDirectory(): void {
+    this.db.exec('DELETE FROM member_directory');
+    this.enqueueRemote(async (remote) => {
+      if (remote.clearMemberDirectory) {
+        await remote.clearMemberDirectory();
+      }
+    });
+  }
+
+  /**
+   * Privacy-preserving exact-phone lookup for /reserve autofill.
+   * Requires a full valid phone number, never returns phone/email/bulk lists,
+   * and skips any phone flagged as bulk-shared.
+   */
+  lookupMemberByPhone(rawPhone: string, countryCode?: string): MemberLookupResult {
+    const settings = this.getSettings();
+    const defaultCc = countryCode || settings.defaultCountryCode || '60';
+    const check = normalizePhoneForWhatsApp(rawPhone || '', defaultCc);
+    if (!check.valid) return { matched: false };
+
+    const row = this.db
+      .prepare('SELECT name, shared FROM member_directory WHERE normalized_phone = ?')
+      .get(check.normalizedPhone) as { name: string; shared: number } | undefined;
+
+    if (!row || row.shared) return { matched: false };
+    return { matched: true, name: row.name };
   }
 
   /**

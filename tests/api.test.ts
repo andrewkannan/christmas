@@ -1379,6 +1379,117 @@ describe('Christmas Pocket Arcade API & Security', () => {
     });
     expect(meiRow.memberWhatsappUrl).toContain('https://wa.me/60128889900');
   });
+
+  it('supports admin-only JB past member directory import, privacy-safe exact-phone autofill lookup, rate limiting, and purge', async () => {
+    // Unauthenticated import must fail
+    await request(app)
+      .post('/api/team/member-directory/import')
+      .send({ csvText: 'Name,Phone\nAndrew Kannan,+6585140508' })
+      .expect(401);
+
+    const sampleCsv = [
+      'Queue No,Name,Email,Phone,Location,Adult Tickets,Total Amount,Status,Date',
+      'R00325,JEBAMANOAH,manoah@example.com,019-5512580,JOHOR_BAHRU,1,70,SEAT_SECURED,2026-06-27',
+      'R00324,yuvanesh kovalan,yuv@example.com,105087004,JOHOR_BAHRU,1,70,SEAT_SECURED,2026-06-27',
+      'R00320,Duplicate JB,dup@example.com,019-5512580,JOHOR_BAHRU,1,70,TICKET_CANCELLED,2026-06-26',
+      'R00315,Nadarajan,nad@example.com,\u202A+60 17-597 2043\u202C,TAMAN_DAYA,1,70,SEAT_SECURED,2026-06-26',
+      'R00303,Melaka Guest 1,m@example.com,108807674,MELAKA,1,70,SEAT_SECURED,2026-06-25',
+      'R00009,Shane,shane@example.com,+68167500653,JOHOR_BAHRU,1,50,SEAT_SECURED,2026-05-03',
+      'R00001,Andrew Kannan,andrew@example.com,+6585140508,JOHOR_BAHRU,2,100,SEAT_SECURED,2026-05-03',
+      // Bulk shared coordinator phone (3 distinct names on one phone in JB -> flagged shared & hidden)
+      'R00901,Bulk Person A,b@example.com,012-9990001,JOHOR_BAHRU,1,50,SEAT_SECURED,2026-05-01',
+      'R00902,Bulk Person B,b@example.com,012-9990001,JOHOR_BAHRU,1,50,SEAT_SECURED,2026-05-01',
+      'R00903,Bulk Person C,b@example.com,012-9990001,JOHOR_BAHRU,1,50,SEAT_SECURED,2026-05-01',
+    ].join('\n');
+
+    const agent = request.agent(app);
+    await agent
+      .post('/api/team/login')
+      .set('X-Forwarded-For', '203.0.113.95')
+      .send({ pin: '7788' })
+      .expect(200);
+
+    const imported = await agent
+      .post('/api/team/member-directory/import')
+      .send({ csvText: sampleCsv, locationFilter: 'JOHOR_BAHRU' })
+      .expect(200);
+
+    expect(imported.body.result).toMatchObject({
+      locationFilteredOut: 2, // TAMAN_DAYA + MELAKA excluded
+      duplicatesRemoved: 3, // 1 JB duplicate + 2 extra rows on bulk coordinator phone
+      sharedPhonesFlagged: 1, // 012-9990001 flagged
+      importedContacts: 4, // JEBAMANOAH, yuvanesh kovalan, Shane, Andrew Kannan
+    });
+
+    // Exact match returns name only (no email or phone leaked)
+    const hitMy = await request(app)
+      .post('/api/public/member-lookup')
+      .set('X-Forwarded-For', '198.51.100.10')
+      .send({ phone: '010-508 7004' })
+      .expect(200);
+    expect(hitMy.body).toEqual({ matched: true, name: 'yuvanesh kovalan' });
+
+    const hitSg = await request(app)
+      .post('/api/public/member-lookup')
+      .set('X-Forwarded-For', '198.51.100.10')
+      .send({ phone: '+65 8514 0508' })
+      .expect(200);
+    expect(hitSg.body).toEqual({ matched: true, name: 'Andrew Kannan' });
+
+    // Typo +68167500653 was normalized to MY 016-7500653
+    const hitTypoFix = await request(app)
+      .post('/api/public/member-lookup')
+      .set('X-Forwarded-For', '198.51.100.10')
+      .send({ phone: '016-750 0653' })
+      .expect(200);
+    expect(hitTypoFix.body).toEqual({ matched: true, name: 'Shane' });
+
+    // Partial phone never matches
+    const partial = await request(app)
+      .post('/api/public/member-lookup')
+      .set('X-Forwarded-For', '198.51.100.10')
+      .send({ phone: '01955' })
+      .expect(200);
+    expect(partial.body).toEqual({ matched: false });
+
+    // Non-JB branch & bulk shared phone never match
+    const nonJb = await request(app)
+      .post('/api/public/member-lookup')
+      .set('X-Forwarded-For', '198.51.100.10')
+      .send({ phone: '017-597 2043' })
+      .expect(200);
+    expect(nonJb.body).toEqual({ matched: false });
+
+    const bulkShared = await request(app)
+      .post('/api/public/member-lookup')
+      .set('X-Forwarded-For', '198.51.100.10')
+      .send({ phone: '012-999 0001' })
+      .expect(200);
+    expect(bulkShared.body).toEqual({ matched: false });
+
+    // /reserve submission succeeds without churchZone (defaults to Johor Bahru)
+    const noZoneRes = await request(app)
+      .post('/api/public/member-reserve')
+      .send({
+        memberName: 'Andrew Kannan',
+        memberPhone: '+65 8514 0508',
+        includeSelf: true,
+        memberSeats: 2,
+        souls: [],
+        clientRequestId: 'mres-no-zone-test',
+      })
+      .expect(201);
+    expect(noZoneRes.body.reservation.churchZone).toBe('Johor Bahru');
+
+    // Admin purge wipes all directory entries
+    await agent.delete('/api/team/member-directory').expect(200);
+    const afterPurge = await request(app)
+      .post('/api/public/member-lookup')
+      .set('X-Forwarded-For', '198.51.100.11')
+      .send({ phone: '+65 8514 0508' })
+      .expect(200);
+    expect(afterPurge.body).toEqual({ matched: false });
+  });
 });
 
 

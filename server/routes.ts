@@ -396,8 +396,9 @@ const MemberReserveSchema = z
     churchZone: z
       .string()
       .trim()
-      .min(1, 'Please select your Home Church Zone.')
-      .max(80, 'Church zone must be 80 characters or fewer.'),
+      .max(80, 'Church zone must be 80 characters or fewer.')
+      .optional()
+      .default('Johor Bahru'),
     includeSelf: z.boolean().default(true),
     memberSeats: z.coerce
       .number()
@@ -482,6 +483,7 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
   const hockeyRooms = new HockeyRoomManager(options);
   const pinLimiter = new SlidingWindowRateLimiter(5, 15 * 60 * 1000);
   const leadLimiter = new SlidingWindowRateLimiter(45, 5 * 60 * 1000);
+  const memberLookupLimiter = new SlidingWindowRateLimiter(12, 5 * 60 * 1000);
   const telemetryLimiter = new SlidingWindowRateLimiter(240, 5 * 60 * 1000);
   const roomActionLimiter = new SlidingWindowRateLimiter(80, 5 * 60 * 1000);
   const versusInputLimiter = new SlidingWindowRateLimiter(5000, 60 * 1000);
@@ -819,6 +821,32 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
       });
     })
   );
+
+  // --- /reserve Privacy-Preserving Exact-Phone Autofill Lookup ---
+  router.post('/public/member-lookup', (req, res) => {
+    const ip = getClientIp(req);
+    if (!memberLookupLimiter.isAllowed(ip)) {
+      res.status(429).json({
+        error: 'Too many lookups right now. You can still type your name directly.',
+      });
+      return;
+    }
+
+    const rawPhone = typeof req.body?.phone === 'string' ? req.body.phone.trim().slice(0, 30) : '';
+    const countryCode =
+      typeof req.body?.countryCode === 'string' && /^\+?\d{1,4}$/.test(req.body.countryCode.trim())
+        ? req.body.countryCode.trim()
+        : undefined;
+
+    res.setHeader('Cache-Control', 'no-store');
+    if (rawPhone.replace(/\D/g, '').length < 8) {
+      res.json({ matched: false });
+      return;
+    }
+
+    const result = db.lookupMemberByPhone(rawPhone, countryCode);
+    res.json(result);
+  });
 
   router.post(
     '/leads',
@@ -1314,6 +1342,42 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
         settings: updated,
         googleCalendarUrl: buildGoogleCalendarUrl(updated),
       });
+    })
+  );
+
+  // --- Admin-only Private Past Member Directory (for /reserve phone-first autofill) ---
+  router.get('/team/member-directory/status', requireTeamAdmin, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ status: db.getMemberDirectoryStatus() });
+  });
+
+  router.post(
+    '/team/member-directory/import',
+    requireTeamAdmin,
+    asyncHandler(async (req, res) => {
+      const csvText = typeof req.body?.csvText === 'string' ? req.body.csvText : '';
+      if (csvText.trim().length < 5) {
+        res.status(400).json({ error: 'Please upload or paste a CSV containing Name and Phone columns.' });
+        return;
+      }
+      const locationFilter =
+        typeof req.body?.locationFilter === 'string' ? req.body.locationFilter.trim() : 'JOHOR_BAHRU';
+      const result = db.importMemberDirectoryCsv(csvText, locationFilter);
+      await db.flushPersistence();
+      res.json({
+        result,
+        status: db.getMemberDirectoryStatus(),
+      });
+    })
+  );
+
+  router.delete(
+    '/team/member-directory',
+    requireTeamAdmin,
+    asyncHandler(async (_req, res) => {
+      db.clearMemberDirectory();
+      await db.flushPersistence();
+      res.json({ status: db.getMemberDirectoryStatus() });
     })
   );
 

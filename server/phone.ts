@@ -6,6 +6,10 @@ export interface PhoneValidationResult {
   error?: string;
 }
 
+export function stripInvisibleChars(raw: string): string {
+  return raw.replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '');
+}
+
 /**
  * Normalizes local or international mobile numbers into clean E.164 digits (without '+')
  * suitable for https://wa.me/<digits>.
@@ -14,7 +18,7 @@ export function normalizePhoneForWhatsApp(
   rawPhone: string,
   countryCodeInput: string
 ): PhoneValidationResult {
-  const trimmed = rawPhone.trim();
+  const trimmed = stripInvisibleChars(rawPhone).trim();
   const cleanCountry = countryCodeInput.replace(/\D/g, '') || '60';
 
   if (!trimmed) {
@@ -42,7 +46,10 @@ export function normalizePhoneForWhatsApp(
   }
 
   if (hasExplicitPlus) {
-    if (digits.startsWith(`${cleanCountry}0`)) {
+    // Fix common Malaysian typo "+6816..." -> "+6016..." (no +68 country code exists)
+    if (cleanCountry === '60' && digits.startsWith('68') && digits.length === 11 && digits[2] === '1') {
+      digits = '60' + digits.slice(2);
+    } else if (digits.startsWith(`${cleanCountry}0`)) {
       digits = cleanCountry + digits.slice(cleanCountry.length + 1);
     }
     return { valid: true, normalizedPhone: digits };
@@ -54,6 +61,9 @@ export function normalizePhoneForWhatsApp(
 
   if (digits.startsWith('0')) {
     digits = cleanCountry + digits.slice(1);
+  } else if (cleanCountry === '60' && (digits.startsWith('8') || digits.startsWith('9')) && digits.length === 8) {
+    // 8-digit Singapore mobile entered without +65
+    digits = '65' + digits;
   } else if (!digits.startsWith(cleanCountry) || digits.length <= 9) {
     digits = cleanCountry + digits;
   }

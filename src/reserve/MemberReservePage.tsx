@@ -1,11 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
-import {
-  DEFAULT_CHURCH_ZONES,
-  type CrownStatusResponse,
-  type EventSettings,
-  type MemberReserveResult,
-} from '../types.ts';
-import { fetchCrownStatus, submitMemberReservation } from '../lib/api.ts';
+import type { EventSettings, MemberReserveResult } from '../types.ts';
+import { lookupMemberByPhone, submitMemberReservation } from '../lib/api.ts';
 import {
   playCinematicConfirmationSound,
   playCinematicSoftTouch,
@@ -52,7 +47,6 @@ interface SoulRowErrors {
 interface FormErrors {
   memberName?: string;
   memberPhone?: string;
-  churchZone?: string;
   souls: Record<string, SoulRowErrors>;
 }
 
@@ -84,14 +78,13 @@ function loadSavedReservation(): MemberReserveResult | null {
     const parsed = JSON.parse(raw) as Partial<MemberReserveResult>;
     if (
       typeof parsed.memberName === 'string' &&
-      typeof parsed.churchZone === 'string' &&
       Array.isArray(parsed.entries) &&
       parsed.entries.length > 0
     ) {
       return {
         memberName: parsed.memberName,
         memberPhone: typeof parsed.memberPhone === 'string' ? parsed.memberPhone : '',
-        churchZone: parsed.churchZone,
+        churchZone: typeof parsed.churchZone === 'string' ? parsed.churchZone : 'Johor Bahru',
         totalSeats: typeof parsed.totalSeats === 'number' ? parsed.totalSeats : parsed.entries.length,
         memberSeats: typeof parsed.memberSeats === 'number' ? parsed.memberSeats : 0,
         soulsSeats: typeof parsed.soulsSeats === 'number' ? parsed.soulsSeats : 0,
@@ -264,18 +257,25 @@ interface MemberReservePageProps {
   settings?: EventSettings;
 }
 
-export function MemberReservePage({ settings }: MemberReservePageProps = {}) {
+export function MemberReservePage(_props: MemberReservePageProps = {}) {
   const formIdPrefix = useId();
   const [completed, setCompleted] = useState<MemberReserveResult | null>(() => loadSavedReservation());
   const [justReserved, setJustReserved] = useState(false);
-  const [crownStatus, setCrownStatus] = useState<CrownStatusResponse | null>(null);
 
-  const [memberName, setMemberName] = useState('');
   const [memberPhone, setMemberPhone] = useState('');
-  const [churchZone, setChurchZone] = useState('');
+  const [memberName, setMemberName] = useState('');
   const [includeSelf, setIncludeSelf] = useState(true);
   const [memberSeats, setMemberSeats] = useState<number>(1);
   const [souls, setSouls] = useState<SoulDraft[]>(() => [createEmptySoul()]);
+
+  // Privacy-preserving phone-first autofill state
+  const [autofillState, setAutofillState] = useState<
+    | { kind: 'idle' }
+    | { kind: 'applied'; name: string }
+    | { kind: 'suggested'; name: string }
+  >({ kind: 'idle' });
+  const lastLookedUpDigitsRef = useRef<string>('');
+  const nameManuallyEditedRef = useRef<boolean>(false);
 
   const [errors, setErrors] = useState<FormErrors>({ souls: {} });
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -285,53 +285,73 @@ export function MemberReservePage({ settings }: MemberReservePageProps = {}) {
 
   const batchRequestIdRef = useRef<string>(newBatchRequestId());
   const announceTimerRef = useRef<number | undefined>(undefined);
-  const memberNameRef = useRef<HTMLInputElement>(null);
   const memberPhoneRef = useRef<HTMLInputElement>(null);
-  const churchZoneRef = useRef<HTMLSelectElement>(null);
+  const memberNameRef = useRef<HTMLInputElement>(null);
   const doneHeadingRef = useRef<HTMLHeadingElement>(null);
   const soulNameRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const soulPhoneRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   useEffect(() => () => window.clearTimeout(announceTimerRef.current), []);
 
+  // Debounced exact-phone lookup against the private server-side JB member directory
   useEffect(() => {
-    let active = true;
-    fetchCrownStatus()
-      .then((status) => {
-        if (active) setCrownStatus(status);
-      })
-      .catch(() => {
-        // Form works even if live crown counter is temporarily unreachable
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+    const digits = memberPhone.replace(/\D/g, '');
+    if (digits.length < 9 || digits.length > 15) {
+      if (digits.length < 7) {
+        lastLookedUpDigitsRef.current = '';
+        setAutofillState({ kind: 'idle' });
+      }
+      return;
+    }
+    if (digits === lastLookedUpDigitsRef.current) return;
 
-  const availableZones =
-    crownStatus?.churchZones && crownStatus.churchZones.length > 0
-      ? crownStatus.churchZones
-      : settings?.churchZones && settings.churchZones.length > 0
-        ? settings.churchZones
-        : [...DEFAULT_CHURCH_ZONES];
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      lastLookedUpDigitsRef.current = digits;
+      try {
+        const res = await lookupMemberByPhone(memberPhone);
+        if (cancelled) return;
+        if (res.matched && res.name) {
+          const currentName = memberName.trim();
+          if (!currentName || !nameManuallyEditedRef.current) {
+            setMemberName(res.name);
+            setErrors((prev) => ({ ...prev, memberName: undefined }));
+            setAutofillState({ kind: 'applied', name: res.name });
+            playCinematicSoftTouch(true);
+            setAnnouncement(`Welcome back, ${res.name}. Your name has been filled in.`);
+          } else if (currentName.toLowerCase() !== res.name.toLowerCase()) {
+            setAutofillState({ kind: 'suggested', name: res.name });
+          } else {
+            setAutofillState({ kind: 'applied', name: res.name });
+          }
+        } else {
+          setAutofillState({ kind: 'idle' });
+        }
+      } catch {
+        // Silently degrade if rate-limited or offline — member can always type directly
+      }
+    }, 420);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [memberPhone, memberName]);
 
   const announcePolite = (msg: string) => {
     window.clearTimeout(announceTimerRef.current);
     announceTimerRef.current = window.setTimeout(() => setAnnouncement(msg), 350);
   };
 
-  const validateMemberField = (field: 'memberName' | 'memberPhone' | 'churchZone', value: string): string | undefined => {
+  const validateMemberField = (field: 'memberName' | 'memberPhone', value: string): string | undefined => {
     const trimmed = value.trim();
     if (field === 'memberName') {
       return trimmed.length < 2 ? 'Please enter your name (at least 2 characters).' : undefined;
     }
-    if (field === 'memberPhone') {
-      if (!trimmed) return 'Please enter your WhatsApp number.';
-      return !isPhonePlausible(trimmed)
-        ? 'Please enter a valid mobile number, for example 012-345 6789.'
-        : undefined;
-    }
-    return !trimmed ? 'Please choose your Home Church Zone.' : undefined;
+    if (!trimmed) return 'Please enter your WhatsApp number.';
+    return !isPhonePlausible(trimmed)
+      ? 'Please enter a valid mobile number, for example 012-345 6789.'
+      : undefined;
   };
 
   const validateSoulRow = (row: SoulDraft, required: boolean): SoulRowErrors => {
@@ -352,7 +372,7 @@ export function MemberReservePage({ settings }: MemberReservePageProps = {}) {
     return rowErr;
   };
 
-  const handleMemberBlur = (field: 'memberName' | 'memberPhone' | 'churchZone', label: string, value: string) => {
+  const handleMemberBlur = (field: 'memberName' | 'memberPhone', label: string, value: string) => {
     if (!touched[field]) return;
     const msg = validateMemberField(field, value);
     setErrors((prev) => ({ ...prev, [field]: msg }));
@@ -429,7 +449,6 @@ export function MemberReservePage({ settings }: MemberReservePageProps = {}) {
     playCinematicSoftTouch(clamped > current);
   };
 
-  // Active non-empty soul rows for live totals
   const filledSouls = souls.filter((s) => s.name.trim().length > 0 || s.phone.trim().length > 0);
   const selfSeatTotal = includeSelf ? memberSeats : 0;
   const soulsSeatTotal = filledSouls.reduce((sum, s) => sum + s.seats, 0);
@@ -455,16 +474,14 @@ export function MemberReservePage({ settings }: MemberReservePageProps = {}) {
     if (submitting) return;
     setSubmitError('');
 
-    const nextMemberNameErr = validateMemberField('memberName', memberName);
     const nextMemberPhoneErr = validateMemberField('memberPhone', memberPhone);
-    const nextZoneErr = validateMemberField('churchZone', churchZone);
+    const nextMemberNameErr = validateMemberField('memberName', memberName);
 
     const nextSoulErrors: Record<string, SoulRowErrors> = {};
     let firstInvalidSoulTarget: { key: string; field: 'name' | 'phone' } | null = null;
 
     const activeSouls = souls.filter((row) => row.name.trim().length > 0 || row.phone.trim().length > 0);
 
-    // If member unchecked their own seat AND didn't fill any friend, require the first soul row (or add one)
     if (!includeSelf && activeSouls.length === 0) {
       let targetKey = souls[0]?.key;
       if (!targetKey) {
@@ -492,22 +509,17 @@ export function MemberReservePage({ settings }: MemberReservePageProps = {}) {
     }
 
     setErrors({
-      memberName: nextMemberNameErr,
       memberPhone: nextMemberPhoneErr,
-      churchZone: nextZoneErr,
+      memberName: nextMemberNameErr,
       souls: nextSoulErrors,
     });
 
-    if (nextMemberNameErr) {
-      memberNameRef.current?.focus();
-      return;
-    }
     if (nextMemberPhoneErr) {
       memberPhoneRef.current?.focus();
       return;
     }
-    if (nextZoneErr) {
-      churchZoneRef.current?.focus();
+    if (nextMemberNameErr) {
+      memberNameRef.current?.focus();
       return;
     }
     if (firstInvalidSoulTarget) {
@@ -518,10 +530,9 @@ export function MemberReservePage({ settings }: MemberReservePageProps = {}) {
 
     setSubmitting(true);
     try {
-      const { reservation, crownStatus: updatedCrown } = await submitMemberReservation({
+      const { reservation } = await submitMemberReservation({
         memberName: memberName.trim(),
         memberPhone: memberPhone.trim(),
-        churchZone: churchZone.trim(),
         includeSelf,
         memberSeats: includeSelf ? memberSeats : undefined,
         souls: activeSouls.map((row) => ({
@@ -533,7 +544,6 @@ export function MemberReservePage({ settings }: MemberReservePageProps = {}) {
       });
 
       saveReservation(reservation);
-      setCrownStatus(updatedCrown);
       setJustReserved(true);
       setCompleted(reservation);
       playCinematicConfirmationSound();
@@ -560,8 +570,10 @@ export function MemberReservePage({ settings }: MemberReservePageProps = {}) {
     if (prev) {
       setMemberName(prev.memberName);
       setMemberPhone(prev.memberPhone);
-      setChurchZone(prev.churchZone);
+      nameManuallyEditedRef.current = true;
+      lastLookedUpDigitsRef.current = prev.memberPhone.replace(/\D/g, '');
     }
+    setAutofillState({ kind: 'idle' });
     setIncludeSelf(false);
     setMemberSeats(1);
     const fresh = createEmptySoul();
@@ -578,9 +590,11 @@ export function MemberReservePage({ settings }: MemberReservePageProps = {}) {
     saveReservation(null);
     setCompleted(null);
     setJustReserved(false);
-    setMemberName('');
     setMemberPhone('');
-    setChurchZone('');
+    setMemberName('');
+    setAutofillState({ kind: 'idle' });
+    nameManuallyEditedRef.current = false;
+    lastLookedUpDigitsRef.current = '';
     setIncludeSelf(true);
     setMemberSeats(1);
     setSouls([createEmptySoul()]);
@@ -589,7 +603,7 @@ export function MemberReservePage({ settings }: MemberReservePageProps = {}) {
     setSubmitError('');
     batchRequestIdRef.current = newBatchRequestId();
     window.scrollTo({ top: 0, behavior: 'auto' });
-    window.setTimeout(() => memberNameRef.current?.focus(), 60);
+    window.setTimeout(() => memberPhoneRef.current?.focus(), 60);
   };
 
   return (
@@ -618,7 +632,7 @@ export function MemberReservePage({ settings }: MemberReservePageProps = {}) {
               Reserve seats for yourself &amp; souls
             </h2>
             <p className="rg-card__sub">
-              Enter your details, then add the name and WhatsApp number of every friend or new soul you’re bringing.
+              Start with your WhatsApp number — if you joined our past JB event, we’ll autofill your name for you!
             </p>
 
             <form
@@ -629,51 +643,16 @@ export function MemberReservePage({ settings }: MemberReservePageProps = {}) {
               aria-labelledby="mr-form-title"
               onSubmit={handleSubmit}
             >
-              {/* Section 1: Church Member Details */}
+              {/* Section 1: Church Member Details (Phone-First for Safe Autofill) */}
               <fieldset className="mr-fieldset">
                 <legend className="mr-legend">1. Your Details (Church Member)</legend>
-
-                <div className="rg-field">
-                  <label htmlFor={`${formIdPrefix}-memberName`} className="rg-label">
-                    Your name <span className="mr-req" aria-hidden="true">*</span>
-                  </label>
-                  <input
-                    ref={memberNameRef}
-                    id={`${formIdPrefix}-memberName`}
-                    name="memberName"
-                    type="text"
-                    required
-                    minLength={2}
-                    maxLength={80}
-                    autoComplete="name"
-                    autoCapitalize="words"
-                    spellCheck={false}
-                    enterKeyHint="next"
-                    className="rg-input"
-                    value={memberName}
-                    aria-invalid={errors.memberName ? 'true' : 'false'}
-                    aria-describedby={errors.memberName ? `${formIdPrefix}-memberName-err` : undefined}
-                    onChange={(e) => {
-                      setMemberName(e.target.value);
-                      setTouched((prev) => ({ ...prev, memberName: true }));
-                      if (errors.memberName) setErrors((prev) => ({ ...prev, memberName: undefined }));
-                      if (submitError) setSubmitError('');
-                    }}
-                    onBlur={() => handleMemberBlur('memberName', 'Your name', memberName)}
-                  />
-                  {errors.memberName && (
-                    <p id={`${formIdPrefix}-memberName-err`} className="rg-error">
-                      <span role="img" aria-label="Error">⚠</span> {errors.memberName}
-                    </p>
-                  )}
-                </div>
 
                 <div className="rg-field">
                   <label htmlFor={`${formIdPrefix}-memberPhone`} className="rg-label">
                     Your WhatsApp number <span className="mr-req" aria-hidden="true">*</span>
                   </label>
                   <span id={`${formIdPrefix}-memberPhone-hint`} className="rg-hint">
-                    e.g. 012-345 6789
+                    e.g. 012-345 6789 (or +65 8123 4567)
                   </span>
                   <input
                     ref={memberPhoneRef}
@@ -707,39 +686,70 @@ export function MemberReservePage({ settings }: MemberReservePageProps = {}) {
                       <span role="img" aria-label="Error">⚠</span> {errors.memberPhone}
                     </p>
                   )}
+
+                  {autofillState.kind === 'applied' && (
+                    <div className="mr-autofill-pill" role="status">
+                      <CheckCircleIcon size={16} />
+                      <span>
+                        Welcome back, <strong>{autofillState.name}</strong>! Name autofilled (edit anytime).
+                      </span>
+                    </div>
+                  )}
+                  {autofillState.kind === 'suggested' && (
+                    <div className="mr-autofill-pill mr-autofill-pill--suggest" role="status">
+                      <span>
+                        Past JB record found: <strong>{autofillState.name}</strong>
+                      </span>
+                      <button
+                        type="button"
+                        className="mr-autofill-pill__btn"
+                        onClick={() => {
+                          setMemberName(autofillState.name);
+                          nameManuallyEditedRef.current = false;
+                          setErrors((prev) => ({ ...prev, memberName: undefined }));
+                          setAutofillState({ kind: 'applied', name: autofillState.name });
+                          playCinematicSoftTouch(true);
+                        }}
+                      >
+                        Use this name
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <div className="rg-field">
-                  <label htmlFor={`${formIdPrefix}-churchZone`} className="rg-label">
-                    Home Church Zone <span className="mr-req" aria-hidden="true">*</span>
+                  <label htmlFor={`${formIdPrefix}-memberName`} className="rg-label">
+                    Your name <span className="mr-req" aria-hidden="true">*</span>
                   </label>
-                  <select
-                    ref={churchZoneRef}
-                    id={`${formIdPrefix}-churchZone`}
-                    name="churchZone"
+                  <input
+                    ref={memberNameRef}
+                    id={`${formIdPrefix}-memberName`}
+                    name="memberName"
+                    type="text"
                     required
-                    className="rg-input mr-select"
-                    value={churchZone}
-                    aria-invalid={errors.churchZone ? 'true' : 'false'}
-                    aria-describedby={errors.churchZone ? `${formIdPrefix}-churchZone-err` : undefined}
+                    minLength={2}
+                    maxLength={80}
+                    autoComplete="name"
+                    autoCapitalize="words"
+                    spellCheck={false}
+                    enterKeyHint="next"
+                    className="rg-input"
+                    value={memberName}
+                    aria-invalid={errors.memberName ? 'true' : 'false'}
+                    aria-describedby={errors.memberName ? `${formIdPrefix}-memberName-err` : undefined}
                     onChange={(e) => {
-                      setChurchZone(e.target.value);
-                      setTouched((prev) => ({ ...prev, churchZone: true }));
-                      if (errors.churchZone) setErrors((prev) => ({ ...prev, churchZone: undefined }));
+                      const next = e.target.value;
+                      setMemberName(next);
+                      nameManuallyEditedRef.current = next.trim().length > 0;
+                      setTouched((prev) => ({ ...prev, memberName: true }));
+                      if (errors.memberName) setErrors((prev) => ({ ...prev, memberName: undefined }));
                       if (submitError) setSubmitError('');
                     }}
-                    onBlur={() => handleMemberBlur('churchZone', 'Home Church Zone', churchZone)}
-                  >
-                    <option value="">Select your zone…</option>
-                    {availableZones.map((zone) => (
-                      <option key={zone} value={zone}>
-                        {zone}
-                      </option>
-                    ))}
-                  </select>
-                  {errors.churchZone && (
-                    <p id={`${formIdPrefix}-churchZone-err`} className="rg-error">
-                      <span role="img" aria-label="Error">⚠</span> {errors.churchZone}
+                    onBlur={() => handleMemberBlur('memberName', 'Your name', memberName)}
+                  />
+                  {errors.memberName && (
+                    <p id={`${formIdPrefix}-memberName-err`} className="rg-error">
+                      <span role="img" aria-label="Error">⚠</span> {errors.memberName}
                     </p>
                   )}
                 </div>
@@ -1067,7 +1077,7 @@ function MemberReserveDone({
                   <p className="rg-step rg-step--done">
                     <span className="rg-step__dot rg-step__dot--on" aria-hidden="true" />
                     <span className="rg-step__dot rg-step__dot--on" aria-hidden="true" />
-                    <span>All set · {reservation.churchZone}</span>
+                    <span>All set · Christmas Celebration</span>
                   </p>
                   <h2 id="mr-done-title" ref={headingRef} tabIndex={-1} className="rg-ticket__title">
                     <CheckCircleIcon size={26} className="rg-ticket__check" />

@@ -109,6 +109,13 @@ export interface PersistedSoulRegistrationRow {
   created_at: string;
 }
 
+export interface PersistedMemberDirectoryRow {
+  normalized_phone: string;
+  name: string;
+  shared: number;
+  imported_at: string;
+}
+
 export interface HydratedSnapshot {
   settings: PersistedSettingsRow | null;
   leads: PersistedLeadRow[];
@@ -117,6 +124,7 @@ export interface HydratedSnapshot {
   teamUsers: PersistedTeamUserRow[];
   boothWinners?: PersistedBoothWinnerRow[];
   soulRegistrations?: PersistedSoulRegistrationRow[];
+  memberDirectory?: PersistedMemberDirectoryRow[];
 }
 
 export interface RemotePersistenceAdapter {
@@ -130,6 +138,8 @@ export interface RemotePersistenceAdapter {
   deleteTeamUser(id: number): Promise<void>;
   upsertBoothWinner?(row: PersistedBoothWinnerRow): Promise<void>;
   upsertSoulRegistration?(row: PersistedSoulRegistrationRow): Promise<void>;
+  replaceMemberDirectory?(rows: PersistedMemberDirectoryRow[]): Promise<void>;
+  clearMemberDirectory?(): Promise<void>;
   linkVisitorToLead(leadId: number, visitorId: string): Promise<void>;
   close(): Promise<void>;
 }
@@ -269,6 +279,13 @@ export const POSTGRES_SCHEMA_SQL = `
 
   CREATE INDEX IF NOT EXISTS idx_pg_soul_registrations_created_at ON soul_registrations(created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_pg_soul_registrations_zone ON soul_registrations(church_zone);
+
+  CREATE TABLE IF NOT EXISTS member_directory (
+    normalized_phone TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    shared INTEGER NOT NULL DEFAULT 0,
+    imported_at TEXT NOT NULL
+  );
 `;
 
 /**
@@ -349,6 +366,7 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       teamUsersRes,
       boothWinnersRes,
       soulRegistrationsRes,
+      memberDirectoryRes,
     ] = await Promise.all([
       this.pool.query<{ id: number; json: string | Record<string, unknown>; updated_at: string }>(
         'SELECT id, json, updated_at FROM settings WHERE id = 1'
@@ -359,6 +377,7 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       this.pool.query<Record<string, unknown>>('SELECT * FROM team_users ORDER BY id ASC'),
       this.pool.query<Record<string, unknown>>('SELECT * FROM booth_winners ORDER BY id ASC'),
       this.pool.query<Record<string, unknown>>('SELECT * FROM soul_registrations ORDER BY id ASC'),
+      this.pool.query<Record<string, unknown>>('SELECT * FROM member_directory ORDER BY normalized_phone ASC'),
     ]);
 
     const rawSetting = settingsRes.rows[0];
@@ -476,6 +495,15 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       created_at: String(r.created_at),
     }));
 
+    const memberDirectory: PersistedMemberDirectoryRow[] = (
+      memberDirectoryRes?.rows ?? []
+    ).map((r) => ({
+      normalized_phone: String(r.normalized_phone),
+      name: String(r.name),
+      shared: r.shared ? 1 : 0,
+      imported_at: String(r.imported_at ?? ''),
+    }));
+
     return {
       settings,
       leads,
@@ -484,6 +512,7 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       teamUsers,
       boothWinners,
       soulRegistrations,
+      memberDirectory,
     };
   }
 
@@ -727,6 +756,25 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
         row.created_at,
       ]
     );
+  }
+
+  async replaceMemberDirectory(rows: PersistedMemberDirectoryRow[]): Promise<void> {
+    await this.pool.query('DELETE FROM member_directory');
+    for (const row of rows) {
+      await this.pool.query(
+        `INSERT INTO member_directory (normalized_phone, name, shared, imported_at)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (normalized_phone) DO UPDATE SET
+           name = EXCLUDED.name,
+           shared = EXCLUDED.shared,
+           imported_at = EXCLUDED.imported_at`,
+        [row.normalized_phone, row.name, row.shared ? 1 : 0, row.imported_at]
+      );
+    }
+  }
+
+  async clearMemberDirectory(): Promise<void> {
+    await this.pool.query('DELETE FROM member_directory');
   }
 
   async linkVisitorToLead(leadId: number, visitorId: string): Promise<void> {

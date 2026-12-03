@@ -8,6 +8,8 @@ data/
 .env.*
 !.env.example
 *.pem
+*.xlsx
+*.xls
 coverage/
 test-results/
 playwright-report/

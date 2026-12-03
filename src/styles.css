@@ -12495,17 +12495,79 @@ body:has(.app-shell--invite) {
   font-weight: 700;
 }
 
-select.mr-select {
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  appearance: none;
-  background-color: #ffffff;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23630b0e' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-position: right 0.95rem center;
-  background-size: 1.05rem 1.05rem;
-  background-repeat: no-repeat;
-  padding-inline-end: 2.75rem;
+.mr-autofill-pill {
+  margin-block-start: 0.35rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 0.65rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: 0.8rem;
+  background: #edf7f0;
+  border: 1px solid #a7d7b8;
+  color: #165c32;
+  font-size: 0.84rem;
+  line-height: 1.35;
+}
+
+.mr-autofill-pill svg {
+  flex: none;
+  color: #1b873f;
+}
+
+.mr-autofill-pill > span {
+  flex: 1;
+}
+
+.mr-autofill-pill--suggest {
+  background: #fff8eb;
+  border-color: #e6c47a;
+  color: #6b4308;
+}
+
+.mr-autofill-pill__btn {
   cursor: pointer;
+  min-block-size: 2.1rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  border: 1.5px solid #9b1418;
+  background: #ffffff;
+  color: #8a1014;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.mr-autofill-pill__btn:hover {
+  background: #fff1f0;
+}
+
+.admin-autofill-panel {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.admin-autofill-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.admin-autofill-panel__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.85rem;
+  font-size: 0.86rem;
+}
+
+.admin-autofill-panel__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
 }
 
 .mr-self-box {

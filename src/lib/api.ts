@@ -18,6 +18,9 @@ import type {
   LeadSubmissionInput,
   LeaderboardResponse,
   MasterAnalyticsResponse,
+  MemberDirectoryImportResult,
+  MemberDirectoryStatus,
+  MemberLookupResult,
   MemberReserveInput,
   MemberReserveResult,
   PublicClaimResult,
@@ -405,6 +408,42 @@ export async function submitMemberReservation(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
+  });
+  return parseJsonOrThrow(res);
+}
+
+/** /reserve exact-phone autofill lookup (returns name only when full phone matches uniquely). */
+export async function lookupMemberByPhone(phone: string): Promise<MemberLookupResult> {
+  const res = await fetch('/api/public/member-lookup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ phone }),
+  });
+  return parseJsonOrThrow(res);
+}
+
+export async function fetchMemberDirectoryStatus(): Promise<{ status: MemberDirectoryStatus }> {
+  const res = await fetch('/api/team/member-directory/status', { credentials: 'include' });
+  return parseJsonOrThrow(res);
+}
+
+export async function importMemberDirectoryCsv(
+  csvText: string,
+  locationFilter = 'JOHOR_BAHRU'
+): Promise<{ result: MemberDirectoryImportResult; status: MemberDirectoryStatus }> {
+  const res = await fetch('/api/team/member-directory/import', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ csvText, locationFilter }),
+  });
+  return parseJsonOrThrow(res);
+}
+
+export async function clearMemberDirectory(): Promise<{ status: MemberDirectoryStatus }> {
+  const res = await fetch('/api/team/member-directory', {
+    method: 'DELETE',
+    credentials: 'include',
   });
   return parseJsonOrThrow(res);
 }
