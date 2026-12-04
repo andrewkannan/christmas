@@ -554,12 +554,13 @@ export function AdminConsolePage({
           <div className="admin-autofill-panel__head">
             <div>
               <h2 id="admin-autofill-heading" className="section-title">
-                ⚡ /reserve Phone Autofill Directory (Johor Bahru Only)
+                ⚡ /reserve Revival Conference Autofill Directory (Johor Bahru Only)
               </h2>
               <p className="muted-text">
-                Privately stores only cleaned JB <strong>Name + Phone</strong> in your server database so returning
-                members get instant name autofill when they enter their exact WhatsApp number on <code>/reserve</code>.
-                Emails, amounts, and other branches are discarded automatically; phone numbers are never exposed publicly.
+                Privately stores only cleaned JB <strong>Name + Phone + Past Tickets/Seats</strong> in your server
+                database so returning REVIVAL CONFERENCE attendees get instant name &amp; family seat autofill on{' '}
+                <code>/reserve</code>. Emails, amounts, and other branches are discarded automatically; phone numbers
+                are never exposed publicly.
               </p>
             </div>
             <div className="admin-autofill-panel__controls">

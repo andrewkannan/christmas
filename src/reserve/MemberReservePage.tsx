@@ -25,21 +25,23 @@ import {
 } from '../components/Icons.tsx';
 import { ConfettiBurst } from '../components/ConfettiBurst.tsx';
 import { VenueMap } from '../register/VenueMap.tsx';
+import { RESERVE_COPY, type ReserveCopy, type ReserveLang } from './reserveCopy.ts';
 
 const RESERVE_STORAGE_KEY = 'ccc_kog_member_reserve_v1';
+const LANG_STORAGE_KEY = 'ccc_kog_reserve_lang_v1';
 const MAX_SEATS = KING_OF_GLORY_INVITE.maxSeatsPerRegistration;
-const MAX_SOULS = 20;
+const MAX_FRIENDS = 20;
 const MAX_PEOPLE_GLYPHS = 10;
 const { venue } = KING_OF_GLORY_INVITE;
 
-interface SoulDraft {
+interface FriendDraft {
   key: string;
   name: string;
   phone: string;
   seats: number;
 }
 
-interface SoulRowErrors {
+interface FriendRowErrors {
   name?: string;
   phone?: string;
 }
@@ -47,7 +49,29 @@ interface SoulRowErrors {
 interface FormErrors {
   memberName?: string;
   memberPhone?: string;
-  souls: Record<string, SoulRowErrors>;
+  friends: Record<string, FriendRowErrors>;
+}
+
+function resolveInitialLang(): ReserveLang {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const q = (params.get('lang') || '').toLowerCase();
+    if (q === 'ta' || q === 'tamil') return 'ta';
+    if (q === 'en' || q === 'english') return 'en';
+    const saved = localStorage.getItem(LANG_STORAGE_KEY);
+    if (saved === 'ta' || saved === 'en') return saved;
+  } catch {
+    // Ignore storage / URL errors
+  }
+  return 'en';
+}
+
+function persistLang(lang: ReserveLang): void {
+  try {
+    localStorage.setItem(LANG_STORAGE_KEY, lang);
+  } catch {
+    // Ignore private-mode storage errors
+  }
 }
 
 function makeDraftKey(): string {
@@ -56,7 +80,7 @@ function makeDraftKey(): string {
     : `row-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function createEmptySoul(): SoulDraft {
+function createEmptyFriend(): FriendDraft {
   return { key: makeDraftKey(), name: '', phone: '', seats: 1 };
 }
 
@@ -106,8 +130,6 @@ function saveReservation(res: MemberReserveResult | null): void {
     // Ignore private-mode storage failures
   }
 }
-
-const seatsLabel = (n: number) => (n === 1 ? '1 seat' : `${n} seats`);
 
 function CornerFlourish({ className }: { className: string }) {
   return (
@@ -171,7 +193,7 @@ function PeopleGlyphs({ count }: { count: number }) {
   );
 }
 
-function EventFacts({ variant }: { variant: 'hero' | 'ticket' }) {
+function EventFacts({ variant, copy }: { variant: 'hero' | 'ticket'; copy: ReserveCopy }) {
   return (
     <dl className={`rg-facts rg-facts--${variant}`}>
       <div className="rg-facts__row">
@@ -180,8 +202,8 @@ function EventFacts({ variant }: { variant: 'hero' | 'ticket' }) {
           <span className="visually-hidden">Date</span>
         </dt>
         <dd>
-          <strong>{KING_OF_GLORY_INVITE.dateLabel}</strong>
-          <span>Christmas Celebration</span>
+          <strong>{copy.dateLabel}</strong>
+          <span>{copy.eventSub}</span>
         </dd>
       </div>
       <div className="rg-facts__row">
@@ -191,7 +213,7 @@ function EventFacts({ variant }: { variant: 'hero' | 'ticket' }) {
         </dt>
         <dd>
           <strong>{KING_OF_GLORY_INVITE.timeLabel}</strong>
-          <span>Please arrive by {KING_OF_GLORY_INVITE.arriveByLabel}</span>
+          <span>{copy.timeArriveBy}</span>
         </dd>
       </div>
       <div className="rg-facts__row">
@@ -204,7 +226,7 @@ function EventFacts({ variant }: { variant: 'hero' | 'ticket' }) {
             {venue.building}, {venue.floor}
           </strong>
           <span>
-            {venue.room} · {variant === 'ticket' ? VENUE_ADDRESS_LABEL : 'Jalan Dato Abdullah Tahir, Johor Bahru'}
+            {variant === 'ticket' ? `${venue.room} · ${VENUE_ADDRESS_LABEL}` : copy.venueSubHero}
           </span>
         </dd>
       </div>
@@ -212,19 +234,52 @@ function EventFacts({ variant }: { variant: 'hero' | 'ticket' }) {
   );
 }
 
-function BrandBar() {
+function BrandBar({
+  lang,
+  copy,
+  onChangeLang,
+}: {
+  lang: ReserveLang;
+  copy: ReserveCopy;
+  onChangeLang: (next: ReserveLang) => void;
+}) {
   return (
-    <header className="rg-brand">
-      <span className="rg-brand__mark" aria-hidden="true">
-        <MangerCrownMark />
-      </span>
-      <span className="rg-brand__name">{KING_OF_GLORY_INVITE.churchShortName}</span>
-      <span className="rg-brand__church">CHURCH MEMBER RESERVATION</span>
+    <header className="rg-brand mr-brand">
+      <div className="mr-brand__left">
+        <span className="rg-brand__mark" aria-hidden="true">
+          <MangerCrownMark />
+        </span>
+        <div className="mr-brand__titles">
+          <span className="rg-brand__name">{KING_OF_GLORY_INVITE.churchShortName}</span>
+          <span className="mr-brand__sub">{copy.brandSub}</span>
+        </div>
+      </div>
+
+      <div className="mr-lang-switch" role="group" aria-label={copy.langSwitchAria}>
+        <button
+          type="button"
+          lang="en"
+          aria-pressed={lang === 'en'}
+          className={`mr-lang-switch__btn ${lang === 'en' ? 'is-active' : ''}`}
+          onClick={() => onChangeLang('en')}
+        >
+          English
+        </button>
+        <button
+          type="button"
+          lang="ta"
+          aria-pressed={lang === 'ta'}
+          className={`mr-lang-switch__btn ${lang === 'ta' ? 'is-active' : ''}`}
+          onClick={() => onChangeLang('ta')}
+        >
+          தமிழ்
+        </button>
+      </div>
     </header>
   );
 }
 
-function MemberReserveHero() {
+function MemberReserveHero({ copy }: { copy: ReserveCopy }) {
   return (
     <section className="rg-hero rg-shadow" aria-labelledby="mr-hero-title">
       <div className="rg-stamp rg-stamp--red">
@@ -235,15 +290,12 @@ function MemberReserveHero() {
             <CornerFlourish className="rg-flourish--tr" />
             <CornerFlourish className="rg-flourish--bl" />
             <CornerFlourish className="rg-flourish--br" />
-            <p className="rg-hero__eyebrow">Church Members · Seats &amp; Souls</p>
+            <p className="rg-hero__eyebrow">{copy.heroEyebrow}</p>
             <h1 id="mr-hero-title" className="rg-hero__title">
-              Reserve your Christmas seats &amp; souls
+              {copy.heroTitle}
             </h1>
-            <p className="rg-hero__lead">
-              Book your own seat for our Christmas Celebration and reserve seats for every friend, family member, or
-              new soul you’re bringing along.
-            </p>
-            <EventFacts variant="hero" />
+            <p className="rg-hero__lead">{copy.heroLead}</p>
+            <EventFacts variant="hero" copy={copy} />
 
             <MangerCrownMark className="rg-hero__manger" />
           </div>
@@ -259,6 +311,9 @@ interface MemberReservePageProps {
 
 export function MemberReservePage(_props: MemberReservePageProps = {}) {
   const formIdPrefix = useId();
+  const [lang, setLang] = useState<ReserveLang>(() => resolveInitialLang());
+  const copy = RESERVE_COPY[lang];
+
   const [completed, setCompleted] = useState<MemberReserveResult | null>(() => loadSavedReservation());
   const [justReserved, setJustReserved] = useState(false);
 
@@ -266,18 +321,22 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
   const [memberName, setMemberName] = useState('');
   const [includeSelf, setIncludeSelf] = useState(true);
   const [memberSeats, setMemberSeats] = useState<number>(1);
-  const [souls, setSouls] = useState<SoulDraft[]>(() => [createEmptySoul()]);
+  const [friends, setFriends] = useState<FriendDraft[]>(() => [createEmptyFriend()]);
 
-  // Privacy-preserving phone-first autofill state
+  // Privacy-preserving phone-first autofill state (name + past REVIVAL CONFERENCE ticket count)
   const [autofillState, setAutofillState] = useState<
     | { kind: 'idle' }
-    | { kind: 'applied'; name: string }
-    | { kind: 'suggested'; name: string }
+    | { kind: 'applied'; name: string; pastSeats: number }
+    | { kind: 'suggested'; name: string; pastSeats: number }
   >({ kind: 'idle' });
+  const [seatsPrefillNotice, setSeatsPrefillNotice] = useState<'none' | 'prompt' | 'confirmed'>('none');
+  const [pastTicketsCount, setPastTicketsCount] = useState<number>(1);
+
   const lastLookedUpDigitsRef = useRef<string>('');
   const nameManuallyEditedRef = useRef<boolean>(false);
+  const seatsManuallyEditedRef = useRef<boolean>(false);
 
-  const [errors, setErrors] = useState<FormErrors>({ souls: {} });
+  const [errors, setErrors] = useState<FormErrors>({ friends: {} });
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [submitError, setSubmitError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -287,19 +346,27 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
   const announceTimerRef = useRef<number | undefined>(undefined);
   const memberPhoneRef = useRef<HTMLInputElement>(null);
   const memberNameRef = useRef<HTMLInputElement>(null);
+  const friendsSectionRef = useRef<HTMLFieldSetElement>(null);
   const doneHeadingRef = useRef<HTMLHeadingElement>(null);
-  const soulNameRefs = useRef<Record<string, HTMLInputElement | null>>({});
-  const soulPhoneRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const friendNameRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const friendPhoneRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   useEffect(() => () => window.clearTimeout(announceTimerRef.current), []);
 
-  // Debounced exact-phone lookup against the private server-side JB member directory
+  const handleChangeLang = (next: ReserveLang) => {
+    setLang(next);
+    persistLang(next);
+    playCinematicSoftTouch(next === 'ta');
+  };
+
+  // Debounced exact-phone lookup against the private server-side JB REVIVAL CONFERENCE directory
   useEffect(() => {
     const digits = memberPhone.replace(/\D/g, '');
     if (digits.length < 9 || digits.length > 15) {
       if (digits.length < 7) {
         lastLookedUpDigitsRef.current = '';
         setAutofillState({ kind: 'idle' });
+        setSeatsPrefillNotice('none');
       }
       return;
     }
@@ -312,23 +379,33 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
         const res = await lookupMemberByPhone(memberPhone);
         if (cancelled) return;
         if (res.matched && res.name) {
+          const pastSeats = Math.min(MAX_SEATS, Math.max(1, Number(res.defaultSeats) || 1));
+          setPastTicketsCount(pastSeats);
+
           const currentName = memberName.trim();
           if (!currentName || !nameManuallyEditedRef.current) {
             setMemberName(res.name);
             setErrors((prev) => ({ ...prev, memberName: undefined }));
-            setAutofillState({ kind: 'applied', name: res.name });
+            setAutofillState({ kind: 'applied', name: res.name, pastSeats });
             playCinematicSoftTouch(true);
-            setAnnouncement(`Welcome back, ${res.name}. Your name has been filled in.`);
+            setAnnouncement(copy.autofillApplied(res.name));
           } else if (currentName.toLowerCase() !== res.name.toLowerCase()) {
-            setAutofillState({ kind: 'suggested', name: res.name });
+            setAutofillState({ kind: 'suggested', name: res.name, pastSeats });
           } else {
-            setAutofillState({ kind: 'applied', name: res.name });
+            setAutofillState({ kind: 'applied', name: res.name, pastSeats });
+          }
+
+          // Autofill family members seat count from REVIVAL CONFERENCE tickets & ask member to confirm
+          if (includeSelf && !seatsManuallyEditedRef.current) {
+            setMemberSeats(pastSeats);
+            setSeatsPrefillNotice('prompt');
           }
         } else {
           setAutofillState({ kind: 'idle' });
+          setSeatsPrefillNotice('none');
         }
       } catch {
-        // Silently degrade if rate-limited or offline — member can always type directly
+        // Silently degrade if rate-limited or offline
       }
     }, 420);
 
@@ -336,7 +413,7 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [memberPhone, memberName]);
+  }, [memberPhone, memberName, includeSelf, copy]);
 
   const announcePolite = (msg: string) => {
     window.clearTimeout(announceTimerRef.current);
@@ -346,28 +423,26 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
   const validateMemberField = (field: 'memberName' | 'memberPhone', value: string): string | undefined => {
     const trimmed = value.trim();
     if (field === 'memberName') {
-      return trimmed.length < 2 ? 'Please enter your name (at least 2 characters).' : undefined;
+      return trimmed.length < 2 ? copy.errMemberName : undefined;
     }
-    if (!trimmed) return 'Please enter your WhatsApp number.';
-    return !isPhonePlausible(trimmed)
-      ? 'Please enter a valid mobile number, for example 012-345 6789.'
-      : undefined;
+    if (!trimmed) return copy.errMemberPhoneEmpty;
+    return !isPhonePlausible(trimmed) ? copy.errMemberPhoneInvalid : undefined;
   };
 
-  const validateSoulRow = (row: SoulDraft, required: boolean): SoulRowErrors => {
+  const validateFriendRow = (row: FriendDraft, required: boolean): FriendRowErrors => {
     const nameTrim = row.name.trim();
     const phoneTrim = row.phone.trim();
     const hasAnyInput = nameTrim.length > 0 || phoneTrim.length > 0;
     if (!hasAnyInput && !required) return {};
 
-    const rowErr: SoulRowErrors = {};
+    const rowErr: FriendRowErrors = {};
     if (nameTrim.length < 2) {
-      rowErr.name = 'Please enter their name (at least 2 characters).';
+      rowErr.name = copy.errFriendName;
     }
     if (!phoneTrim) {
-      rowErr.phone = 'Please enter their WhatsApp / mobile number.';
+      rowErr.phone = copy.errFriendPhoneEmpty;
     } else if (!isPhonePlausible(phoneTrim)) {
-      rowErr.phone = 'Please enter a valid mobile number, e.g. 012-345 6789.';
+      rowErr.phone = copy.errFriendPhoneInvalid;
     }
     return rowErr;
   };
@@ -380,59 +455,59 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
     else setAnnouncement('');
   };
 
-  const handleSoulChange = (key: string, patch: Partial<Omit<SoulDraft, 'key'>>) => {
-    setSouls((prev) => prev.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+  const handleFriendChange = (key: string, patch: Partial<Omit<FriendDraft, 'key'>>) => {
+    setFriends((prev) => prev.map((row) => (row.key === key ? { ...row, ...patch } : row)));
     if (patch.name !== undefined) {
       setTouched((prev) => ({ ...prev, [`${key}-name`]: true }));
       setErrors((prev) => ({
         ...prev,
-        souls: { ...prev.souls, [key]: { ...prev.souls[key], name: undefined } },
+        friends: { ...prev.friends, [key]: { ...prev.friends[key], name: undefined } },
       }));
     }
     if (patch.phone !== undefined) {
       setTouched((prev) => ({ ...prev, [`${key}-phone`]: true }));
       setErrors((prev) => ({
         ...prev,
-        souls: { ...prev.souls, [key]: { ...prev.souls[key], phone: undefined } },
+        friends: { ...prev.friends, [key]: { ...prev.friends[key], phone: undefined } },
       }));
     }
     if (submitError) setSubmitError('');
   };
 
-  const handleSoulBlur = (row: SoulDraft, field: 'name' | 'phone', index: number) => {
+  const handleFriendBlur = (row: FriendDraft, field: 'name' | 'phone', index: number) => {
     const touchKey = `${row.key}-${field}`;
     if (!touched[touchKey]) return;
-    const rowErr = validateSoulRow(row, false);
+    const rowErr = validateFriendRow(row, false);
     setErrors((prev) => ({
       ...prev,
-      souls: {
-        ...prev.souls,
+      friends: {
+        ...prev.friends,
         [row.key]: {
-          ...prev.souls[row.key],
+          ...prev.friends[row.key],
           [field]: rowErr[field],
         },
       },
     }));
     const msg = rowErr[field];
-    if (msg) announcePolite(`Friend ${index + 1} ${field}: ${msg}`);
+    if (msg) announcePolite(`${copy.friendBadge(index + 1)}: ${msg}`);
   };
 
-  const handleAddSoulRow = () => {
-    if (souls.length >= MAX_SOULS) return;
-    const fresh = createEmptySoul();
-    setSouls((prev) => [...prev, fresh]);
+  const handleAddFriendRow = () => {
+    if (friends.length >= MAX_FRIENDS) return;
+    const fresh = createEmptyFriend();
+    setFriends((prev) => [...prev, fresh]);
     playCinematicSoftTouch(true);
     window.setTimeout(() => {
-      soulNameRefs.current[fresh.key]?.focus();
+      friendNameRefs.current[fresh.key]?.focus();
     }, 30);
   };
 
-  const handleRemoveSoulRow = (key: string) => {
-    setSouls((prev) => prev.filter((row) => row.key !== key));
+  const handleRemoveFriendRow = (key: string) => {
+    setFriends((prev) => prev.filter((row) => row.key !== key));
     setErrors((prev) => {
-      const nextSouls = { ...prev.souls };
-      delete nextSouls[key];
-      return { ...prev, souls: nextSouls };
+      const nextFriends = { ...prev.friends };
+      delete nextFriends[key];
+      return { ...prev, friends: nextFriends };
     });
     playCinematicSoftTouch(false);
   };
@@ -440,33 +515,46 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
   const changeMemberSeats = (next: number) => {
     const clamped = Math.min(MAX_SEATS, Math.max(1, next));
     setMemberSeats(clamped);
+    seatsManuallyEditedRef.current = true;
     playCinematicSoftTouch(clamped > memberSeats);
   };
 
-  const changeSoulSeats = (key: string, current: number, next: number) => {
+  const handleConfirmFamilySeatsAndMove = () => {
+    setSeatsPrefillNotice('confirmed');
+    seatsManuallyEditedRef.current = true;
+    playCinematicSoftTouch(true);
+    let targetKey = friends[0]?.key;
+    if (!targetKey) {
+      const fresh = createEmptyFriend();
+      targetKey = fresh.key;
+      setFriends([fresh]);
+    }
+    friendsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    window.setTimeout(() => {
+      friendNameRefs.current[targetKey!]?.focus();
+    }, 260);
+  };
+
+  const changeFriendSeats = (key: string, current: number, next: number) => {
     const clamped = Math.min(MAX_SEATS, Math.max(1, next));
-    handleSoulChange(key, { seats: clamped });
+    handleFriendChange(key, { seats: clamped });
     playCinematicSoftTouch(clamped > current);
   };
 
-  const filledSouls = souls.filter((s) => s.name.trim().length > 0 || s.phone.trim().length > 0);
+  const filledFriends = friends.filter((s) => s.name.trim().length > 0 || s.phone.trim().length > 0);
   const selfSeatTotal = includeSelf ? memberSeats : 0;
-  const soulsSeatTotal = filledSouls.reduce((sum, s) => sum + s.seats, 0);
-  const totalSeatsPreview = selfSeatTotal + soulsSeatTotal;
+  const friendsSeatTotal = filledFriends.reduce((sum, s) => sum + s.seats, 0);
+  const totalSeatsPreview = selfSeatTotal + friendsSeatTotal;
 
   const submitButtonLabel = () => {
-    if (totalSeatsPreview === 0) return 'Reserve seats';
-    if (includeSelf && filledSouls.length > 0) {
-      return `Reserve ${seatsLabel(totalSeatsPreview)} (You + ${filledSouls.length} ${
-        filledSouls.length === 1 ? 'friend' : 'friends'
-      })`;
+    if (totalSeatsPreview === 0) return copy.submitDefault;
+    if (includeSelf && filledFriends.length > 0) {
+      return copy.submitSelfAndFriends(totalSeatsPreview, filledFriends.length);
     }
     if (includeSelf) {
-      return memberSeats === 1 ? 'Reserve my seat' : `Reserve my ${memberSeats} seats`;
+      return copy.submitSelfOnly(memberSeats);
     }
-    return `Reserve ${seatsLabel(soulsSeatTotal)} for ${filledSouls.length} ${
-      filledSouls.length === 1 ? 'soul / friend' : 'souls / friends'
-    }`;
+    return copy.submitFriendsOnly(friendsSeatTotal, filledFriends.length);
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -477,29 +565,29 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
     const nextMemberPhoneErr = validateMemberField('memberPhone', memberPhone);
     const nextMemberNameErr = validateMemberField('memberName', memberName);
 
-    const nextSoulErrors: Record<string, SoulRowErrors> = {};
-    let firstInvalidSoulTarget: { key: string; field: 'name' | 'phone' } | null = null;
+    const nextFriendErrors: Record<string, FriendRowErrors> = {};
+    let firstInvalidFriendTarget: { key: string; field: 'name' | 'phone' } | null = null;
 
-    const activeSouls = souls.filter((row) => row.name.trim().length > 0 || row.phone.trim().length > 0);
+    const activeFriends = friends.filter((row) => row.name.trim().length > 0 || row.phone.trim().length > 0);
 
-    if (!includeSelf && activeSouls.length === 0) {
-      let targetKey = souls[0]?.key;
+    if (!includeSelf && activeFriends.length === 0) {
+      let targetKey = friends[0]?.key;
       if (!targetKey) {
-        const fresh = createEmptySoul();
+        const fresh = createEmptyFriend();
         targetKey = fresh.key;
-        setSouls([fresh]);
+        setFriends([fresh]);
       }
-      nextSoulErrors[targetKey] = {
-        name: 'Please add at least one soul or friend, or check “Reserve my own seat”.',
+      nextFriendErrors[targetKey] = {
+        name: copy.errNeedOneOrSelf,
       };
-      firstInvalidSoulTarget = { key: targetKey, field: 'name' };
+      firstInvalidFriendTarget = { key: targetKey, field: 'name' };
     } else {
-      for (const row of activeSouls) {
-        const rowErr = validateSoulRow(row, true);
+      for (const row of activeFriends) {
+        const rowErr = validateFriendRow(row, true);
         if (rowErr.name || rowErr.phone) {
-          nextSoulErrors[row.key] = rowErr;
-          if (!firstInvalidSoulTarget) {
-            firstInvalidSoulTarget = {
+          nextFriendErrors[row.key] = rowErr;
+          if (!firstInvalidFriendTarget) {
+            firstInvalidFriendTarget = {
               key: row.key,
               field: rowErr.name ? 'name' : 'phone',
             };
@@ -511,7 +599,7 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
     setErrors({
       memberPhone: nextMemberPhoneErr,
       memberName: nextMemberNameErr,
-      souls: nextSoulErrors,
+      friends: nextFriendErrors,
     });
 
     if (nextMemberPhoneErr) {
@@ -522,9 +610,9 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
       memberNameRef.current?.focus();
       return;
     }
-    if (firstInvalidSoulTarget) {
-      const refMap = firstInvalidSoulTarget.field === 'name' ? soulNameRefs.current : soulPhoneRefs.current;
-      window.setTimeout(() => refMap[firstInvalidSoulTarget!.key]?.focus(), 20);
+    if (firstInvalidFriendTarget) {
+      const refMap = firstInvalidFriendTarget.field === 'name' ? friendNameRefs.current : friendPhoneRefs.current;
+      window.setTimeout(() => refMap[firstInvalidFriendTarget!.key]?.focus(), 20);
       return;
     }
 
@@ -535,7 +623,7 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
         memberPhone: memberPhone.trim(),
         includeSelf,
         memberSeats: includeSelf ? memberSeats : undefined,
-        souls: activeSouls.map((row) => ({
+        souls: activeFriends.map((row) => ({
           name: row.name.trim(),
           phone: row.phone.trim(),
           seats: row.seats,
@@ -551,17 +639,13 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
       window.scrollTo({ top: 0, behavior: 'auto' });
       window.setTimeout(() => doneHeadingRef.current?.focus(), 60);
     } catch (err) {
-      setSubmitError(
-        err instanceof Error && err.message
-          ? err.message
-          : 'We couldn’t save your reservation right now. Please check your connection and try again.'
-      );
+      setSubmitError(err instanceof Error && err.message ? err.message : copy.errSubmitFallback);
     } finally {
       setSubmitting(false);
     }
   };
 
-  /** Keeps church member details pre-filled and lets them quickly add more souls/friends! */
+  /** Keeps church member details pre-filled and lets them quickly add more friends/guests! */
   const handleAddMoreFriends = () => {
     const prev = completed;
     saveReservation(null);
@@ -571,19 +655,21 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
       setMemberName(prev.memberName);
       setMemberPhone(prev.memberPhone);
       nameManuallyEditedRef.current = true;
+      seatsManuallyEditedRef.current = true;
       lastLookedUpDigitsRef.current = prev.memberPhone.replace(/\D/g, '');
     }
     setAutofillState({ kind: 'idle' });
+    setSeatsPrefillNotice('none');
     setIncludeSelf(false);
     setMemberSeats(1);
-    const fresh = createEmptySoul();
-    setSouls([fresh]);
-    setErrors({ souls: {} });
+    const fresh = createEmptyFriend();
+    setFriends([fresh]);
+    setErrors({ friends: {} });
     setTouched({});
     setSubmitError('');
     batchRequestIdRef.current = newBatchRequestId();
     window.scrollTo({ top: 0, behavior: 'auto' });
-    window.setTimeout(() => soulNameRefs.current[fresh.key]?.focus(), 60);
+    window.setTimeout(() => friendNameRefs.current[fresh.key]?.focus(), 60);
   };
 
   const handleStartFresh = () => {
@@ -593,12 +679,14 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
     setMemberPhone('');
     setMemberName('');
     setAutofillState({ kind: 'idle' });
+    setSeatsPrefillNotice('none');
     nameManuallyEditedRef.current = false;
+    seatsManuallyEditedRef.current = false;
     lastLookedUpDigitsRef.current = '';
     setIncludeSelf(true);
     setMemberSeats(1);
-    setSouls([createEmptySoul()]);
-    setErrors({ souls: {} });
+    setFriends([createEmptyFriend()]);
+    setErrors({ friends: {} });
     setTouched({});
     setSubmitError('');
     batchRequestIdRef.current = newBatchRequestId();
@@ -607,33 +695,32 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
   };
 
   return (
-    <div className="rg">
-      <BrandBar />
+    <div className="rg" lang={lang}>
+      <BrandBar lang={lang} copy={copy} onChangeLang={handleChangeLang} />
 
       {completed ? (
         <MemberReserveDone
           reservation={completed}
           justReserved={justReserved}
+          copy={copy}
           headingRef={doneHeadingRef}
           onAddMoreFriends={handleAddMoreFriends}
           onStartFresh={handleStartFresh}
         />
       ) : (
         <div className="rg-layout">
-          <MemberReserveHero />
+          <MemberReserveHero copy={copy} />
 
           <section className="rg-card" aria-labelledby="mr-form-title">
             <p className="rg-step">
               <span className="rg-step__dot rg-step__dot--on" aria-hidden="true" />
               <span className="rg-step__dot" aria-hidden="true" />
-              <span>Church Member Reservation</span>
+              <span>{copy.formStepTag}</span>
             </p>
             <h2 id="mr-form-title" className="rg-card__title">
-              Reserve seats for yourself &amp; souls
+              {copy.formTitle}
             </h2>
-            <p className="rg-card__sub">
-              Start with your WhatsApp number — if you joined our past JB event, we’ll autofill your name for you!
-            </p>
+            <p className="rg-card__sub">{copy.formSub}</p>
 
             <form
               className="rg-form"
@@ -643,16 +730,16 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
               aria-labelledby="mr-form-title"
               onSubmit={handleSubmit}
             >
-              {/* Section 1: Church Member Details (Phone-First for Safe Autofill) */}
+              {/* Section 1: Church Member Details & Family Members */}
               <fieldset className="mr-fieldset">
-                <legend className="mr-legend">1. Your Details (Church Member)</legend>
+                <legend className="mr-legend">{copy.section1Legend}</legend>
 
                 <div className="rg-field">
                   <label htmlFor={`${formIdPrefix}-memberPhone`} className="rg-label">
-                    Your WhatsApp number <span className="mr-req" aria-hidden="true">*</span>
+                    {copy.phoneLabel} <span className="mr-req" aria-hidden="true">*</span>
                   </label>
                   <span id={`${formIdPrefix}-memberPhone-hint`} className="rg-hint">
-                    e.g. 012-345 6789 (or +65 8123 4567)
+                    {copy.phoneHint}
                   </span>
                   <input
                     ref={memberPhoneRef}
@@ -679,7 +766,7 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
                       if (errors.memberPhone) setErrors((prev) => ({ ...prev, memberPhone: undefined }));
                       if (submitError) setSubmitError('');
                     }}
-                    onBlur={() => handleMemberBlur('memberPhone', 'Your WhatsApp number', memberPhone)}
+                    onBlur={() => handleMemberBlur('memberPhone', copy.phoneLabel, memberPhone)}
                   />
                   {errors.memberPhone && (
                     <p id={`${formIdPrefix}-memberPhone-err`} className="rg-error">
@@ -690,16 +777,12 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
                   {autofillState.kind === 'applied' && (
                     <div className="mr-autofill-pill" role="status">
                       <CheckCircleIcon size={16} />
-                      <span>
-                        Welcome back, <strong>{autofillState.name}</strong>! Name autofilled (edit anytime).
-                      </span>
+                      <span>{copy.autofillApplied(autofillState.name)}</span>
                     </div>
                   )}
                   {autofillState.kind === 'suggested' && (
                     <div className="mr-autofill-pill mr-autofill-pill--suggest" role="status">
-                      <span>
-                        Past JB record found: <strong>{autofillState.name}</strong>
-                      </span>
+                      <span>{copy.autofillSuggestLabel(autofillState.name)}</span>
                       <button
                         type="button"
                         className="mr-autofill-pill__btn"
@@ -707,11 +790,19 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
                           setMemberName(autofillState.name);
                           nameManuallyEditedRef.current = false;
                           setErrors((prev) => ({ ...prev, memberName: undefined }));
-                          setAutofillState({ kind: 'applied', name: autofillState.name });
+                          setAutofillState({
+                            kind: 'applied',
+                            name: autofillState.name,
+                            pastSeats: autofillState.pastSeats,
+                          });
+                          if (includeSelf && !seatsManuallyEditedRef.current) {
+                            setMemberSeats(autofillState.pastSeats);
+                            setSeatsPrefillNotice('prompt');
+                          }
                           playCinematicSoftTouch(true);
                         }}
                       >
-                        Use this name
+                        {copy.autofillUseBtn}
                       </button>
                     </div>
                   )}
@@ -719,7 +810,7 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
 
                 <div className="rg-field">
                   <label htmlFor={`${formIdPrefix}-memberName`} className="rg-label">
-                    Your name <span className="mr-req" aria-hidden="true">*</span>
+                    {copy.nameLabel} <span className="mr-req" aria-hidden="true">*</span>
                   </label>
                   <input
                     ref={memberNameRef}
@@ -745,7 +836,7 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
                       if (errors.memberName) setErrors((prev) => ({ ...prev, memberName: undefined }));
                       if (submitError) setSubmitError('');
                     }}
-                    onBlur={() => handleMemberBlur('memberName', 'Your name', memberName)}
+                    onBlur={() => handleMemberBlur('memberName', copy.nameLabel, memberName)}
                   />
                   {errors.memberName && (
                     <p id={`${formIdPrefix}-memberName-err`} className="rg-error">
@@ -754,7 +845,7 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
                   )}
                 </div>
 
-                {/* Self Seat Reservation Toggle + Stepper */}
+                {/* Self & Family Members Seat Toggle + Stepper + Revival Conference Confirm Prompt */}
                 <div className={`mr-self-box ${includeSelf ? 'mr-self-box--on' : ''}`}>
                   <div className="mr-self-box__check-row">
                     <input
@@ -770,84 +861,108 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
                       }}
                     />
                     <label htmlFor={`${formIdPrefix}-includeSelf`} className="mr-self-box__label">
-                      <strong>Reserve my own seat(s)</strong>
-                      <span>Uncheck if you already booked your seat and only want to add new friends/souls.</span>
+                      <strong>{copy.selfCheckTitle}</strong>
+                      <span>{copy.selfCheckSub}</span>
                     </label>
                   </div>
 
                   {includeSelf && (
-                    <div className="mr-self-box__seats">
-                      <span className="mr-self-box__seats-label">Seats for you / household:</span>
-                      <div className="rg-stepper mr-stepper--compact">
-                        <button
-                          type="button"
-                          className="rg-stepper__btn"
-                          aria-label="Remove one seat for yourself"
-                          disabled={memberSeats <= 1}
-                          onClick={() => changeMemberSeats(memberSeats - 1)}
-                        >
-                          −
-                        </button>
-                        <input
-                          id={`${formIdPrefix}-memberSeats`}
-                          name="memberSeats"
-                          type="number"
-                          inputMode="numeric"
-                          min={1}
-                          max={MAX_SEATS}
-                          aria-label="Number of seats for yourself"
-                          className="rg-stepper__input"
-                          value={memberSeats}
-                          onChange={(e) => {
-                            const n = Number.parseInt(e.target.value, 10);
-                            if (Number.isFinite(n)) {
-                              setMemberSeats(Math.min(MAX_SEATS, Math.max(1, n)));
-                            }
-                          }}
-                        />
-                        <button
-                          type="button"
-                          className="rg-stepper__btn"
-                          aria-label="Add one seat for yourself"
-                          disabled={memberSeats >= MAX_SEATS}
-                          onClick={() => changeMemberSeats(memberSeats + 1)}
-                        >
-                          +
-                        </button>
+                    <>
+                      <div className="mr-self-box__seats">
+                        <span className="mr-self-box__seats-label">{copy.familySeatsLabel}</span>
+                        <div className="rg-stepper mr-stepper--compact">
+                          <button
+                            type="button"
+                            className="rg-stepper__btn"
+                            aria-label={copy.removeSelfSeatAria}
+                            disabled={memberSeats <= 1}
+                            onClick={() => changeMemberSeats(memberSeats - 1)}
+                          >
+                            −
+                          </button>
+                          <input
+                            id={`${formIdPrefix}-memberSeats`}
+                            name="memberSeats"
+                            type="number"
+                            inputMode="numeric"
+                            min={1}
+                            max={MAX_SEATS}
+                            aria-label={copy.selfSeatsInputAria}
+                            className="rg-stepper__input"
+                            value={memberSeats}
+                            onChange={(e) => {
+                              const n = Number.parseInt(e.target.value, 10);
+                              if (Number.isFinite(n)) {
+                                setMemberSeats(Math.min(MAX_SEATS, Math.max(1, n)));
+                                seatsManuallyEditedRef.current = true;
+                              }
+                            }}
+                          />
+                          <button
+                            type="button"
+                            className="rg-stepper__btn"
+                            aria-label={copy.addSelfSeatAria}
+                            disabled={memberSeats >= MAX_SEATS}
+                            onClick={() => changeMemberSeats(memberSeats + 1)}
+                          >
+                            +
+                          </button>
+                        </div>
                       </div>
-                    </div>
+
+                      {seatsPrefillNotice === 'prompt' && (
+                        <div className="mr-seats-confirm" role="status">
+                          <p className="mr-seats-confirm__text">
+                            {copy.revivalSeatsPrompt(pastTicketsCount)}
+                          </p>
+                          <button
+                            type="button"
+                            className="mr-seats-confirm__btn"
+                            onClick={handleConfirmFamilySeatsAndMove}
+                          >
+                            {copy.revivalSeatsConfirmBtn}
+                          </button>
+                        </div>
+                      )}
+
+                      {seatsPrefillNotice === 'confirmed' && (
+                        <p className="mr-seats-confirmed-note" role="status">
+                          <CheckCircleIcon size={15} />
+                          <span>{copy.revivalSeatsConfirmed}</span>
+                        </p>
+                      )}
+                    </>
                   )}
                 </div>
               </fieldset>
 
-              {/* Section 2: Souls & Friends You Are Bringing */}
-              <fieldset className="mr-fieldset">
-                <legend className="mr-legend">2. Souls &amp; Friends You’re Bringing</legend>
+              {/* Section 2: Friends & Invited Guests You Are Bringing */}
+              <fieldset ref={friendsSectionRef} className="mr-fieldset">
+                <legend className="mr-legend">{copy.section2Legend}</legend>
                 <p className="rg-hint mr-souls-intro">
-                  Add each friend, family member, or new soul with their name and WhatsApp number.
-                  {includeSelf ? ' Leave blank if you’re only reserving for yourself right now.' : ''}
+                  {includeSelf ? copy.section2IntroWithSelf : copy.section2IntroOnlyFriends}
                 </p>
 
                 <div className="mr-soul-list">
-                  {souls.map((row, idx) => {
-                    const rowErr = errors.souls[row.key] || {};
-                    const nameId = `${formIdPrefix}-soul-name-${row.key}`;
-                    const phoneId = `${formIdPrefix}-soul-phone-${row.key}`;
+                  {friends.map((row, idx) => {
+                    const rowErr = errors.friends[row.key] || {};
+                    const nameId = `${formIdPrefix}-friend-name-${row.key}`;
+                    const phoneId = `${formIdPrefix}-friend-phone-${row.key}`;
                     const nameErrId = `${nameId}-err`;
                     const phoneErrId = `${phoneId}-err`;
 
                     return (
                       <div key={row.key} className="mr-soul-card">
                         <div className="mr-soul-card__head">
-                          <span className="mr-soul-card__badge">Soul / Friend #{idx + 1}</span>
-                          {(souls.length > 1 || includeSelf) && (
+                          <span className="mr-soul-card__badge">{copy.friendBadge(idx + 1)}</span>
+                          {(friends.length > 1 || includeSelf) && (
                             <button
                               type="button"
                               className="mr-soul-card__remove"
-                              aria-label={`Remove Soul or Friend #${idx + 1}`}
-                              onClick={() => handleRemoveSoulRow(row.key)}
+                              aria-label={copy.removeBtnAria(idx + 1)}
+                              onClick={() => handleRemoveFriendRow(row.key)}
                             >
-                              Remove
+                              {copy.removeBtn}
                             </button>
                           )}
                         </div>
@@ -855,11 +970,11 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
                         <div className="mr-soul-card__grid">
                           <div className="rg-field">
                             <label htmlFor={nameId} className="rg-label">
-                              Friend / Soul name
+                              {copy.friendNameLabel}
                             </label>
                             <input
                               ref={(el) => {
-                                soulNameRefs.current[row.key] = el;
+                                friendNameRefs.current[row.key] = el;
                               }}
                               id={nameId}
                               name={`souls[${idx}][name]`}
@@ -870,12 +985,12 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
                               spellCheck={false}
                               enterKeyHint="next"
                               className="rg-input"
-                              placeholder="e.g. Sarah Tan"
+                              placeholder={copy.friendNamePlaceholder}
                               value={row.name}
                               aria-invalid={rowErr.name ? 'true' : 'false'}
                               aria-describedby={rowErr.name ? nameErrId : undefined}
-                              onChange={(e) => handleSoulChange(row.key, { name: e.target.value })}
-                              onBlur={() => handleSoulBlur(row, 'name', idx)}
+                              onChange={(e) => handleFriendChange(row.key, { name: e.target.value })}
+                              onBlur={() => handleFriendBlur(row, 'name', idx)}
                             />
                             {rowErr.name && (
                               <p id={nameErrId} className="rg-error">
@@ -886,11 +1001,11 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
 
                           <div className="rg-field">
                             <label htmlFor={phoneId} className="rg-label">
-                              WhatsApp number
+                              {copy.friendPhoneLabel}
                             </label>
                             <input
                               ref={(el) => {
-                                soulPhoneRefs.current[row.key] = el;
+                                friendPhoneRefs.current[row.key] = el;
                               }}
                               id={phoneId}
                               name={`souls[${idx}][phone]`}
@@ -900,12 +1015,12 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
                               autoComplete="off"
                               enterKeyHint="next"
                               className="rg-input"
-                              placeholder="e.g. 016-778 8899"
+                              placeholder={copy.friendPhonePlaceholder}
                               value={row.phone}
                               aria-invalid={rowErr.phone ? 'true' : 'false'}
                               aria-describedby={rowErr.phone ? phoneErrId : undefined}
-                              onChange={(e) => handleSoulChange(row.key, { phone: e.target.value })}
-                              onBlur={() => handleSoulBlur(row, 'phone', idx)}
+                              onChange={(e) => handleFriendChange(row.key, { phone: e.target.value })}
+                              onBlur={() => handleFriendBlur(row, 'phone', idx)}
                             />
                             {rowErr.phone && (
                               <p id={phoneErrId} className="rg-error">
@@ -916,14 +1031,14 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
                         </div>
 
                         <div className="mr-soul-card__seats">
-                          <span className="mr-soul-card__seats-label">Seats for this friend / family:</span>
+                          <span className="mr-soul-card__seats-label">{copy.friendSeatsLabel}</span>
                           <div className="rg-stepper mr-stepper--compact">
                             <button
                               type="button"
                               className="rg-stepper__btn"
-                              aria-label={`Remove one seat for Soul or Friend #${idx + 1}`}
+                              aria-label={copy.removeFriendSeatAria(idx + 1)}
                               disabled={row.seats <= 1}
-                              onClick={() => changeSoulSeats(row.key, row.seats, row.seats - 1)}
+                              onClick={() => changeFriendSeats(row.key, row.seats, row.seats - 1)}
                             >
                               −
                             </button>
@@ -932,22 +1047,22 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
                               inputMode="numeric"
                               min={1}
                               max={MAX_SEATS}
-                              aria-label={`Seats for Soul or Friend #${idx + 1}`}
+                              aria-label={copy.friendSeatsInputAria(idx + 1)}
                               className="rg-stepper__input"
                               value={row.seats}
                               onChange={(e) => {
                                 const n = Number.parseInt(e.target.value, 10);
                                 if (Number.isFinite(n)) {
-                                  handleSoulChange(row.key, { seats: Math.min(MAX_SEATS, Math.max(1, n)) });
+                                  handleFriendChange(row.key, { seats: Math.min(MAX_SEATS, Math.max(1, n)) });
                                 }
                               }}
                             />
                             <button
                               type="button"
                               className="rg-stepper__btn"
-                              aria-label={`Add one seat for Soul or Friend #${idx + 1}`}
+                              aria-label={copy.addFriendSeatAria(idx + 1)}
                               disabled={row.seats >= MAX_SEATS}
-                              onClick={() => changeSoulSeats(row.key, row.seats, row.seats + 1)}
+                              onClick={() => changeFriendSeats(row.key, row.seats, row.seats + 1)}
                             >
                               +
                             </button>
@@ -958,15 +1073,15 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
                   })}
                 </div>
 
-                {souls.length < MAX_SOULS && (
+                {friends.length < MAX_FRIENDS && (
                   <button
                     type="button"
                     className="rg-btn rg-btn--ghost rg-btn--block mr-add-soul-btn"
-                    onClick={handleAddSoulRow}
+                    onClick={handleAddFriendRow}
                   >
                     <UserPlusIcon size={18} />
                     <span>
-                      {souls.length === 0 ? 'Add a soul or friend' : 'Add another soul / friend'}
+                      {friends.length === 0 ? copy.addFirstFriendBtn : copy.addAnotherFriendBtn}
                     </span>
                   </button>
                 )}
@@ -975,15 +1090,13 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
               {/* Live Total Seats Summary */}
               <div className="mr-summary-bar" aria-live="polite">
                 <div className="mr-summary-bar__top">
-                  <span className="mr-summary-bar__label">Total seats to reserve</span>
-                  <strong className="mr-summary-bar__total">{seatsLabel(totalSeatsPreview)}</strong>
+                  <span className="mr-summary-bar__label">{copy.summaryTotalLabel}</span>
+                  <strong className="mr-summary-bar__total">{copy.seatsLabel(totalSeatsPreview)}</strong>
                 </div>
                 <div className="mr-summary-bar__meta">
-                  {includeSelf && <span>Your seat: {seatsLabel(memberSeats)}</span>}
-                  {filledSouls.length > 0 && (
-                    <span>
-                      Souls / friends ({filledSouls.length}): {seatsLabel(soulsSeatTotal)}
-                    </span>
+                  {includeSelf && <span>{copy.summaryYourSeats(memberSeats)}</span>}
+                  {filledFriends.length > 0 && (
+                    <span>{copy.summaryFriendsSeats(filledFriends.length, friendsSeatTotal)}</span>
                   )}
                 </div>
                 {totalSeatsPreview > 0 && <PeopleGlyphs count={totalSeatsPreview} />}
@@ -999,7 +1112,7 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
                 {submitting ? (
                   <>
                     <span className="rg-spinner rg-spinner--light" aria-hidden="true" />
-                    <span>Saving reservation…</span>
+                    <span>{copy.submittingLabel}</span>
                   </>
                 ) : (
                   <span>{submitButtonLabel()}</span>
@@ -1008,7 +1121,7 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
 
               <p className="rg-trust">
                 <ShieldCheckIcon size={16} />
-                <span>Saved directly to the {KING_OF_GLORY_INVITE.churchShortName} Christmas welcome list.</span>
+                <span>{copy.trustNote}</span>
               </p>
             </form>
           </section>
@@ -1029,6 +1142,7 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
 interface MemberReserveDoneProps {
   reservation: MemberReserveResult;
   justReserved: boolean;
+  copy: ReserveCopy;
   headingRef: RefObject<HTMLHeadingElement | null>;
   onAddMoreFriends: () => void;
   onStartFresh: () => void;
@@ -1037,6 +1151,7 @@ interface MemberReserveDoneProps {
 function MemberReserveDone({
   reservation,
   justReserved,
+  copy,
   headingRef,
   onAddMoreFriends,
   onStartFresh,
@@ -1057,7 +1172,7 @@ function MemberReserveDone({
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setIcsError('');
     } catch {
-      setIcsError('Couldn’t create the calendar file on this device. Try “Google Calendar” instead.');
+      setIcsError(copy.icsError);
     }
   };
 
@@ -1077,28 +1192,27 @@ function MemberReserveDone({
                   <p className="rg-step rg-step--done">
                     <span className="rg-step__dot rg-step__dot--on" aria-hidden="true" />
                     <span className="rg-step__dot rg-step__dot--on" aria-hidden="true" />
-                    <span>All set · Christmas Celebration</span>
+                    <span>{copy.doneStepTag}</span>
                   </p>
                   <h2 id="mr-done-title" ref={headingRef} tabIndex={-1} className="rg-ticket__title">
                     <CheckCircleIcon size={26} className="rg-ticket__check" />
-                    <span>Seats reserved, {reservation.memberName}!</span>
+                    <span>{copy.doneTitle(reservation.memberName)}</span>
                   </h2>
                   <p className="rg-ticket__lead">
-                    We’ve saved <strong>{seatsLabel(reservation.totalSeats)}</strong> for our Christmas Celebration.
                     {invitedFriends.length > 0
-                      ? ' Tap below to send a warm WhatsApp invitation straight to each friend you’re bringing!'
-                      : ' See you at our Christmas Celebration!'}
+                      ? copy.doneLeadWithFriends(reservation.totalSeats)
+                      : copy.doneLeadSelfOnly(reservation.totalSeats)}
                   </p>
 
                   {/* Reserved Seat Roster */}
-                  <ul className="mr-roster" aria-label="Reserved seats list">
+                  <ul className="mr-roster" aria-label={copy.rosterListAria}>
                     {reservation.entries.map((entry) => (
                       <li key={entry.id} className={`mr-roster__item ${entry.isSelf ? 'mr-roster__item--self' : ''}`}>
                         <div className="mr-roster__info">
                           <div className="mr-roster__name-row">
                             <strong>{entry.name}</strong>
                             <span className={`mr-roster__tag ${entry.isSelf ? 'mr-roster__tag--self' : ''}`}>
-                              {entry.isSelf ? 'Your seat' : 'Soul / Friend'} · {seatsLabel(entry.seats)}
+                              {entry.isSelf ? copy.rosterSelfTag(entry.seats) : copy.rosterFriendTag(entry.seats)}
                             </span>
                           </div>
                           {entry.phone && <span className="mr-roster__phone">{entry.phone}</span>}
@@ -1112,14 +1226,14 @@ function MemberReserveDone({
                             className="mr-roster__wa-btn"
                           >
                             <WhatsAppIcon size={16} />
-                            <span>Send Invite</span>
+                            <span>{copy.sendInviteBtn}</span>
                           </a>
                         )}
                       </li>
                     ))}
                   </ul>
 
-                  <EventFacts variant="ticket" />
+                  <EventFacts variant="ticket" copy={copy} />
                 </div>
               </div>
             </div>
@@ -1129,11 +1243,11 @@ function MemberReserveDone({
         <div className="rg-actions">
           <a className="rg-btn rg-btn--primary" href={VENUE_NAV_LINKS.googleMaps} target="_blank" rel="noopener noreferrer">
             <MapPinIcon size={18} />
-            <span>Directions in Google Maps</span>
+            <span>{copy.googleMapsBtn}</span>
           </a>
           <a className="rg-btn rg-btn--waze" href={VENUE_NAV_LINKS.waze} target="_blank" rel="noopener noreferrer">
             <WazeIcon size={18} />
-            <span>Open in Waze</span>
+            <span>{copy.wazeBtn}</span>
           </a>
           <a
             className="rg-btn rg-btn--ghost"
@@ -1142,11 +1256,11 @@ function MemberReserveDone({
             rel="noopener noreferrer"
           >
             <CalendarIcon size={18} />
-            <span>Add to Google Calendar</span>
+            <span>{copy.googleCalBtn}</span>
           </a>
           <button type="button" className="rg-btn rg-btn--ghost" onClick={downloadIcs}>
             <DownloadIcon size={18} />
-            <span>Apple / Outlook calendar</span>
+            <span>{copy.icsBtn}</span>
           </button>
         </div>
         {icsError && (
@@ -1157,14 +1271,14 @@ function MemberReserveDone({
       </section>
 
       <div className="mr-done-more">
-        <p>Bringing more friends or souls?</p>
+        <p>{copy.moreFriendsPrompt}</p>
         <div className="mr-done-more__btns">
           <button type="button" className="rg-btn rg-btn--primary" onClick={onAddMoreFriends}>
             <UserPlusIcon size={18} />
-            <span>Add more souls / friends</span>
+            <span>{copy.addMoreFriendsBtn}</span>
           </button>
           <button type="button" className="rg-btn rg-btn--ghost" onClick={onStartFresh}>
-            Reserve for another member
+            {copy.anotherMemberBtn}
           </button>
         </div>
       </div>
@@ -1172,11 +1286,9 @@ function MemberReserveDone({
       <section className="rg-route" aria-labelledby="mr-route-title">
         <div className="rg-route__head">
           <h2 id="mr-route-title" className="rg-route__title">
-            Your way to {venue.building}
+            {copy.routeTitle(venue.building)}
           </h2>
-          <p className="rg-route__sub">
-            Tap each stop to fly there on the map. The tower lit up in gold is where we’ll be.
-          </p>
+          <p className="rg-route__sub">{copy.routeSub}</p>
         </div>
         <VenueMap />
       </section>

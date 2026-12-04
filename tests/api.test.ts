@@ -1421,20 +1421,20 @@ describe('Christmas Pocket Arcade API & Security', () => {
       importedContacts: 4, // JEBAMANOAH, yuvanesh kovalan, Shane, Andrew Kannan
     });
 
-    // Exact match returns name only (no email or phone leaked)
+    // Exact match returns name + past tickets count (no email or phone leaked)
     const hitMy = await request(app)
       .post('/api/public/member-lookup')
       .set('X-Forwarded-For', '198.51.100.10')
       .send({ phone: '010-508 7004' })
       .expect(200);
-    expect(hitMy.body).toEqual({ matched: true, name: 'yuvanesh kovalan' });
+    expect(hitMy.body).toEqual({ matched: true, name: 'yuvanesh kovalan', defaultSeats: 1 });
 
     const hitSg = await request(app)
       .post('/api/public/member-lookup')
       .set('X-Forwarded-For', '198.51.100.10')
       .send({ phone: '+65 8514 0508' })
       .expect(200);
-    expect(hitSg.body).toEqual({ matched: true, name: 'Andrew Kannan' });
+    expect(hitSg.body).toEqual({ matched: true, name: 'Andrew Kannan', defaultSeats: 2 });
 
     // Typo +68167500653 was normalized to MY 016-7500653
     const hitTypoFix = await request(app)
@@ -1442,7 +1442,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
       .set('X-Forwarded-For', '198.51.100.10')
       .send({ phone: '016-750 0653' })
       .expect(200);
-    expect(hitTypoFix.body).toEqual({ matched: true, name: 'Shane' });
+    expect(hitTypoFix.body).toEqual({ matched: true, name: 'Shane', defaultSeats: 1 });
 
     // Partial phone never matches
     const partial = await request(app)

@@ -12542,6 +12542,117 @@ body:has(.app-shell--invite) {
   background: #fff1f0;
 }
 
+.mr-brand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.mr-brand__left {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.mr-brand__titles {
+  display: grid;
+  gap: 0.05rem;
+}
+
+.mr-brand__sub {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--rg-ink-soft);
+}
+
+.mr-lang-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22rem;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1.5px solid #dccfbe;
+  box-shadow: 0 3px 10px rgba(70, 20, 10, 0.06);
+}
+
+.mr-lang-switch__btn {
+  cursor: pointer;
+  min-block-size: 2.35rem;
+  padding: 0.3rem 0.9rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--rg-ink-soft);
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.mr-lang-switch__btn:hover:not(.is-active) {
+  color: var(--rg-red-deep);
+}
+
+.mr-lang-switch__btn.is-active {
+  background: var(--rg-red);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(138, 16, 20, 0.28);
+}
+
+.mr-seats-confirm {
+  padding: 0.75rem 0.85rem;
+  border-radius: 0.85rem;
+  background: #fff4df;
+  border: 1px solid #e5be70;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.mr-seats-confirm__text {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: #5c3707;
+}
+
+.mr-seats-confirm__btn {
+  justify-self: start;
+  cursor: pointer;
+  min-block-size: 2.45rem;
+  padding: 0.35rem 0.95rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--rg-red);
+  background: var(--rg-red);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.83rem;
+  font-weight: 700;
+  transition: background-color 0.15s ease;
+}
+
+.mr-seats-confirm__btn:hover {
+  background: var(--rg-red-deep);
+}
+
+.mr-seats-confirmed-note {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #165c32;
+}
+
+.mr-seats-confirmed-note svg {
+  flex: none;
+  color: #1b873f;
+}
+
 .admin-autofill-panel {
   display: grid;
   gap: 0.85rem;
@@ -12710,7 +12821,24 @@ body:has(.app-shell--invite) {
 @media (min-width: 560px) {
   .mr-soul-card__grid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: end;
   }
+}
+
+/* Comfortable Tamil script line-height & heading scale on /reserve */
+.rg[lang='ta'] .rg-hero__title {
+  font-size: clamp(1.38rem, 3.6vw, 1.92rem);
+  line-height: 1.32;
+}
+
+.rg[lang='ta'] .rg-card__title {
+  font-size: clamp(1.25rem, 3.2vw, 1.65rem);
+  line-height: 1.3;
+}
+
+.rg[lang='ta'] .mr-summary-bar__total {
+  font-size: 1.1rem;
+  white-space: nowrap;
 }
 
 .mr-soul-card__seats {

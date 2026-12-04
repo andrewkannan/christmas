@@ -448,11 +448,17 @@ export class ArcadeDatabase {
         }
 
         const insertDir = this.db.prepare(`
-          INSERT INTO member_directory (normalized_phone, name, shared, imported_at)
-          VALUES (?, ?, ?, ?)
+          INSERT INTO member_directory (normalized_phone, name, default_seats, shared, imported_at)
+          VALUES (?, ?, ?, ?, ?)
         `);
         for (const md of snapMemberDirectory) {
-          insertDir.run(md.normalized_phone, md.name, md.shared ? 1 : 0, md.imported_at || '');
+          insertDir.run(
+            md.normalized_phone,
+            md.name,
+            Math.max(1, Number(md.default_seats) || 1),
+            md.shared ? 1 : 0,
+            md.imported_at || ''
+          );
         }
 
         this.db.exec('COMMIT');
@@ -763,10 +769,16 @@ export class ArcadeDatabase {
       CREATE TABLE IF NOT EXISTS member_directory (
         normalized_phone TEXT PRIMARY KEY,
         name TEXT NOT NULL,
+        default_seats INTEGER NOT NULL DEFAULT 1,
         shared INTEGER NOT NULL DEFAULT 0,
         imported_at TEXT NOT NULL
       );
     `);
+
+    const dirCols = this.db.prepare('PRAGMA table_info(member_directory)').all() as Array<{ name: string }>;
+    if (!dirCols.some((c) => c.name === 'default_seats')) {
+      this.db.exec('ALTER TABLE member_directory ADD COLUMN default_seats INTEGER NOT NULL DEFAULT 1');
+    }
 
     // Safe backwards-compatible migrations for pre-existing leads tables
     const cols = this.db.prepare('PRAGMA table_info(leads)').all() as Array<{ name: string }>;
@@ -3162,6 +3174,7 @@ export class ArcadeDatabase {
     const rowsToPersist: PersistedMemberDirectoryRow[] = parsed.entries.map((e) => ({
       normalized_phone: e.normalizedPhone,
       name: e.name,
+      default_seats: Math.max(1, Number(e.defaultSeats) || 1),
       shared: e.shared ? 1 : 0,
       imported_at: importedAt,
     }));
@@ -3170,11 +3183,11 @@ export class ArcadeDatabase {
     try {
       this.db.exec('DELETE FROM member_directory');
       const insertStmt = this.db.prepare(
-        `INSERT INTO member_directory (normalized_phone, name, shared, imported_at)
-         VALUES (?, ?, ?, ?)`
+        `INSERT INTO member_directory (normalized_phone, name, default_seats, shared, imported_at)
+         VALUES (?, ?, ?, ?, ?)`
       );
       for (const r of rowsToPersist) {
-        insertStmt.run(r.normalized_phone, r.name, r.shared, r.imported_at);
+        insertStmt.run(r.normalized_phone, r.name, r.default_seats, r.shared, r.imported_at);
       }
       this.db.exec('COMMIT');
     } catch (err) {
@@ -3237,11 +3250,15 @@ export class ArcadeDatabase {
     if (!check.valid) return { matched: false };
 
     const row = this.db
-      .prepare('SELECT name, shared FROM member_directory WHERE normalized_phone = ?')
-      .get(check.normalizedPhone) as { name: string; shared: number } | undefined;
+      .prepare('SELECT name, default_seats, shared FROM member_directory WHERE normalized_phone = ?')
+      .get(check.normalizedPhone) as { name: string; default_seats: number; shared: number } | undefined;
 
     if (!row || row.shared) return { matched: false };
-    return { matched: true, name: row.name };
+    return {
+      matched: true,
+      name: row.name,
+      defaultSeats: Math.max(1, Number(row.default_seats) || 1),
+    };
   }
 
   /**

@@ -728,6 +728,7 @@ export interface MemberDirectoryImportResult {
 export interface MemberLookupResult {
   matched: boolean;
   name?: string;
+  defaultSeats?: number;
 }
 
 export interface MemberReserveSoulInput {

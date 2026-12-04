@@ -3,6 +3,7 @@ import { normalizePhoneForWhatsApp, stripInvisibleChars } from './phone.ts';
 export interface ParsedDirectoryEntry {
   normalizedPhone: string;
   name: string;
+  defaultSeats: number;
   shared: boolean;
 }
 
@@ -94,12 +95,23 @@ export function parseMemberDirectoryCsv(
   );
   const locationIdx = normalizedHeaders.findIndex((h) => h === 'location' || h === 'branch' || h === 'zone');
   const statusIdx = normalizedHeaders.findIndex((h) => h === 'status');
+  let seatsIdx = normalizedHeaders.findIndex(
+    (h) =>
+      h === 'adulttickets' ||
+      h === 'tickets' ||
+      h === 'seats' ||
+      h === 'members' ||
+      h === 'pax' ||
+      h === 'quantity' ||
+      h === 'count'
+  );
 
   const hasHeader = nameIdx !== -1 && phoneIdx !== -1;
   if (!hasHeader) {
-    // Support headerless 2-column Name,Phone paste
+    // Support headerless 2- or 3-column Name,Phone[,Seats] paste
     nameIdx = 0;
     phoneIdx = 1;
+    seatsIdx = firstCols.length >= 3 ? 2 : -1;
   }
 
   const dataLines = hasHeader ? rawLines.slice(1) : rawLines;
@@ -109,6 +121,7 @@ export function parseMemberDirectoryCsv(
   interface RawCandidate {
     name: string;
     normalizedPhone: string;
+    defaultSeats: number;
     secured: boolean;
   }
 
@@ -132,11 +145,14 @@ export function parseMemberDirectoryCsv(
       continue;
     }
 
+    const rawSeats = seatsIdx !== -1 ? Number.parseInt(stripInvisibleChars(cols[seatsIdx] || '').trim(), 10) : 1;
+    const defaultSeats = Number.isFinite(rawSeats) && rawSeats >= 1 ? Math.min(20, rawSeats) : 1;
+
     const status = statusIdx !== -1 ? (cols[statusIdx] || '').trim().toUpperCase() : '';
     const secured = status !== 'TICKET_CANCELLED';
 
     const list = byPhone.get(phoneCheck.normalizedPhone) ?? [];
-    list.push({ name, normalizedPhone: phoneCheck.normalizedPhone, secured });
+    list.push({ name, normalizedPhone: phoneCheck.normalizedPhone, defaultSeats, secured });
     byPhone.set(phoneCheck.normalizedPhone, list);
   }
 
@@ -159,6 +175,7 @@ export function parseMemberDirectoryCsv(
     entries.push({
       normalizedPhone,
       name: chosen.name,
+      defaultSeats: chosen.defaultSeats,
       shared: isBulkShared,
     });
   }

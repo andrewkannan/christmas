@@ -112,6 +112,7 @@ export interface PersistedSoulRegistrationRow {
 export interface PersistedMemberDirectoryRow {
   normalized_phone: string;
   name: string;
+  default_seats: number;
   shared: number;
   imported_at: string;
 }
@@ -283,9 +284,12 @@ export const POSTGRES_SCHEMA_SQL = `
   CREATE TABLE IF NOT EXISTS member_directory (
     normalized_phone TEXT PRIMARY KEY,
     name TEXT NOT NULL,
+    default_seats INTEGER NOT NULL DEFAULT 1,
     shared INTEGER NOT NULL DEFAULT 0,
     imported_at TEXT NOT NULL
   );
+
+  ALTER TABLE member_directory ADD COLUMN IF NOT EXISTS default_seats INTEGER NOT NULL DEFAULT 1;
 `;
 
 /**
@@ -500,6 +504,7 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
     ).map((r) => ({
       normalized_phone: String(r.normalized_phone),
       name: String(r.name),
+      default_seats: Math.max(1, Number(r.default_seats ?? 1)),
       shared: r.shared ? 1 : 0,
       imported_at: String(r.imported_at ?? ''),
     }));
@@ -762,13 +767,20 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
     await this.pool.query('DELETE FROM member_directory');
     for (const row of rows) {
       await this.pool.query(
-        `INSERT INTO member_directory (normalized_phone, name, shared, imported_at)
-         VALUES ($1, $2, $3, $4)
+        `INSERT INTO member_directory (normalized_phone, name, default_seats, shared, imported_at)
+         VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT (normalized_phone) DO UPDATE SET
            name = EXCLUDED.name,
+           default_seats = EXCLUDED.default_seats,
            shared = EXCLUDED.shared,
            imported_at = EXCLUDED.imported_at`,
-        [row.normalized_phone, row.name, row.shared ? 1 : 0, row.imported_at]
+        [
+          row.normalized_phone,
+          row.name,
+          Math.max(1, Number(row.default_seats) || 1),
+          row.shared ? 1 : 0,
+          row.imported_at,
+        ]
       );
     }
   }
