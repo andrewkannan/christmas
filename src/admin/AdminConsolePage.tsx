@@ -87,6 +87,8 @@ export function AdminConsolePage({
   const [dirStatus, setDirStatus] = useState<MemberDirectoryStatus | null>(null);
   const [showDirImport, setShowDirImport] = useState(false);
   const [dirCsvDraft, setDirCsvDraft] = useState('');
+  const [dirXlsxBase64, setDirXlsxBase64] = useState('');
+  const [dirFileName, setDirFileName] = useState('');
   const [dirBusy, setDirBusy] = useState(false);
   const [dirFeedback, setDirFeedback] = useState('');
   const [confirmClearDir, setConfirmClearDir] = useState(false);
@@ -124,31 +126,54 @@ export function AdminConsolePage({
   const handleDirCsvFileSelected = async (file: File | undefined) => {
     if (!file) return;
     try {
-      const text = await file.text();
-      setDirCsvDraft(text);
-      setDirFeedback(`Loaded file "${file.name}" (${text.split(/\r?\n/).filter(Boolean).length} lines). Click "Import JB Contacts" to save.`);
+      const lowerName = file.name.toLowerCase();
+      if (lowerName.endsWith('.xlsx')) {
+        const buffer = await file.arrayBuffer();
+        const bytes = new Uint8Array(buffer);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) {
+          binary += String.fromCharCode(bytes[i]);
+        }
+        setDirXlsxBase64(btoa(binary));
+        setDirCsvDraft('');
+        setDirFileName(file.name);
+        setDirFeedback(
+          `Loaded Excel file "${file.name}" (${Math.round(file.size / 1024)} KB). Missing +60 prefixes will be added automatically — click "Import JB Contacts" to save.`
+        );
+      } else {
+        const text = await file.text();
+        setDirCsvDraft(text);
+        setDirXlsxBase64('');
+        setDirFileName(file.name);
+        setDirFeedback(
+          `Loaded CSV "${file.name}" (${text.split(/\r?\n/).filter(Boolean).length} lines). Click "Import JB Contacts" to save.`
+        );
+      }
     } catch {
-      setDirFeedback('Could not read that file. Please select a plain .csv file.');
+      setDirFeedback('Could not read that file. Please select a .xlsx or .csv file.');
     }
   };
 
   const handleImportMemberDirectory = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!dirCsvDraft.trim() || dirBusy) return;
+    if ((!dirCsvDraft.trim() && !dirXlsxBase64) || dirBusy) return;
     setDirBusy(true);
     setDirFeedback('');
     setConfirmClearDir(false);
     try {
-      const { result, status } = await importMemberDirectoryCsv(dirCsvDraft, 'JOHOR_BAHRU');
+      const payload = dirXlsxBase64 ? { xlsxBase64: dirXlsxBase64 } : { csvText: dirCsvDraft };
+      const { result, status } = await importMemberDirectoryCsv(payload, 'JOHOR_BAHRU');
       setDirStatus(status);
       setDirCsvDraft('');
+      setDirXlsxBase64('');
+      setDirFileName('');
       setShowDirImport(false);
       setDirFeedback(
         `Saved ${result.importedContacts} unique Johor Bahru contacts for /reserve autofill (` +
-          `${result.locationFilteredOut} other-branch rows skipped, ${result.duplicatesRemoved} duplicates removed).`
+          `${result.locationFilteredOut} other-branch rows skipped, ${result.duplicatesRemoved} duplicates removed, missing +60 added automatically).`
       );
     } catch (err) {
-      setDirFeedback(err instanceof Error ? err.message : 'Failed to import past member CSV.');
+      setDirFeedback(err instanceof Error ? err.message : 'Failed to import past member file.');
     } finally {
       setDirBusy(false);
     }
@@ -614,34 +639,40 @@ export function AdminConsolePage({
             <form onSubmit={handleImportMemberDirectory} className="admin-crown-form">
               <div className="form-field">
                 <label htmlFor="admin-dir-file" className="form-label">
-                  Upload CSV file (.csv exported from Excel — raw or cleaned)
+                  Upload Excel (.xlsx) or CSV (.csv) — missing +60 prefixes &amp; duplicates are cleaned automatically
                 </label>
                 <input
                   id="admin-dir-file"
                   type="file"
-                  accept=".csv,text/csv"
+                  accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                   className="form-input"
                   onChange={(e) => void handleDirCsvFileSelected(e.target.files?.[0])}
                 />
+                {dirFileName && (
+                  <span className="field-hint">Selected: {dirFileName}</span>
+                )}
               </div>
               <div className="form-field">
                 <label htmlFor="admin-dir-csv" className="form-label">
-                  Or paste CSV rows directly (Name,Phone or full past-event export)
+                  Or paste CSV rows directly (Name,Phone,Seats or full REVIVAL CONFERENCE export)
                 </label>
                 <textarea
                   id="admin-dir-csv"
                   rows={5}
                   className="form-input form-textarea"
-                  placeholder="Name,Phone&#10;Andrew Kannan,+6585140508"
+                  placeholder="Name,Phone,Seats&#10;Andrew Kannan,+6585140508,2"
                   value={dirCsvDraft}
-                  onChange={(e) => setDirCsvDraft(e.target.value)}
+                  onChange={(e) => {
+                    setDirCsvDraft(e.target.value);
+                    if (dirXlsxBase64) setDirXlsxBase64('');
+                  }}
                 />
               </div>
               <div className="admin-crown-form__actions">
                 <button
                   type="submit"
                   className="btn btn--primary"
-                  disabled={dirBusy || !dirCsvDraft.trim()}
+                  disabled={dirBusy || (!dirCsvDraft.trim() && !dirXlsxBase64)}
                 >
                   {dirBusy ? 'Importing & Cleaning…' : 'Import JB Contacts'}
                 </button>

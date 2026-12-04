@@ -428,14 +428,18 @@ export async function fetchMemberDirectoryStatus(): Promise<{ status: MemberDire
 }
 
 export async function importMemberDirectoryCsv(
-  csvText: string,
+  payload: string | { csvText?: string; xlsxBase64?: string },
   locationFilter = 'JOHOR_BAHRU'
 ): Promise<{ result: MemberDirectoryImportResult; status: MemberDirectoryStatus }> {
+  const body =
+    typeof payload === 'string'
+      ? { csvText: payload, locationFilter }
+      : { ...payload, locationFilter };
   const res = await fetch('/api/team/member-directory/import', {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ csvText, locationFilter }),
+    body: JSON.stringify(body),
   });
   return parseJsonOrThrow(res);
 }

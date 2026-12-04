@@ -18,11 +18,19 @@ export function normalizePhoneForWhatsApp(
   rawPhone: string,
   countryCodeInput: string
 ): PhoneValidationResult {
-  const trimmed = stripInvisibleChars(rawPhone).trim();
+  let trimmed = stripInvisibleChars(rawPhone).trim();
   const cleanCountry = countryCodeInput.replace(/\D/g, '') || '60';
 
   if (!trimmed) {
     return { valid: false, normalizedPhone: '', error: 'Please enter your mobile number.' };
+  }
+
+  // Handle Excel numeric scientific notation (e.g. 1.11145E+09)
+  if (/^\d+(\.\d+)?[eE][+-]?\d+$/.test(trimmed)) {
+    const num = Number(trimmed);
+    if (Number.isFinite(num)) {
+      trimmed = String(Math.round(num));
+    }
   }
 
   const hasExplicitPlus = trimmed.startsWith('+');
@@ -64,7 +72,17 @@ export function normalizePhoneForWhatsApp(
   } else if (cleanCountry === '60' && (digits.startsWith('8') || digits.startsWith('9')) && digits.length === 8) {
     // 8-digit Singapore mobile entered without +65
     digits = '65' + digits;
+  } else if (cleanCountry === '60' && digits.startsWith('65') && digits.length === 10) {
+    // 10-digit Singapore mobile with 65 prefix (missing '+')
+  } else if (
+    cleanCountry === '60' &&
+    /^[7-9]\d{9}$/.test(digits) &&
+    !digits.startsWith('60')
+  ) {
+    // 10-digit Indian mobile entered without +91
+    digits = '91' + digits;
   } else if (!digits.startsWith(cleanCountry) || digits.length <= 9) {
+    // Malaysian mobile missing +60 / leading 0 (e.g. 105087004 -> 60105087004, 1111453807 -> 601111453807)
     digits = cleanCountry + digits;
   }
 

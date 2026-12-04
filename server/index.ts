@@ -31,7 +31,7 @@ export function createApp(
     next();
   });
 
-  app.use(express.json({ limit: '256kb' }));
+  app.use(express.json({ limit: '512kb' }));
   app.use('/api', createApiRouter(db, options));
 
   const distDir = path.resolve(__dirname, '../dist');

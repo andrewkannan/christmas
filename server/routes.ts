@@ -14,6 +14,7 @@ import {
 import { buildGoogleCalendarUrl, buildIcsContent } from './calendar.ts';
 import { HockeyRoomManager } from './hockeyRooms.ts';
 import { normalizePhoneForWhatsApp } from './phone.ts';
+import { convertXlsxBufferToCsv } from './xlsxReader.ts';
 import { KING_OF_GLORY_INVITE } from '../src/invite/kingOfGloryInvite.ts';
 
 const GameIdEnum = z.enum([
@@ -1355,9 +1356,28 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
     '/team/member-directory/import',
     requireTeamAdmin,
     asyncHandler(async (req, res) => {
-      const csvText = typeof req.body?.csvText === 'string' ? req.body.csvText : '';
+      let csvText = typeof req.body?.csvText === 'string' ? req.body.csvText : '';
+      const xlsxBase64 = typeof req.body?.xlsxBase64 === 'string' ? req.body.xlsxBase64.trim() : '';
+
+      if (xlsxBase64) {
+        try {
+          const buf = Buffer.from(xlsxBase64, 'base64');
+          csvText = convertXlsxBufferToCsv(buf);
+        } catch (err) {
+          res.status(400).json({
+            error:
+              err instanceof Error && err.message
+                ? err.message
+                : 'Could not read that .xlsx Excel file. Try exporting as CSV.',
+          });
+          return;
+        }
+      }
+
       if (csvText.trim().length < 5) {
-        res.status(400).json({ error: 'Please upload or paste a CSV containing Name and Phone columns.' });
+        res.status(400).json({
+          error: 'Please upload an Excel (.xlsx) or CSV (.csv) file containing Name and Phone columns.',
+        });
         return;
       }
       const locationFilter =
