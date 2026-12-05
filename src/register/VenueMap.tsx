@@ -29,6 +29,42 @@ const FALLBACK_TOWER_HEIGHT_M = 60;
 
 const LIFT_FLOORS = ['L4', 'L5', 'L6', 'L7', 'L8'] as const;
 
+type MapLang = 'en' | 'ta';
+
+const TA_STOP_COPY: Record<
+  (typeof ARRIVAL_TOUR)[number]['id'],
+  { label: string; title: string; detail: string; callout: string }
+> = {
+  area: {
+    label: 'செல்லும் சாலை',
+    title: 'Jalan Dato Abdullah Tahir வழியாக வரவும்',
+    detail:
+      'Menara Zurich, Taman Abad, Johor Bahru-இல் உள்ளது — KSL City Mall-இலிருந்து 1 கி.மீ-க்கும் குறைவான தூரம். DNP Plaza மற்றும் Banafee Village-ஐக் கடந்து நேராக வரவும்.',
+    callout: 'DNP Plaza & Banafee Village-ஐக் கடந்து Menara Zurich நோக்கிச் செல்லவும்',
+  },
+  'drive-in': {
+    label: 'உள்ளே செல்ல',
+    title: 'Menara Zurich கார் பார்க்கிங்கில் திரும்பவும்',
+    detail:
+      'Jalan Dato Abdullah Tahir சாலையிலிருந்து நேராக Menara Zurich பிரதான நுழைவாயிலில் திரும்பவும். Grab-இல் வந்தால் “Menara Zurich Main Lobby”-இல் இறங்கவும்.',
+    callout: 'Menara Zurich நுழைவாயிலில் திரும்பவும் · Grab: Main Lobby-இல் இறங்கவும்',
+  },
+  parking: {
+    label: 'தளம் 4+ பார்க்கிங்',
+    title: 'தளம் 3-ஐத் தாண்டி · தளம் 4 & மேல் நிறுத்தவும்',
+    detail:
+      'கார் பார்க்கிங் சாய்வுப் பாதையில் தளம் 1–3-ஐத் தாண்டி மேலே ஓட்டிச் சென்று, தளம் 4 அல்லது அதற்கு மேல் (பச்சை நிற பகுதி) வாகனத்தை நிறுத்தவும்.',
+    callout: 'தளம் 1–3-ஐத் தாண்டி → தளம் 4 & அதற்கு மேல் (பச்சை பகுதி) நிறுத்தவும்',
+  },
+  level8: {
+    label: 'லிஃப்ட் → தளம் 8',
+    title: 'கார் பார்க் லிஃப்டில் தளம் 8, Auditorium 3-க்கு வரவும்',
+    detail:
+      'கார் பார்க்கிங்கிலிருந்து பார்க்கிங் லிஃப்டில் நேராக தளம் 8-க்குச் சென்று கிறிஸ்துமஸ் வழிகாட்டிப் பலகைகளைப் பின்பற்றி Auditorium 3-க்கு வரவும். இரவு 7:15 மணிக்குள் வருகை தரவும்!',
+    callout: 'பார்க்கிங் லிஃப்ட் → தளம் 8 அழுத்தவும் → Auditorium 3 வழிகாட்டியைப் பின்பற்றவும்',
+  },
+};
+
 type MapStatus = 'loading' | 'ready' | 'error';
 type LocateState =
   | { kind: 'idle' }
@@ -208,7 +244,8 @@ function applyStepVisuals(map: MapLibreMap, stopId: string | undefined) {
   }
 }
 
-export function VenueMap() {
+export function VenueMap({ lang = 'en' }: { lang?: MapLang } = {}) {
+  const isTa = lang === 'ta';
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const libRef = useRef<typeof import('maplibre-gl') | null>(null);
@@ -569,6 +606,7 @@ export function VenueMap() {
   }, []);
 
   const activeStop = active >= 0 ? ARRIVAL_TOUR[active] : undefined;
+  const activeCopy = activeStop ? (isTa ? TA_STOP_COPY[activeStop.id] : activeStop) : undefined;
   const nextIndex = active >= 0 && active < ARRIVAL_TOUR.length - 1 ? active + 1 : 0;
 
   return (
@@ -585,19 +623,27 @@ export function VenueMap() {
           {status === 'ready' && (
             <div className="rg-map-hud">
               <span className="rg-map-hud__text" aria-live="polite">
-                {activeStop ? (
+                {activeStop && activeCopy ? (
                   <>
                     <span className="rg-map-hud__count">
-                      Stop {active + 1} of {ARRIVAL_TOUR.length}
+                      {isTa ? `நிறுத்தம் ${active + 1} / ${ARRIVAL_TOUR.length}` : `Stop ${active + 1} of ${ARRIVAL_TOUR.length}`}
                     </span>
-                    <strong>{activeStop.label}</strong>
+                    <strong>{activeCopy.label}</strong>
                   </>
                 ) : (
-                  <strong>You → Menara Zurich</strong>
+                  <strong>{isTa ? 'நீங்கள் → Menara Zurich' : 'You → Menara Zurich'}</strong>
                 )}
               </span>
               <button type="button" className="rg-map-hud__next" onClick={() => goToStop(nextIndex)}>
-                <span>{nextIndex === 0 ? 'Replay tour' : 'Next stop'}</span>
+                <span>
+                  {nextIndex === 0
+                    ? isTa
+                      ? 'மீண்டும்'
+                      : 'Replay tour'
+                    : isTa
+                      ? 'அடுத்து'
+                      : 'Next stop'}
+                </span>
                 <ArrowRightIcon size={16} />
               </button>
             </div>
@@ -605,7 +651,7 @@ export function VenueMap() {
 
           {status === 'ready' && activeStop?.id === 'parking' && (
             <div className="rg-map-cutaway" aria-label="Car park floor guide: drive past Levels 1 to 3 and park on Level 4 and above">
-              <span className="rg-map-cutaway__title">Car Park Ramp</span>
+              <span className="rg-map-cutaway__title">{isTa ? 'கார் பார்க்கிங்' : 'Car Park Ramp'}</span>
               <div className="rg-ramp-stack">
                 <div className="rg-ramp-row rg-ramp-row--gold">
                   <span className="rg-ramp-row__lvl">L8</span>
@@ -613,11 +659,11 @@ export function VenueMap() {
                 </div>
                 <div className="rg-ramp-row rg-ramp-row--park">
                   <span className="rg-ramp-row__lvl">L4+</span>
-                  <span className="rg-ramp-row__tag">PARK HERE</span>
+                  <span className="rg-ramp-row__tag">{isTa ? 'இங்கே நிறுத்தவும்' : 'PARK HERE'}</span>
                 </div>
                 <div className="rg-ramp-row rg-ramp-row--skip">
                   <span className="rg-ramp-row__lvl">L1–3</span>
-                  <span className="rg-ramp-row__tag">Drive past ↑</span>
+                  <span className="rg-ramp-row__tag">{isTa ? 'தாண்டிச் செல்லவும் ↑' : 'Drive past ↑'}</span>
                 </div>
               </div>
             </div>
@@ -625,7 +671,7 @@ export function VenueMap() {
 
           {status === 'ready' && activeStop?.id === 'level8' && (
             <div className="rg-map-cutaway" aria-label="Car park lift guide from Level 4 parking to Level 8 Auditorium 3">
-              <span className="rg-map-cutaway__title">Car Park Lift</span>
+              <span className="rg-map-cutaway__title">{isTa ? 'பார்க்கிங் லிஃப்ட்' : 'Car Park Lift'}</span>
               <div className="rg-lift-shaft">
                 {[...LIFT_FLOORS].reverse().map((fl) => {
                   const floorIndex = LIFT_FLOORS.indexOf(fl);
@@ -638,7 +684,17 @@ export function VenueMap() {
                     >
                       <span className="rg-lift-row__floor">{isDest ? '★ L8' : fl === 'L4' ? 'P · L4' : fl}</span>
                       <span className="rg-lift-row__note">
-                        {isDest ? 'Auditorium 3' : fl === 'L4' ? 'Car park' : isCurrent ? 'Going up ↑' : ''}
+                        {isDest
+                          ? 'Auditorium 3'
+                          : fl === 'L4'
+                            ? isTa
+                              ? 'பார்க்கிங்'
+                              : 'Car park'
+                            : isCurrent
+                              ? isTa
+                                ? 'மேலே செல்கிறது ↑'
+                                : 'Going up ↑'
+                              : ''}
                       </span>
                     </div>
                   );
@@ -650,23 +706,27 @@ export function VenueMap() {
           {status === 'loading' && (
             <div className="rg-map-overlay" role="status">
               <span className="rg-spinner" aria-hidden="true" />
-              <span>Loading your map…</span>
+              <span>{isTa ? 'வரைபடம் ஏற்றப்படுகிறது…' : 'Loading your map…'}</span>
             </div>
           )}
 
           {status === 'error' && (
             <div className="rg-map-overlay rg-map-overlay--error" role="status">
               <MapPinIcon size={28} />
-              <strong>The map can’t load right now</strong>
-              <span>Google Maps and Waze above will still take you straight to Menara Zurich.</span>
+              <strong>{isTa ? 'தற்போது வரைபடத்தை ஏற்ற முடியவில்லை' : 'The map can’t load right now'}</strong>
+              <span>
+                {isTa
+                  ? 'மேலே உள்ள Google Maps மற்றும் Waze இணைப்புகள் உங்களை நேராக Menara Zurich-க்கு அழைத்துச் செல்லும்.'
+                  : 'Google Maps and Waze above will still take you straight to Menara Zurich.'}
+              </span>
             </div>
           )}
         </div>
 
-        {activeStop && (
+        {activeStop && activeCopy && (
           <div className={`rg-map-callout rg-map-callout--${activeStop.id}`} aria-live="polite">
-            <span className="rg-map-callout__badge">Step {active + 1}</span>
-            <p className="rg-map-callout__text">{activeStop.callout}</p>
+            <span className="rg-map-callout__badge">{isTa ? `படி ${active + 1}` : `Step ${active + 1}`}</span>
+            <p className="rg-map-callout__text">{activeCopy.callout}</p>
           </div>
         )}
 
@@ -679,38 +739,53 @@ export function VenueMap() {
               disabled={locate.kind === 'locating'}
             >
               <MapPinIcon size={16} />
-              <span>{locate.kind === 'locating' ? 'Finding you…' : 'How far am I?'}</span>
+              <span>
+                {locate.kind === 'locating'
+                  ? isTa
+                    ? 'இடத்தைத் தேடுகிறது…'
+                    : 'Finding you…'
+                  : isTa
+                    ? 'நான் எவ்வளவு தூரத்தில் உள்ளேன்?'
+                    : 'How far am I?'}
+              </span>
             </button>
             <p className="rg-locate__note" aria-live="polite">
               {locate.kind === 'shown'
-                ? `You’re about ${locate.distanceKm < 1 ? locate.distanceKm.toFixed(1) : Math.round(locate.distanceKm)} km away as the crow flies. Google Maps or Waze will give you the driving route.`
+                ? isTa
+                  ? `நீங்கள் சுமார் ${locate.distanceKm < 1 ? locate.distanceKm.toFixed(1) : Math.round(locate.distanceKm)} கி.மீ தொலைவில் உள்ளீர்கள். ஓட்டிச் செல்லும் வழிக்கு Google Maps அல்லது Waze-ஐப் பயன்படுத்தவும்.`
+                  : `You’re about ${locate.distanceKm < 1 ? locate.distanceKm.toFixed(1) : Math.round(locate.distanceKm)} km away as the crow flies. Google Maps or Waze will give you the driving route.`
                 : locate.kind === 'error'
                   ? locate.message
-                  : 'Your location stays on your phone — it’s only used to show where you are.'}
+                  : isTa
+                    ? 'உங்கள் இருப்பிடம் உங்கள் தொலைபேசியிலேயே இருக்கும் — தூரத்தைக் காட்ட மட்டுமே பயன்படும்.'
+                    : 'Your location stays on your phone — it’s only used to show where you are.'}
             </p>
           </div>
         )}
       </div>
 
-      <ol className="rg-tour" role="list" aria-label="Your arrival tour">
-        {ARRIVAL_TOUR.map((stop, i) => (
-          <li key={stop.id}>
-            <button
-              type="button"
-              className="rg-tour__stop"
-              aria-current={i === active ? 'step' : undefined}
-              onClick={() => goToStop(i)}
-            >
-              <span className="rg-tour__num" aria-hidden="true">
-                {i + 1}
-              </span>
-              <span className="rg-tour__copy">
-                <strong>{stop.title}</strong>
-                <span>{stop.detail}</span>
-              </span>
-            </button>
-          </li>
-        ))}
+      <ol className="rg-tour" role="list" aria-label={isTa ? 'வருகையின் 4 படிகள்' : 'Your arrival tour'}>
+        {ARRIVAL_TOUR.map((stop, i) => {
+          const stopCopy = isTa ? TA_STOP_COPY[stop.id] : stop;
+          return (
+            <li key={stop.id}>
+              <button
+                type="button"
+                className="rg-tour__stop"
+                aria-current={i === active ? 'step' : undefined}
+                onClick={() => goToStop(i)}
+              >
+                <span className="rg-tour__num" aria-hidden="true">
+                  {i + 1}
+                </span>
+                <span className="rg-tour__copy">
+                  <strong>{stopCopy.title}</strong>
+                  <span>{stopCopy.detail}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
       </ol>
     </div>
   );

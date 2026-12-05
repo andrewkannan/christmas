@@ -249,6 +249,8 @@ export function GuestSignupPage({
   skipOpeningOverlay?: boolean;
 } = {}) {
   const [completed, setCompleted] = useState<GuestSignupResult | null>(() => loadSavedPass());
+  // Show the opening envelope only on a fresh first visit (never on QR re-scan or "Register another guest").
+  const [showEnvelope] = useState<boolean>(() => !skipOpeningOverlay && !loadSavedPass());
   const [justRegistered, setJustRegistered] = useState(false);
 
   const [guestName, setGuestName] = useState('');
@@ -367,7 +369,7 @@ export function GuestSignupPage({
 
   return (
     <div className="rg">
-      {!skipOpeningOverlay && !completed && <ChristmasCastleMagic variant="register" />}
+      {showEnvelope && <ChristmasCastleMagic variant="register" />}
       <BrandBar />
 
       {completed ? (

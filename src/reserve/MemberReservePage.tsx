@@ -703,6 +703,7 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
         <MemberReserveDone
           reservation={completed}
           justReserved={justReserved}
+          lang={lang}
           copy={copy}
           headingRef={doneHeadingRef}
           onAddMoreFriends={handleAddMoreFriends}
@@ -1143,6 +1144,7 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
 interface MemberReserveDoneProps {
   reservation: MemberReserveResult;
   justReserved: boolean;
+  lang: ReserveLang;
   copy: ReserveCopy;
   headingRef: RefObject<HTMLHeadingElement | null>;
   onAddMoreFriends: () => void;
@@ -1152,6 +1154,7 @@ interface MemberReserveDoneProps {
 function MemberReserveDone({
   reservation,
   justReserved,
+  lang,
   copy,
   headingRef,
   onAddMoreFriends,
@@ -1317,7 +1320,7 @@ function MemberReserveDone({
           </li>
         </ol>
 
-        <VenueMap />
+        <VenueMap lang={lang} />
       </section>
     </div>
   );
