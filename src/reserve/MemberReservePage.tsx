@@ -17,6 +17,7 @@ import {
   CheckCircleIcon,
   DownloadIcon,
   MapPinIcon,
+  QrBoardIcon,
   ShieldCheckIcon,
   TimerClockIcon,
   UserPlusIcon,
@@ -1268,6 +1269,16 @@ function MemberReserveDone({
             {icsError}
           </p>
         )}
+
+        <div className="rg-qr-reminder" role="note" aria-label={copy.qrReminderTitle}>
+          <span className="rg-qr-reminder__icon" aria-hidden="true">
+            <QrBoardIcon size={22} />
+          </span>
+          <div className="rg-qr-reminder__body">
+            <strong>{copy.qrReminderTitle}</strong>
+            <p>{copy.qrReminderBody(KING_OF_GLORY_INVITE.dateLabel)}</p>
+          </div>
+        </div>
       </section>
 
       <div className="mr-done-more">
@@ -1290,6 +1301,22 @@ function MemberReserveDone({
           </h2>
           <p className="rg-route__sub">{copy.routeSub}</p>
         </div>
+
+        <ol className="rg-arrival-tips" aria-label={copy.arrivalTipsAria}>
+          <li>
+            <span className="rg-arrival-tips__badge">{copy.tipDriveBadge}</span>
+            <span>{copy.tipDriveText(venue.building)}</span>
+          </li>
+          <li>
+            <span className="rg-arrival-tips__badge rg-arrival-tips__badge--park">{copy.tipParkBadge}</span>
+            <span>{copy.tipParkText}</span>
+          </li>
+          <li>
+            <span className="rg-arrival-tips__badge rg-arrival-tips__badge--gold">{copy.tipLiftBadge}</span>
+            <span>{copy.tipLiftText(venue.floor, venue.room, KING_OF_GLORY_INVITE.arriveByLabel)}</span>
+          </li>
+        </ol>
+
         <VenueMap />
       </section>
     </div>

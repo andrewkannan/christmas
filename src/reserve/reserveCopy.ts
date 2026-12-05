@@ -77,6 +77,15 @@ export interface ReserveCopy {
   anotherMemberBtn: string;
   routeTitle: (building: string) => string;
   routeSub: string;
+  qrReminderTitle: string;
+  qrReminderBody: (dateLabel: string) => string;
+  arrivalTipsAria: string;
+  tipDriveBadge: string;
+  tipDriveText: (building: string) => string;
+  tipParkBadge: string;
+  tipParkText: string;
+  tipLiftBadge: string;
+  tipLiftText: (floor: string, room: string, arriveBy: string) => string;
   // Accessibility helpers
   removeSelfSeatAria: string;
   addSelfSeatAria: string;
@@ -177,7 +186,20 @@ export const RESERVE_COPY: Record<ReserveLang, ReserveCopy> = {
     addMoreFriendsBtn: 'Add more friends / guests',
     anotherMemberBtn: 'Reserve for another member',
     routeTitle: (building) => `Your way to ${building}`,
-    routeSub: 'Tap each stop to fly there on the map. The tower lit up in gold is where we’ll be.',
+    routeSub:
+      'Follow the quick guide below or tap each stop on the 3D map to preview driving in, parking after Level 3 (Level 4 & above), and taking the car park lift to Level 8, Auditorium 3.',
+    qrReminderTitle: 'Need directions on the day of celebration?',
+    qrReminderBody: (dateLabel) =>
+      `Just scan the QR code again on ${dateLabel} — this page will open straight back to your saved seats, Google Maps / Waze links, and the 3D driving, parking & lift guide.`,
+    arrivalTipsAria: 'Quick driving, parking and lift instructions',
+    tipDriveBadge: 'Drive in',
+    tipDriveText: (building) =>
+      `Turn into the ${building} driveway right off Jalan Dato Abdullah Tahir (coming by Grab? Drop off at Main Lobby).`,
+    tipParkBadge: 'Park L4+',
+    tipParkText: 'Drive up the car park ramp past Level 3 and park on Level 4 or above.',
+    tipLiftBadge: 'Lift → L8',
+    tipLiftText: (floor, room, arriveBy) =>
+      `Take the car park lift straight to ${floor} and follow our Christmas signs to ${room} (please arrive by ${arriveBy}).`,
     removeSelfSeatAria: 'Remove one family seat',
     addSelfSeatAria: 'Add one family seat',
     selfSeatsInputAria: 'Number of seats for you and family members',
@@ -273,7 +295,20 @@ export const RESERVE_COPY: Record<ReserveLang, ReserveCopy> = {
     addMoreFriendsBtn: 'மேலும் நண்பர்கள் / விருந்தினர்களைச் சேர்',
     anotherMemberBtn: 'மற்றொரு உறுப்பினருக்காக முன்பதிவு செய்',
     routeTitle: (building) => `${building} செல்லும் வழி`,
-    routeSub: 'வரைபடத்தில் ஒவ்வொரு நிறுத்தத்தையும் தட்டி வழியைப் பார்க்கவும். தங்க நிற கோபுரம்தான் எங்கள் இடம்.',
+    routeSub:
+      'கீழே உள்ள வழிமுறைகளைப் பார்க்கவும் அல்லது 3D வரைபடத்தில் ஒவ்வொரு நிறுத்தத்தையும் தட்டி உள்ளே ஓட்டிச் செல்வது, 3-ஆம் தளத்திற்குப் பிறகு (தளம் 4+) வாகனத்தை நிறுத்துவது மற்றும் 8-ஆம் தளத்திற்கு லிஃப்ட் வழியாகச் செல்வது எப்படி என்பதைப் பார்க்கவும்.',
+    qrReminderTitle: 'கொண்டாட்ட நாளில் வழிகாட்டுதல் தேவையா?',
+    qrReminderBody: () =>
+      'வியாழக்கிழமை, 24 டிசம்பர் அன்று மீண்டும் QR குறியீட்டை ஸ்கேன் செய்யவும் — உங்கள் முன்பதிவு, Google Maps / Waze இணைப்புகள் மற்றும் 3D வாகனம் நிறுத்துதல் & லிஃப்ட் வழிகாட்டி உடனே திறக்கும்.',
+    arrivalTipsAria: 'வாகனம் ஓட்டுதல், நிறுத்துதல் மற்றும் லிஃப்ட் வழிமுறைகள்',
+    tipDriveBadge: 'உள்ளே செல்ல',
+    tipDriveText: (building) =>
+      `Jalan Dato Abdullah Tahir சாலையிலிருந்து நேராக ${building} வாகன நுழைவாயிலில் திரும்பவும் (Grab-இல் வந்தால் Main Lobby-இல் இறங்கவும்).`,
+    tipParkBadge: 'தளம் 4+ பார்க்கிங்',
+    tipParkText: 'தளம் 1–3-ஐத் தாண்டி மேலே ஓட்டிச் சென்று, தளம் 4 அல்லது அதற்கு மேல் வாகனத்தை நிறுத்தவும்.',
+    tipLiftBadge: 'லிஃப்ட் → தளம் 8',
+    tipLiftText: (_floor, room, arriveBy) =>
+      `பார்க்கிங் லிஃப்டில் நேராக தளம் 8-க்குச் சென்று கிறிஸ்துமஸ் வழிகாட்டிப் பலகைகளைப் பின்பற்றி ${room}-க்கு வரவும் (${arriveBy}-க்குள் வரவும்).`,
     removeSelfSeatAria: 'குடும்ப இருக்கை ஒன்றைக் குறை',
     addSelfSeatAria: 'குடும்ப இருக்கை ஒன்றைக் கூட்டு',
     selfSeatsInputAria: 'உங்கள் & குடும்ப உறுப்பினர்களுக்கான இருக்கை எண்ணிக்கை',

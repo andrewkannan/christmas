@@ -172,7 +172,7 @@ export function buildInviteGoogleCalendarUrl(): string {
     text: `${KING_OF_GLORY_INVITE.title} — ${KING_OF_GLORY_INVITE.tagline}`,
     dates: `${toUtcStamp(start)}/${toUtcStamp(end)}`,
     location: `${VENUE_FULL_LABEL}, ${VENUE_ADDRESS_LABEL}`,
-    details: `${KING_OF_GLORY_INVITE.churchShortName} · ${KING_OF_GLORY_INVITE.churchFullName}\nTake the lift to ${KING_OF_GLORY_INVITE.venue.floor}, ${KING_OF_GLORY_INVITE.venue.room}.\nDirections: ${VENUE_NAV_LINKS.googleMaps}`,
+    details: `${KING_OF_GLORY_INVITE.churchShortName} · ${KING_OF_GLORY_INVITE.churchFullName}\nArrival & Parking: Drive into ${KING_OF_GLORY_INVITE.venue.building}, park after Level 3 (Level 4 & above), then take the car park lift to ${KING_OF_GLORY_INVITE.venue.floor} and follow our Christmas signs to ${KING_OF_GLORY_INVITE.venue.room}.\nDirections: ${VENUE_NAV_LINKS.googleMaps}`,
   });
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
@@ -203,7 +203,7 @@ export function buildInviteIcsContent(confirmationCode: string, nowMs = Date.now
     `SUMMARY:${escapeIcsText(`${KING_OF_GLORY_INVITE.title} — ${KING_OF_GLORY_INVITE.tagline}`)}`,
     `LOCATION:${escapeIcsText(`${VENUE_FULL_LABEL}, ${VENUE_ADDRESS_LABEL}`)}`,
     `DESCRIPTION:${escapeIcsText(
-      `Take the lift to ${KING_OF_GLORY_INVITE.venue.floor}, ${KING_OF_GLORY_INVITE.venue.room}.\nDirections: ${VENUE_NAV_LINKS.googleMaps}`
+      `Arrival & Parking: Drive into ${KING_OF_GLORY_INVITE.venue.building}, park after Level 3 (Level 4 & above), then take the car park lift to ${KING_OF_GLORY_INVITE.venue.floor} and follow our Christmas signs to ${KING_OF_GLORY_INVITE.venue.room}.\nDirections: ${VENUE_NAV_LINKS.googleMaps}`
     )}`,
     `GEO:${KING_OF_GLORY_INVITE.venue.lat};${KING_OF_GLORY_INVITE.venue.lng}`,
     'BEGIN:VALARM',
@@ -232,7 +232,7 @@ export function buildGuestConfirmationMessage(args: {
     `📅 *When:* ${KING_OF_GLORY_INVITE.dateLabel}, ${KING_OF_GLORY_INVITE.timeLabel}\n` +
     `📍 *Where:* ${VENUE_FULL_LABEL}\n${VENUE_ADDRESS_LABEL}\n\n` +
     `🗺️ Directions: ${VENUE_NAV_LINKS.googleMaps}\n\n` +
-    `Take the lift to ${KING_OF_GLORY_INVITE.venue.floor} and follow the signs to ${KING_OF_GLORY_INVITE.venue.room}. See you there!`
+    `🅿️ *Parking & Lift:* Drive into ${KING_OF_GLORY_INVITE.venue.building}, park after Level 3 (Level 4 & above), then take the car park lift to ${KING_OF_GLORY_INVITE.venue.floor} and follow the Christmas signs to ${KING_OF_GLORY_INVITE.venue.room}. See you there!`
   );
 }
 
@@ -249,6 +249,6 @@ export function buildMemberFriendInviteMessage(args: {
     `📅 *When:* ${KING_OF_GLORY_INVITE.dateLabel}, ${KING_OF_GLORY_INVITE.timeLabel} (arrive by ${KING_OF_GLORY_INVITE.arriveByLabel})\n` +
     `📍 *Where:* ${VENUE_FULL_LABEL}\n${VENUE_ADDRESS_LABEL}\n\n` +
     `🗺️ Directions: ${VENUE_NAV_LINKS.googleMaps}\n\n` +
-    `Take the lift to ${KING_OF_GLORY_INVITE.venue.floor} and follow the signs to ${KING_OF_GLORY_INVITE.venue.room}. Can’t wait to celebrate together! — ${args.memberName}`
+    `🅿️ *Parking & Lift:* Drive into ${KING_OF_GLORY_INVITE.venue.building}, park after Level 3 (Level 4 & above), then take the car park lift to ${KING_OF_GLORY_INVITE.venue.floor} and follow the Christmas signs to ${KING_OF_GLORY_INVITE.venue.room}. Can’t wait to celebrate together! — ${args.memberName}`
   );
 }

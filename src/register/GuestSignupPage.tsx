@@ -17,6 +17,7 @@ import {
   CheckCircleIcon,
   DownloadIcon,
   MapPinIcon,
+  QrBoardIcon,
   ShieldCheckIcon,
   TimerClockIcon,
   UserPlusIcon,
@@ -366,7 +367,7 @@ export function GuestSignupPage({
 
   return (
     <div className="rg">
-      {!skipOpeningOverlay && <ChristmasCastleMagic variant="register" />}
+      {!skipOpeningOverlay && !completed && <ChristmasCastleMagic variant="register" />}
       <BrandBar />
 
       {completed ? (
@@ -665,6 +666,20 @@ function GuestDone({ pass, justRegistered = false, headingRef, onRegisterAnother
             {icsError}
           </p>
         )}
+
+        <div className="rg-qr-reminder" role="note" aria-label="Tip for the day of celebration">
+          <span className="rg-qr-reminder__icon" aria-hidden="true">
+            <QrBoardIcon size={22} />
+          </span>
+          <div className="rg-qr-reminder__body">
+            <strong>Need directions on the day of celebration?</strong>
+            <p>
+              Just <strong>scan the QR code on your invitation card again</strong> on{' '}
+              {KING_OF_GLORY_INVITE.dateLabel} — it will open straight back to this page with your Google Maps / Waze
+              links and step-by-step driving, parking &amp; lift guide.
+            </p>
+          </div>
+        </div>
       </section>
 
       <section className="rg-route" aria-labelledby="rg-route-title">
@@ -673,9 +688,35 @@ function GuestDone({ pass, justRegistered = false, headingRef, onRegisterAnother
             Your way to {venue.building}
           </h2>
           <p className="rg-route__sub">
-            Tap each stop to fly there on the map. The tower lit up in gold is where we’ll be.
+            Follow the quick guide below or tap each stop on the 3D map to preview driving in, parking after Level 3
+            (Level 4 &amp; above), and taking the car park lift to {venue.floor}, {venue.room}.
           </p>
         </div>
+
+        <ol className="rg-arrival-tips" aria-label="Quick driving, parking and lift instructions">
+          <li>
+            <span className="rg-arrival-tips__badge">Drive in</span>
+            <span>
+              Turn into the <strong>{venue.building}</strong> driveway right off Jalan Dato Abdullah Tahir{' '}
+              <em>(coming by Grab? Drop off at Main Lobby)</em>.
+            </span>
+          </li>
+          <li>
+            <span className="rg-arrival-tips__badge rg-arrival-tips__badge--park">Park L4+</span>
+            <span>
+              Drive up the car park ramp <strong>past Level 3</strong> and park on{' '}
+              <strong>Level 4 or above</strong>.
+            </span>
+          </li>
+          <li>
+            <span className="rg-arrival-tips__badge rg-arrival-tips__badge--gold">Lift → L8</span>
+            <span>
+              Take the <strong>car park lift straight to {venue.floor}</strong> and follow our Christmas signs to{' '}
+              <strong>{venue.room}</strong> <em>(please arrive by {KING_OF_GLORY_INVITE.arriveByLabel})</em>.
+            </span>
+          </li>
+        </ol>
+
         <VenueMap />
       </section>
 
