@@ -65,8 +65,9 @@ export interface MapCamera {
 }
 
 export interface ArrivalStop extends ArrivalGuideStep {
-  id: 'area' | 'tower' | 'arrive' | 'level8';
+  id: 'area' | 'drive-in' | 'parking' | 'level8';
   label: string;
+  callout: string;
   camera: MapCamera;
 }
 
@@ -77,6 +78,18 @@ export interface Landmark {
 }
 
 const VENUE_CENTER: [number, number] = [KING_OF_GLORY_INVITE.venue.lng, KING_OF_GLORY_INVITE.venue.lat];
+
+/** Driving route along Jalan Dato Abdullah Tahir turning left into Menara Zurich driveway. */
+export const VENUE_DRIVE_ROUTE: ReadonlyArray<[number, number]> = [
+  [103.75674, 1.48009], // Jalan Dato Abdullah Tahir (from Jalan Dato Sulaiman junction)
+  [103.75758, 1.47979], // Passing DNP Plaza
+  [103.75842, 1.47949], // Passing Banafee Village
+  [103.75912, 1.47924], // Menara Zurich driveway turn-in on Jalan Dato Abdullah Tahir
+  [103.75928, 1.47946], // Turning inside Menara Zurich Car Park entrance
+];
+
+/** Driveway turn-in coordinate on Jalan Dato Abdullah Tahir frontage. */
+export const VENUE_ENTRANCE_LNG_LAT: [number, number] = [103.75915, 1.47931];
 
 /** Menara Zurich building outline from OpenStreetMap (way 369332662), [lng, lat]. */
 export const VENUE_FOOTPRINT: ReadonlyArray<[number, number]> = [
@@ -101,40 +114,44 @@ export const NEARBY_LANDMARKS: readonly Landmark[] = [
 ];
 
 /**
- * Guided arrival tour shown after a guest registers. Each stop flies the map to a camera.
- * Keep each step short — guests read this on their phone in the car park.
+ * Guided 4-step arrival tour shown on /register, /reserve, and VIP Pass.
+ * Each step moves the 3D camera, updates building floor highlights, and shows special directions.
  */
 export const ARRIVAL_TOUR: readonly ArrivalStop[] = [
   {
     id: 'area',
-    label: 'The area',
-    title: 'Head to Jalan Dato Abdullah Tahir',
+    label: 'The road in',
+    title: 'Drive along Jalan Dato Abdullah Tahir',
     detail:
-      'Menara Zurich is in Taman Abad, Johor Bahru — less than 1 km from KSL City Mall. Tap Google Maps or Waze for turn-by-turn directions.',
-    camera: { center: [103.7607, 1.4823], zoom: 14.6, pitch: 25, bearing: 0 },
+      'Menara Zurich is in Taman Abad, Johor Bahru — less than 1 km from KSL City Mall. Follow Jalan Dato Abdullah Tahir past DNP Plaza & Banafee Village.',
+    callout: 'Follow the highlighted road past DNP Plaza & Banafee Village toward Menara Zurich',
+    camera: { center: [103.75825, 1.47975], zoom: 15.85, pitch: 44, bearing: 110 },
   },
   {
-    id: 'tower',
-    label: 'The tower',
-    title: 'Look for the gold tower',
+    id: 'drive-in',
+    label: 'Drive in',
+    title: 'Turn into Menara Zurich car park',
     detail:
-      'On this map Menara Zurich is lit up in gold. It sits on Jalan Dato Abdullah Tahir, just along the road from DNP Plaza.',
-    camera: { center: VENUE_CENTER, zoom: 16.4, pitch: 55, bearing: -20 },
+      'Turn in at the Menara Zurich main driveway right off Jalan Dato Abdullah Tahir. Coming by Grab? Set drop-off to “Menara Zurich Main Lobby”.',
+    callout: 'Turn into Menara Zurich driveway · Grab drop-off at Main Lobby',
+    camera: { center: [103.75898, 1.47938], zoom: 17.55, pitch: 65, bearing: 118 },
   },
   {
-    id: 'arrive',
-    label: 'Parking',
-    title: 'Park or get dropped off',
+    id: 'parking',
+    label: 'Park after Lvl 3',
+    title: 'Drive past Level 3 · Park at Level 4 & above',
     detail:
-      'Driving? Use the Menara Zurich car park in the building (parking charges may apply). Taking Grab? Set your drop-off to “Menara Zurich” and get off at the main lobby.',
-    camera: { center: VENUE_CENTER, zoom: 17.4, pitch: 62, bearing: 35 },
+      'Drive up the spiral car park ramp past Level 3 and park on Level 4 or higher (highlighted in green on the 3D tower).',
+    callout: 'Drive past Levels 1–3 → Park at Level 4 & above (green deck)',
+    camera: { center: VENUE_CENTER, zoom: 17.85, pitch: 68, bearing: 32 },
   },
   {
     id: 'level8',
-    label: 'Level 8',
-    title: `Lift up to ${KING_OF_GLORY_INVITE.venue.floor}, ${KING_OF_GLORY_INVITE.venue.room}`,
-    detail: `From the lobby, take the lift to ${KING_OF_GLORY_INVITE.venue.floor} and follow the Christmas signs to ${KING_OF_GLORY_INVITE.venue.room}. Our welcome team will meet you there — please arrive by ${KING_OF_GLORY_INVITE.arriveByLabel}.`,
-    camera: { center: VENUE_CENTER, zoom: 18, pitch: 70, bearing: 80 },
+    label: 'Lift to Level 8',
+    title: `Car park lift up to ${KING_OF_GLORY_INVITE.venue.floor}, ${KING_OF_GLORY_INVITE.venue.room}`,
+    detail: `From the car park, take the parking lift straight to ${KING_OF_GLORY_INVITE.venue.floor} and follow our Christmas signs to ${KING_OF_GLORY_INVITE.venue.room}. Please arrive by ${KING_OF_GLORY_INVITE.arriveByLabel}!`,
+    callout: `Take the car park lift → Press ${KING_OF_GLORY_INVITE.venue.floor} → Follow signs to ${KING_OF_GLORY_INVITE.venue.room}`,
+    camera: { center: VENUE_CENTER, zoom: 18.15, pitch: 72, bearing: -44 },
   },
 ];
 

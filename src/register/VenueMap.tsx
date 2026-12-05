@@ -10,6 +10,8 @@ import {
   ARRIVAL_TOUR,
   KING_OF_GLORY_INVITE,
   NEARBY_LANDMARKS,
+  VENUE_DRIVE_ROUTE,
+  VENUE_ENTRANCE_LNG_LAT,
   VENUE_FOOTPRINT,
 } from '../invite/kingOfGloryInvite.ts';
 import { ArrowRightIcon, MapPinIcon } from '../components/Icons.tsx';
@@ -19,8 +21,13 @@ const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 const VENUE_LNG_LAT: [number, number] = [KING_OF_GLORY_INVITE.venue.lng, KING_OF_GLORY_INVITE.venue.lat];
 const PAPER_BACKGROUND = '#f6efe2';
 const GOLD = '#f0b443';
+const GOLD_BRIGHT = '#f8c957';
+const EMERALD = '#10b981';
+const SLATE = '#64748b';
+const CHARCOAL_SHELL = '#2d2723';
 const FALLBACK_TOWER_HEIGHT_M = 60;
-const INTRO_STOP = 1; // "Look for the gold tower"
+
+const LIFT_FLOORS = ['L4', 'L5', 'L6', 'L7', 'L8'] as const;
 
 type MapStatus = 'loading' | 'ready' | 'error';
 type LocateState =
@@ -43,19 +50,73 @@ function haversineKm(a: [number, number], b: [number, number]): number {
   return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
 }
 
-/** Footprint grown ~4% around its centroid so the gold tower fully wraps the base-map building. */
+/** Scale the building polygon around its centroid so 3D extrusions wrap cleanly without z-fighting. */
+function buildScaledFootprintRing(scale: number): Array<[number, number]> {
+  const pts = VENUE_FOOTPRINT.slice(0, -1);
+  const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
+  const cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+  return VENUE_FOOTPRINT.map(([x, y]) => [cx + (x - cx) * scale, cy + (y - cy) * scale]);
+}
+
 function buildVenueGeoJson(): GeoJSONSourceSpecification['data'] {
   const pts = VENUE_FOOTPRINT.slice(0, -1);
   const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
   const cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
-  const ring = VENUE_FOOTPRINT.map(([x, y]) => [cx + (x - cx) * 1.04, cy + (y - cy) * 1.04]);
   return {
     type: 'FeatureCollection',
     features: [
-      { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } },
-      { type: 'Feature', properties: { glow: true }, geometry: { type: 'Point', coordinates: [cx, cy] } },
+      { type: 'Feature', properties: { role: 'tower' }, geometry: { type: 'Polygon', coordinates: [buildScaledFootprintRing(1.04)] } },
+      { type: 'Feature', properties: { role: 'slice' }, geometry: { type: 'Polygon', coordinates: [buildScaledFootprintRing(1.09)] } },
+      { type: 'Feature', properties: { role: 'glow' }, geometry: { type: 'Point', coordinates: [cx, cy] } },
     ],
   };
+}
+
+function buildDriveRouteGeoJson(): GeoJSONSourceSpecification['data'] {
+  return {
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        properties: {},
+        geometry: {
+          type: 'LineString',
+          coordinates: VENUE_DRIVE_ROUTE.map(([lng, lat]) => [lng, lat]),
+        },
+      },
+    ],
+  };
+}
+
+/** Interpolate a coordinate at progress t ∈ [0, 1] along a polyline by Euclidean distance. */
+function samplePolyline(points: ReadonlyArray<[number, number]>, t: number): [number, number] {
+  if (points.length === 0) return VENUE_LNG_LAT;
+  if (points.length === 1 || t <= 0) return points[0];
+  if (t >= 1) return points[points.length - 1];
+
+  const lengths: number[] = [];
+  let total = 0;
+  for (let i = 0; i < points.length - 1; i++) {
+    const dx = points[i + 1][0] - points[i][0];
+    const dy = points[i + 1][1] - points[i][1];
+    const len = Math.hypot(dx, dy);
+    lengths.push(len);
+    total += len;
+  }
+  if (total === 0) return points[0];
+
+  let target = t * total;
+  for (let i = 0; i < lengths.length; i++) {
+    if (target <= lengths[i] || i === lengths.length - 1) {
+      const segT = lengths[i] > 0 ? target / lengths[i] : 0;
+      return [
+        points[i][0] + (points[i + 1][0] - points[i][0]) * segT,
+        points[i][1] + (points[i + 1][1] - points[i][1]) * segT,
+      ];
+    }
+    target -= lengths[i];
+  }
+  return points[points.length - 1];
 }
 
 function el(tag: string, className: string, text?: string): HTMLElement {
@@ -79,20 +140,95 @@ function buildVenuePin(): HTMLElement {
   return root;
 }
 
+function buildEntrancePin(): HTMLElement {
+  const root = el('div', 'rg-entrance-pin');
+  root.setAttribute('aria-hidden', 'true');
+  const badge = el('span', 'rg-entrance-pin__badge');
+  badge.append(el('span', 'rg-entrance-pin__arrow', '↪'), el('span', '', 'Drive In · Car Park'));
+  const pulse = el('span', 'rg-entrance-pin__dot');
+  root.append(badge, pulse);
+  return root;
+}
+
+function buildCarMarker(): HTMLElement {
+  const root = el('div', 'rg-car-marker');
+  root.setAttribute('aria-hidden', 'true');
+  const pill = el('span', 'rg-car-marker__dot');
+  pill.innerHTML =
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14v-5l-2-5H7l-2 5v5Z"/><circle cx="7.5" cy="17" r="1.5"/><circle cx="16.5" cy="17" r="1.5"/></svg>';
+  root.append(pill);
+  return root;
+}
+
+function computeFloorBandHeights(towerH: number) {
+  const h = Math.max(48, towerH);
+  const lowTop = Math.round(h * 0.26);
+  const parkBase = lowTop + 1;
+  const parkTop = Math.round(h * 0.58);
+  const l8Base = Math.round(h * 0.67);
+  const l8Top = Math.round(h * 0.86);
+  return { towerTop: h + 1.5, lowTop, parkBase, parkTop, l8Base, l8Top };
+}
+
+function applyStepVisuals(map: MapLibreMap, stopId: string | undefined) {
+  const isParking = stopId === 'parking';
+  const isLevel8 = stopId === 'level8';
+  const isDriving = stopId === 'area' || stopId === 'drive-in';
+
+  if (map.getLayer('rg-drive-casing')) {
+    const routeAlpha = isDriving ? 0.92 : 0.32;
+    map.setPaintProperty('rg-drive-casing', 'line-opacity', isDriving ? 0.88 : 0.25);
+    map.setPaintProperty('rg-drive-core', 'line-opacity', routeAlpha);
+    map.setPaintProperty('rg-drive-dashes', 'line-opacity', isDriving ? 0.96 : 0.25);
+  }
+
+  if (map.getLayer('rg-venue-glow')) {
+    map.setPaintProperty('rg-venue-glow', 'circle-color', isParking ? EMERALD : GOLD);
+    map.setPaintProperty('rg-venue-glow', 'circle-opacity', isParking || isLevel8 ? 0.55 : 0.42);
+  }
+
+  if (map.getLayer('rg-venue-tower')) {
+    if (isParking || isLevel8) {
+      map.setPaintProperty('rg-venue-tower', 'fill-extrusion-color', CHARCOAL_SHELL);
+      map.setPaintProperty('rg-venue-tower', 'fill-extrusion-opacity', 0.82);
+    } else {
+      map.setPaintProperty('rg-venue-tower', 'fill-extrusion-color', GOLD);
+      map.setPaintProperty('rg-venue-tower', 'fill-extrusion-opacity', 0.94);
+    }
+  }
+
+  if (map.getLayer('rg-venue-floors-low')) {
+    map.setPaintProperty('rg-venue-floors-low', 'fill-extrusion-opacity', isParking ? 0.88 : isLevel8 ? 0.45 : 0);
+  }
+  if (map.getLayer('rg-venue-floors-parking')) {
+    map.setPaintProperty('rg-venue-floors-parking', 'fill-extrusion-opacity', isParking ? 0.96 : isLevel8 ? 0.35 : 0);
+  }
+  if (map.getLayer('rg-venue-floors-level8')) {
+    map.setPaintProperty('rg-venue-floors-level8', 'fill-extrusion-opacity', isLevel8 ? 0.98 : isParking ? 0.5 : 0);
+  }
+}
+
 export function VenueMap() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const libRef = useRef<typeof import('maplibre-gl') | null>(null);
   const userMarkerRef = useRef<MapLibreMarker | null>(null);
+  const carMarkerRef = useRef<MapLibreMarker | null>(null);
+  const carElRef = useRef<HTMLElement | null>(null);
+  const entranceElRef = useRef<HTMLElement | null>(null);
+  const venuePinElRef = useRef<HTMLElement | null>(null);
+  const activeRef = useRef<number>(0);
+
   const [status, setStatus] = useState<MapStatus>('loading');
-  const [active, setActive] = useState<number>(() => (prefersReducedMotion() ? INTRO_STOP : 0));
+  const [active, setActive] = useState<number>(0);
+  const [liftFloorIdx, setLiftFloorIdx] = useState<number>(() => (prefersReducedMotion() ? LIFT_FLOORS.length - 1 : 0));
   const [locate, setLocate] = useState<LocateState>({ kind: 'idle' });
+
+  activeRef.current = active;
 
   useEffect(() => {
     let cancelled = false;
     let map: MapLibreMap | null = null;
-    let observer: IntersectionObserver | null = null;
-    let introTimer: number | undefined;
 
     (async () => {
       try {
@@ -101,7 +237,7 @@ export function VenueMap() {
         libRef.current = lib;
         lib.setWorkerUrl(maplibreWorkerUrl);
 
-        const startStop = ARRIVAL_TOUR[prefersReducedMotion() ? INTRO_STOP : 0];
+        const startStop = ARRIVAL_TOUR[0];
         map = new lib.Map({
           container: containerRef.current,
           style: MAP_STYLE_URL,
@@ -120,12 +256,27 @@ export function VenueMap() {
           tag.append(el('span', 'rg-landmark__dot'), el('span', 'rg-landmark__name', lm.name));
           new lib.Marker({ element: tag, anchor: 'left', offset: [-6, 0] }).setLngLat([lm.lng, lm.lat]).addTo(map);
         }
-        new lib.Marker({ element: buildVenuePin(), anchor: 'top', offset: [0, -24] })
+
+        const venuePinEl = buildVenuePin();
+        venuePinElRef.current = venuePinEl;
+        new lib.Marker({ element: venuePinEl, anchor: 'top', offset: [0, -24] })
           .setLngLat(VENUE_LNG_LAT)
           .addTo(map);
 
+        const entranceEl = buildEntrancePin();
+        entranceElRef.current = entranceEl;
+        new lib.Marker({ element: entranceEl, anchor: 'bottom', offset: [0, -4] })
+          .setLngLat(VENUE_ENTRANCE_LNG_LAT)
+          .addTo(map);
+
+        const carEl = buildCarMarker();
+        carElRef.current = carEl;
+        carMarkerRef.current = new lib.Marker({ element: carEl, anchor: 'center' })
+          .setLngLat(samplePolyline(VENUE_DRIVE_ROUTE, 0.35))
+          .addTo(map);
+
         let loaded = false;
-        let towerHeight = 0;
+        let towerHeight = FALLBACK_TOWER_HEIGHT_M;
         // Registering an error listener also stops MapLibre logging tile hiccups to the console.
         map.on('error', () => {
           if (!loaded && !cancelled) setStatus('error');
@@ -133,13 +284,25 @@ export function VenueMap() {
 
         const syncTowerHeight = () => {
           if (!map?.getLayer('rg-venue-tower')) return;
-          const baseLayer = map.getStyle().layers?.find((l) => l.type === 'fill-extrusion' && l.id !== 'rg-venue-tower');
+          const baseLayer = map
+            .getStyle()
+            .layers?.find(
+              (l) =>
+                l.type === 'fill-extrusion' &&
+                !l.id.startsWith('rg-venue-')
+            );
           if (!baseLayer) return;
           const hit = map.queryRenderedFeatures(map.project(VENUE_LNG_LAT), { layers: [baseLayer.id] })[0];
           const h = Number(hit?.properties?.render_height);
-          if (Number.isFinite(h) && h > 0 && Math.abs(h - towerHeight) > 0.5) {
+          if (Number.isFinite(h) && h > 10 && Math.abs(h - towerHeight) > 1) {
             towerHeight = h;
-            map.setPaintProperty('rg-venue-tower', 'fill-extrusion-height', h + 1.5);
+            const bands = computeFloorBandHeights(towerHeight);
+            map.setPaintProperty('rg-venue-tower', 'fill-extrusion-height', bands.towerTop);
+            map.setPaintProperty('rg-venue-floors-low', 'fill-extrusion-height', bands.lowTop);
+            map.setPaintProperty('rg-venue-floors-parking', 'fill-extrusion-base', bands.parkBase);
+            map.setPaintProperty('rg-venue-floors-parking', 'fill-extrusion-height', bands.parkTop);
+            map.setPaintProperty('rg-venue-floors-level8', 'fill-extrusion-base', bands.l8Base);
+            map.setPaintProperty('rg-venue-floors-level8', 'fill-extrusion-height', bands.l8Top);
           }
         };
 
@@ -151,16 +314,54 @@ export function VenueMap() {
             if (layer.type === 'background') map.setPaintProperty(layer.id, 'background-color', PAPER_BACKGROUND);
           }
 
-          // Light the venue tower in gold with a soft halo on the ground.
+          // Driving route along Jalan Dato Abdullah Tahir into Menara Zurich driveway.
+          map.addSource('rg-drive-route', { type: 'geojson', data: buildDriveRouteGeoJson() });
+          map.addLayer({
+            id: 'rg-drive-casing',
+            type: 'line',
+            source: 'rg-drive-route',
+            layout: { 'line-cap': 'round', 'line-join': 'round' },
+            paint: {
+              'line-color': '#1b1714',
+              'line-width': ['interpolate', ['linear'], ['zoom'], 14, 7, 17, 13],
+              'line-opacity': 0.88,
+            },
+          });
+          map.addLayer({
+            id: 'rg-drive-core',
+            type: 'line',
+            source: 'rg-drive-route',
+            layout: { 'line-cap': 'round', 'line-join': 'round' },
+            paint: {
+              'line-color': '#d42020',
+              'line-width': ['interpolate', ['linear'], ['zoom'], 14, 4, 17, 7.5],
+              'line-opacity': 0.95,
+            },
+          });
+          map.addLayer({
+            id: 'rg-drive-dashes',
+            type: 'line',
+            source: 'rg-drive-route',
+            layout: { 'line-cap': 'round', 'line-join': 'round' },
+            paint: {
+              'line-color': '#fde68a',
+              'line-width': ['interpolate', ['linear'], ['zoom'], 14, 1.8, 17, 3],
+              'line-dasharray': [1.6, 2.2],
+              'line-opacity': 0.96,
+            },
+          });
+
+          // 3D Menara Zurich tower + stacked cutaway floor bands (L1–L3, L4+ Parking, Level 8).
+          const bands = computeFloorBandHeights(FALLBACK_TOWER_HEIGHT_M);
           map.addSource('rg-venue', { type: 'geojson', data: buildVenueGeoJson() });
           map.addLayer({
             id: 'rg-venue-glow',
             type: 'circle',
             source: 'rg-venue',
-            filter: ['==', ['geometry-type'], 'Point'],
+            filter: ['==', ['get', 'role'], 'glow'],
             paint: {
               'circle-color': GOLD,
-              'circle-opacity': 0.45,
+              'circle-opacity': 0.42,
               'circle-blur': 1,
               'circle-pitch-alignment': 'map',
               'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 13, 10, 18, 140],
@@ -170,34 +371,58 @@ export function VenueMap() {
             id: 'rg-venue-tower',
             type: 'fill-extrusion',
             source: 'rg-venue',
-            filter: ['==', ['geometry-type'], 'Polygon'],
+            filter: ['==', ['get', 'role'], 'tower'],
             paint: {
               'fill-extrusion-color': GOLD,
-              'fill-extrusion-height': FALLBACK_TOWER_HEIGHT_M,
+              'fill-extrusion-height': bands.towerTop,
               'fill-extrusion-base': 0,
-              'fill-extrusion-opacity': 0.95,
+              'fill-extrusion-opacity': 0.94,
               'fill-extrusion-vertical-gradient': true,
             },
           });
+          map.addLayer({
+            id: 'rg-venue-floors-low',
+            type: 'fill-extrusion',
+            source: 'rg-venue',
+            filter: ['==', ['get', 'role'], 'slice'],
+            paint: {
+              'fill-extrusion-color': SLATE,
+              'fill-extrusion-base': 0,
+              'fill-extrusion-height': bands.lowTop,
+              'fill-extrusion-opacity': 0,
+              'fill-extrusion-vertical-gradient': true,
+            },
+          });
+          map.addLayer({
+            id: 'rg-venue-floors-parking',
+            type: 'fill-extrusion',
+            source: 'rg-venue',
+            filter: ['==', ['get', 'role'], 'slice'],
+            paint: {
+              'fill-extrusion-color': EMERALD,
+              'fill-extrusion-base': bands.parkBase,
+              'fill-extrusion-height': bands.parkTop,
+              'fill-extrusion-opacity': 0,
+              'fill-extrusion-vertical-gradient': false,
+            },
+          });
+          map.addLayer({
+            id: 'rg-venue-floors-level8',
+            type: 'fill-extrusion',
+            source: 'rg-venue',
+            filter: ['==', ['get', 'role'], 'slice'],
+            paint: {
+              'fill-extrusion-color': GOLD_BRIGHT,
+              'fill-extrusion-base': bands.l8Base,
+              'fill-extrusion-height': bands.l8Top,
+              'fill-extrusion-opacity': 0,
+              'fill-extrusion-vertical-gradient': false,
+            },
+          });
+
+          applyStepVisuals(map, ARRIVAL_TOUR[activeRef.current]?.id);
           map.on('idle', syncTowerHeight);
           setStatus('ready');
-
-          // Cinematic intro: once the map is on screen, glide from the neighbourhood to the tower.
-          if (!prefersReducedMotion() && containerRef.current && 'IntersectionObserver' in window) {
-            observer = new IntersectionObserver(
-              (entries) => {
-                if (!entries.some((e) => e.isIntersecting)) return;
-                observer?.disconnect();
-                introTimer = window.setTimeout(() => {
-                  if (cancelled || !map) return;
-                  setActive(INTRO_STOP);
-                  map.flyTo({ ...ARRIVAL_TOUR[INTRO_STOP].camera, duration: 4200, curve: 1.3 });
-                }, 500);
-              },
-              { threshold: 0.45 }
-            );
-            observer.observe(containerRef.current);
-          }
         });
       } catch {
         // WebGL unavailable, offline, or blocked tiles — show the text fallback instead.
@@ -207,20 +432,97 @@ export function VenueMap() {
 
     return () => {
       cancelled = true;
-      window.clearTimeout(introTimer);
-      observer?.disconnect();
       userMarkerRef.current = null;
+      carMarkerRef.current = null;
+      carElRef.current = null;
+      entranceElRef.current = null;
+      venuePinElRef.current = null;
       mapRef.current = null;
       map?.remove();
     };
   }, []);
 
+  // Sync 3D building cutaways, markers, and animated car along Jalan Dato Abdullah Tahir per active stop.
+  useEffect(() => {
+    const stopId = active >= 0 ? ARRIVAL_TOUR[active]?.id : undefined;
+    const isDriving = stopId === 'area' || stopId === 'drive-in';
+    const isDriveIn = stopId === 'drive-in';
+    const isCompactPin = stopId === 'drive-in' || stopId === 'parking' || stopId === 'level8';
+
+    if (mapRef.current && status === 'ready') {
+      applyStepVisuals(mapRef.current, stopId);
+    }
+
+    if (venuePinElRef.current) {
+      venuePinElRef.current.classList.toggle('rg-pin--compact', isCompactPin);
+    }
+    if (entranceElRef.current) {
+      entranceElRef.current.classList.toggle('rg-entrance-pin--hidden', !isDriveIn);
+    }
+    if (carElRef.current) {
+      carElRef.current.classList.toggle('rg-car-marker--hidden', !isDriving);
+    }
+
+    if (!isDriving || status !== 'ready' || !carMarkerRef.current) return;
+
+    const rangeStart = stopId === 'drive-in' ? 0.48 : 0.0;
+    const rangeEnd = 1.0;
+
+    if (prefersReducedMotion()) {
+      carMarkerRef.current.setLngLat(samplePolyline(VENUE_DRIVE_ROUTE, stopId === 'drive-in' ? 0.85 : 0.45));
+      return;
+    }
+
+    let rafId = 0;
+    const durationMs = stopId === 'drive-in' ? 3200 : 5200;
+    const startTime = performance.now();
+
+    const tick = (now: number) => {
+      const elapsed = (now - startTime) % (durationMs + 700);
+      const raw = Math.min(1, elapsed / durationMs);
+      // Smooth ease-in-out so the car glides naturally into the driveway.
+      const eased = raw < 0.5 ? 2 * raw * raw : 1 - Math.pow(-2 * raw + 2, 2) / 2;
+      const t = rangeStart + (rangeEnd - rangeStart) * eased;
+      carMarkerRef.current?.setLngLat(samplePolyline(VENUE_DRIVE_ROUTE, t));
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [active, status]);
+
+  // Animate the Car Park Lift floor tracker when Step 4 (Level 8) is active.
+  useEffect(() => {
+    const stopId = active >= 0 ? ARRIVAL_TOUR[active]?.id : undefined;
+    if (stopId !== 'level8') return;
+    if (prefersReducedMotion()) {
+      setLiftFloorIdx(LIFT_FLOORS.length - 1);
+      return;
+    }
+
+    setLiftFloorIdx(0);
+    let step = 0;
+    const timer = window.setInterval(() => {
+      step = (step + 1) % (LIFT_FLOORS.length + 2); // Hold briefly on L8 before looping
+      setLiftFloorIdx(Math.min(step, LIFT_FLOORS.length - 1));
+    }, 650);
+
+    return () => window.clearInterval(timer);
+  }, [active]);
+
   const goToStop = useCallback((index: number) => {
     const stop = ARRIVAL_TOUR[index];
     if (!stop) return;
     setActive(index);
-    // flyTo automatically jumps instead of animating when the user prefers reduced motion.
-    mapRef.current?.flyTo({ ...stop.camera, duration: 2400 });
+    const map = mapRef.current;
+    if (!map) return;
+
+    map.stop();
+    if (prefersReducedMotion()) {
+      map.jumpTo({ ...stop.camera });
+    } else {
+      map.flyTo({ ...stop.camera, duration: 1650, curve: 1.25, essential: true });
+    }
   }, []);
 
   const showMyLocation = useCallback(() => {
@@ -241,12 +543,13 @@ export function VenueMap() {
             userMarkerRef.current = new lib.Marker({ element: dot });
           }
           userMarkerRef.current.setLngLat(user).addTo(map);
+          map.stop();
           map.fitBounds(new lib.LngLatBounds(user, user).extend(VENUE_LNG_LAT), {
             padding: { top: 90, bottom: 120, left: 60, right: 60 },
             maxZoom: 15.5,
             pitch: 35,
             bearing: 0,
-            duration: 1800,
+            duration: 1600,
           });
         }
         setActive(-1);
@@ -294,9 +597,53 @@ export function VenueMap() {
                 )}
               </span>
               <button type="button" className="rg-map-hud__next" onClick={() => goToStop(nextIndex)}>
-                <span>{nextIndex === 0 ? 'Start tour' : 'Next stop'}</span>
+                <span>{nextIndex === 0 ? 'Replay tour' : 'Next stop'}</span>
                 <ArrowRightIcon size={16} />
               </button>
+            </div>
+          )}
+
+          {status === 'ready' && activeStop?.id === 'parking' && (
+            <div className="rg-map-cutaway" aria-label="Car park floor guide: drive past Levels 1 to 3 and park on Level 4 and above">
+              <span className="rg-map-cutaway__title">Car Park Ramp</span>
+              <div className="rg-ramp-stack">
+                <div className="rg-ramp-row rg-ramp-row--gold">
+                  <span className="rg-ramp-row__lvl">L8</span>
+                  <span className="rg-ramp-row__tag">Auditorium 3</span>
+                </div>
+                <div className="rg-ramp-row rg-ramp-row--park">
+                  <span className="rg-ramp-row__lvl">L4+</span>
+                  <span className="rg-ramp-row__tag">PARK HERE</span>
+                </div>
+                <div className="rg-ramp-row rg-ramp-row--skip">
+                  <span className="rg-ramp-row__lvl">L1–3</span>
+                  <span className="rg-ramp-row__tag">Drive past ↑</span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {status === 'ready' && activeStop?.id === 'level8' && (
+            <div className="rg-map-cutaway" aria-label="Car park lift guide from Level 4 parking to Level 8 Auditorium 3">
+              <span className="rg-map-cutaway__title">Car Park Lift</span>
+              <div className="rg-lift-shaft">
+                {[...LIFT_FLOORS].reverse().map((fl) => {
+                  const floorIndex = LIFT_FLOORS.indexOf(fl);
+                  const isCurrent = floorIndex === liftFloorIdx;
+                  const isDest = fl === 'L8';
+                  return (
+                    <div
+                      key={fl}
+                      className={`rg-lift-row${isCurrent ? ' rg-lift-row--active' : ''}${isDest ? ' rg-lift-row--dest' : ''}`}
+                    >
+                      <span className="rg-lift-row__floor">{isDest ? '★ L8' : fl === 'L4' ? 'P · L4' : fl}</span>
+                      <span className="rg-lift-row__note">
+                        {isDest ? 'Auditorium 3' : fl === 'L4' ? 'Car park' : isCurrent ? 'Going up ↑' : ''}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
 
@@ -315,6 +662,13 @@ export function VenueMap() {
             </div>
           )}
         </div>
+
+        {activeStop && (
+          <div className={`rg-map-callout rg-map-callout--${activeStop.id}`} aria-live="polite">
+            <span className="rg-map-callout__badge">Step {active + 1}</span>
+            <p className="rg-map-callout__text">{activeStop.callout}</p>
+          </div>
+        )}
 
         {status === 'ready' && (
           <div className="rg-locate">

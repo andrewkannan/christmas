@@ -577,12 +577,12 @@ test('/register, /present, and /admin flow: guest signs up from the invitation c
   await expect(page.getByText('Loading your map…')).toHaveCount(0, { timeout: 25_000 });
 
   // Tour stops drive the map camera
-  const level8Stop = page.getByRole('button', { name: /Lift up to Level 8, Auditorium 3/ });
+  const level8Stop = page.getByRole('button', { name: /Car park lift up to Level 8, Auditorium 3/ });
   await level8Stop.click();
   await expect(level8Stop).toHaveAttribute('aria-current', 'step');
 
   if (isPixel) {
-    await page.getByRole('button', { name: /Look for the gold tower/ }).click();
+    await page.getByRole('button', { name: /Turn into Menara Zurich car park/ }).click();
     await page.waitForTimeout(3000);
     for (const vp of viewports) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
