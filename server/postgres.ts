@@ -117,6 +117,13 @@ export interface PersistedMemberDirectoryRow {
   imported_at: string;
 }
 
+export interface PersistedPageVisitRow {
+  id: number;
+  page_path: string;
+  visitor_id: string;
+  created_at: string;
+}
+
 export interface HydratedSnapshot {
   settings: PersistedSettingsRow | null;
   leads: PersistedLeadRow[];
@@ -126,6 +133,7 @@ export interface HydratedSnapshot {
   boothWinners?: PersistedBoothWinnerRow[];
   soulRegistrations?: PersistedSoulRegistrationRow[];
   memberDirectory?: PersistedMemberDirectoryRow[];
+  pageVisits?: PersistedPageVisitRow[];
 }
 
 export interface RemotePersistenceAdapter {
@@ -141,6 +149,7 @@ export interface RemotePersistenceAdapter {
   upsertSoulRegistration?(row: PersistedSoulRegistrationRow): Promise<void>;
   replaceMemberDirectory?(rows: PersistedMemberDirectoryRow[]): Promise<void>;
   clearMemberDirectory?(): Promise<void>;
+  upsertPageVisit?(row: PersistedPageVisitRow): Promise<void>;
   linkVisitorToLead(leadId: number, visitorId: string): Promise<void>;
   close(): Promise<void>;
 }
@@ -290,6 +299,16 @@ export const POSTGRES_SCHEMA_SQL = `
   );
 
   ALTER TABLE member_directory ADD COLUMN IF NOT EXISTS default_seats INTEGER NOT NULL DEFAULT 1;
+
+  CREATE TABLE IF NOT EXISTS page_visits (
+    id INTEGER PRIMARY KEY,
+    page_path TEXT NOT NULL,
+    visitor_id TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_pg_page_visits_path ON page_visits(page_path);
+  CREATE INDEX IF NOT EXISTS idx_pg_page_visits_created_at ON page_visits(created_at DESC);
 `;
 
 /**
@@ -371,6 +390,7 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       boothWinnersRes,
       soulRegistrationsRes,
       memberDirectoryRes,
+      pageVisitsRes,
     ] = await Promise.all([
       this.pool.query<{ id: number; json: string | Record<string, unknown>; updated_at: string }>(
         'SELECT id, json, updated_at FROM settings WHERE id = 1'
@@ -382,6 +402,7 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       this.pool.query<Record<string, unknown>>('SELECT * FROM booth_winners ORDER BY id ASC'),
       this.pool.query<Record<string, unknown>>('SELECT * FROM soul_registrations ORDER BY id ASC'),
       this.pool.query<Record<string, unknown>>('SELECT * FROM member_directory ORDER BY normalized_phone ASC'),
+      this.pool.query<Record<string, unknown>>('SELECT * FROM page_visits ORDER BY id ASC'),
     ]);
 
     const rawSetting = settingsRes.rows[0];
@@ -509,6 +530,13 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       imported_at: String(r.imported_at ?? ''),
     }));
 
+    const pageVisits: PersistedPageVisitRow[] = (pageVisitsRes?.rows ?? []).map((r) => ({
+      id: Number(r.id),
+      page_path: String(r.page_path),
+      visitor_id: String(r.visitor_id ?? ''),
+      created_at: String(r.created_at ?? ''),
+    }));
+
     return {
       settings,
       leads,
@@ -518,6 +546,7 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       boothWinners,
       soulRegistrations,
       memberDirectory,
+      pageVisits,
     };
   }
 
@@ -787,6 +816,18 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
 
   async clearMemberDirectory(): Promise<void> {
     await this.pool.query('DELETE FROM member_directory');
+  }
+
+  async upsertPageVisit(row: PersistedPageVisitRow): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO page_visits (id, page_path, visitor_id, created_at)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (id) DO UPDATE SET
+         page_path = EXCLUDED.page_path,
+         visitor_id = EXCLUDED.visitor_id,
+         created_at = EXCLUDED.created_at`,
+      [row.id, row.page_path, row.visitor_id, row.created_at]
+    );
   }
 
   async linkVisitorToLead(leadId: number, visitorId: string): Promise<void> {

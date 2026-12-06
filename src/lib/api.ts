@@ -422,6 +422,17 @@ export async function lookupMemberByPhone(phone: string): Promise<MemberLookupRe
   return parseJsonOrThrow(res);
 }
 
+/** Records a page visit for the /admin Page Visits dashboard (fire-and-forget). */
+export function recordPageVisit(path: string, visitorId: string): void {
+  const body = JSON.stringify({ path, visitorId });
+  fetch('/api/public/page-visit', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body,
+    keepalive: true,
+  }).catch(() => {});
+}
+
 export async function fetchMemberDirectoryStatus(): Promise<{ status: MemberDirectoryStatus }> {
   const res = await fetch('/api/team/member-directory/status', { credentials: 'include' });
   return parseJsonOrThrow(res);

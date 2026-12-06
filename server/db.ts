@@ -42,6 +42,8 @@ import {
   type MemberReserveInput,
   type MemberReserveResult,
   type MemberReservedEntry,
+  type PageVisitRow,
+  type PageVisitSummary,
   type PublicClaimResult,
   type RecentActivityItem,
   type RunFinishResult,
@@ -54,8 +56,10 @@ import {
   type TeamMemberRecord,
   type TeamSessionUser,
   type TeamUserRole,
+  type TrackedPagePath,
   type TrackEventInput,
   type VolunteerAnalyticsRow,
+  TRACKED_PAGES,
   GUEST_SIGNUP_DEFAULT_INVITER,
   GUEST_SIGNUP_ZONE,
   MEMBER_RESERVE_DEFAULT_ZONE,
@@ -96,6 +100,7 @@ import type {
   PersistedGameRunRow,
   PersistedLeadRow,
   PersistedMemberDirectoryRow,
+  PersistedPageVisitRow,
   PersistedSoulRegistrationRow,
   PersistedTeamUserRow,
   RemotePersistenceAdapter,
@@ -257,6 +262,7 @@ export class ArcadeDatabase {
     const snapBoothWinners = snap.boothWinners ?? [];
     const snapSoulRegistrations = snap.soulRegistrations ?? [];
     const snapMemberDirectory = snap.memberDirectory ?? [];
+    const snapPageVisits = snap.pageVisits ?? [];
     const remoteHasData = Boolean(
       snap.settings ||
         snap.leads.length > 0 ||
@@ -265,7 +271,8 @@ export class ArcadeDatabase {
         snapTeamUsers.length > 0 ||
         snapBoothWinners.length > 0 ||
         snapSoulRegistrations.length > 0 ||
-        snapMemberDirectory.length > 0
+        snapMemberDirectory.length > 0 ||
+        snapPageVisits.length > 0
     );
 
     if (remoteHasData) {
@@ -279,8 +286,9 @@ export class ArcadeDatabase {
           DELETE FROM booth_winners;
           DELETE FROM soul_registrations;
           DELETE FROM member_directory;
+          DELETE FROM page_visits;
           DELETE FROM settings;
-          DELETE FROM sqlite_sequence WHERE name IN ('leads', 'analytics_events', 'team_users', 'booth_winners', 'soul_registrations');
+          DELETE FROM sqlite_sequence WHERE name IN ('leads', 'analytics_events', 'team_users', 'booth_winners', 'soul_registrations', 'page_visits');
         `);
 
         if (snap.settings) {
@@ -461,6 +469,14 @@ export class ArcadeDatabase {
           );
         }
 
+        const insertVisit = this.db.prepare(`
+          INSERT INTO page_visits (id, page_path, visitor_id, created_at)
+          VALUES (?, ?, ?, ?)
+        `);
+        for (const pv of snapPageVisits) {
+          insertVisit.run(pv.id, pv.page_path, pv.visitor_id || '', pv.created_at || '');
+        }
+
         this.db.exec('COMMIT');
       } catch (err) {
         this.db.exec('ROLLBACK');
@@ -520,6 +536,14 @@ export class ArcadeDatabase {
           .all() as unknown as PersistedMemberDirectoryRow[];
         if (localDir.length > 0) {
           await adapter.replaceMemberDirectory(localDir);
+        }
+      }
+      if (adapter.upsertPageVisit) {
+        const localVisits = this.db
+          .prepare('SELECT * FROM page_visits ORDER BY id ASC')
+          .all() as unknown as PersistedPageVisitRow[];
+        for (const pv of localVisits) {
+          await adapter.upsertPageVisit(pv);
         }
       }
     }
@@ -625,6 +649,20 @@ export class ArcadeDatabase {
       this.enqueueRemote(async (remote) => {
         if (remote.upsertSoulRegistration) {
           await remote.upsertSoulRegistration(row);
+        }
+      });
+    }
+  }
+
+  private syncPageVisitById(visitId: number): void {
+    if (!this.remote) return;
+    const row = this.db
+      .prepare('SELECT * FROM page_visits WHERE id = ?')
+      .get(visitId) as unknown as PersistedPageVisitRow | undefined;
+    if (row) {
+      this.enqueueRemote(async (remote) => {
+        if (remote.upsertPageVisit) {
+          await remote.upsertPageVisit(row);
         }
       });
     }
@@ -773,6 +811,16 @@ export class ArcadeDatabase {
         shared INTEGER NOT NULL DEFAULT 0,
         imported_at TEXT NOT NULL
       );
+
+      CREATE TABLE IF NOT EXISTS page_visits (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        page_path TEXT NOT NULL,
+        visitor_id TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_page_visits_path ON page_visits(page_path);
+      CREATE INDEX IF NOT EXISTS idx_page_visits_created_at ON page_visits(created_at DESC);
     `);
 
     const dirCols = this.db.prepare('PRAGMA table_info(member_directory)').all() as Array<{ name: string }>;
@@ -3806,7 +3854,110 @@ export class ArcadeDatabase {
         whatsappSentCount,
       },
       crownStatus,
+      pageVisits: this.getPageVisitSummary(),
       records: unified,
+    };
+  }
+
+  normalizeTrackedPagePath(rawPath: string): TrackedPagePath | null {
+    const cleaned = String(rawPath || '')
+      .trim()
+      .split(/[?#]/)[0]
+      .toLowerCase();
+    if (!cleaned || cleaned === '/') return '/';
+    if (!cleaned.startsWith('/') || cleaned.startsWith('/api')) return null;
+    if (cleaned === '/team' || cleaned.startsWith('/team/')) return '/team';
+    if (cleaned === '/storyboard' || cleaned.startsWith('/storyboard/')) return '/storyboard';
+    if (cleaned === '/winners' || cleaned.startsWith('/winners/')) return '/winners';
+    if (cleaned === '/register' || cleaned.startsWith('/register/')) return '/register';
+    if (cleaned === '/reserve' || cleaned.startsWith('/reserve/')) return '/reserve';
+    if (cleaned === '/opening' || cleaned.startsWith('/opening/')) return '/opening';
+    if (cleaned === '/present' || cleaned.startsWith('/present/')) return '/present';
+    if (cleaned === '/admin' || cleaned.startsWith('/admin/')) return '/admin';
+    return null;
+  }
+
+  recordPageVisit(
+    rawPath: string,
+    visitorId = ''
+  ): { recorded: boolean; pagePath: TrackedPagePath | null } {
+    const pagePath = this.normalizeTrackedPagePath(rawPath);
+    if (!pagePath) {
+      return { recorded: false, pagePath: null };
+    }
+    const cleanVisitor = String(visitorId || '').trim().slice(0, 80) || 'anon';
+    const createdAt = new Date(this.now()).toISOString();
+    const info = this.db
+      .prepare('INSERT INTO page_visits (page_path, visitor_id, created_at) VALUES (?, ?, ?)')
+      .run(pagePath, cleanVisitor, createdAt);
+    this.syncPageVisitById(Number(info.lastInsertRowid));
+    return { recorded: true, pagePath };
+  }
+
+  getPageVisitSummary(): PageVisitSummary {
+    const MYT_OFFSET_MS = 8 * 60 * 60 * 1000;
+    const mytNow = new Date(this.now() + MYT_OFFSET_MS);
+    const mytMidnightUtcMs =
+      Date.UTC(mytNow.getUTCFullYear(), mytNow.getUTCMonth(), mytNow.getUTCDate()) - MYT_OFFSET_MS;
+    const todayStartIso = new Date(mytMidnightUtcMs).toISOString();
+
+    const grouped = this.db
+      .prepare(
+        `SELECT
+          page_path,
+          COUNT(*) AS total_visits,
+          COUNT(DISTINCT CASE WHEN visitor_id != '' THEN visitor_id END) AS unique_visitors,
+          SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS visits_today,
+          MAX(created_at) AS last_visited_at
+         FROM page_visits
+         GROUP BY page_path`
+      )
+      .all(todayStartIso) as Array<{
+      page_path: string;
+      total_visits: number;
+      unique_visitors: number;
+      visits_today: number | null;
+      last_visited_at: string | null;
+    }>;
+
+    const byPath = new Map(grouped.map((r) => [r.page_path, r]));
+    const pages: PageVisitRow[] = TRACKED_PAGES.map((meta) => {
+      const stats = byPath.get(meta.path);
+      return {
+        pagePath: meta.path,
+        label: meta.label,
+        category: meta.category,
+        totalVisits: Number(stats?.total_visits ?? 0),
+        uniqueVisitors: Number(stats?.unique_visitors ?? 0),
+        visitsToday: Number(stats?.visits_today ?? 0),
+        lastVisitedAt: stats?.last_visited_at || '',
+      };
+    });
+
+    const totalsRow = this.db
+      .prepare(
+        `SELECT
+          COUNT(*) AS total_visits,
+          COUNT(DISTINCT CASE WHEN visitor_id != '' THEN visitor_id END) AS unique_visitors,
+          SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS visits_today
+         FROM page_visits`
+      )
+      .get(todayStartIso) as {
+      total_visits: number | null;
+      unique_visitors: number | null;
+      visits_today: number | null;
+    };
+
+    const publicTotalVisits = pages
+      .filter((p) => p.category === 'public')
+      .reduce((sum, p) => sum + p.totalVisits, 0);
+
+    return {
+      totalVisits: Number(totalsRow?.total_visits ?? 0),
+      publicTotalVisits,
+      uniqueVisitors: Number(totalsRow?.unique_visitors ?? 0),
+      visitsToday: Number(totalsRow?.visits_today ?? 0),
+      pages,
     };
   }
 

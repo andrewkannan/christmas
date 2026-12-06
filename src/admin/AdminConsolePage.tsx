@@ -317,6 +317,11 @@ export function AdminConsolePage({
 
   const stats = data?.stats;
   const crownStatus = data?.crownStatus;
+  const pageVisits = data?.pageVisits;
+  const maxPageVisits = useMemo(() => {
+    const pages = pageVisits?.pages ?? [];
+    return Math.max(1, ...pages.map((p) => p.totalVisits));
+  }, [pageVisits?.pages]);
 
   return (
     <div className="admin-console-stage">
@@ -448,8 +453,95 @@ export function AdminConsolePage({
               of {stats?.totalUnifiedRecords ?? 0} total registrations
             </span>
           </div>
+
+          <div className="admin-kpi-card">
+            <span className="admin-kpi-card__label">👁️ Total Page Visits</span>
+            <strong className="admin-kpi-card__value">
+              {(pageVisits?.totalVisits ?? 0).toLocaleString()}
+            </strong>
+            <span className="admin-kpi-card__sub">
+              {(pageVisits?.uniqueVisitors ?? 0).toLocaleString()} unique ·{' '}
+              {(pageVisits?.visitsToday ?? 0).toLocaleString()} today
+            </span>
+          </div>
         </div>
       </header>
+
+      {/* Section 0.5: Per-Page Visit Counter */}
+      <section className="card-panel admin-visits-panel" aria-labelledby="admin-visits-heading">
+        <div className="admin-visits-panel__head">
+          <div>
+            <h2 id="admin-visits-heading" className="section-title">
+              📊 Page Visits by Page
+            </h2>
+            <p className="muted-text">
+              Live visit counts recorded automatically across every page — stored permanently in your
+              server database.
+            </p>
+          </div>
+          <div className="admin-visits-panel__summary">
+            <span className="admin-visits-pill">
+              Public visits: <strong>{(pageVisits?.publicTotalVisits ?? 0).toLocaleString()}</strong>
+            </span>
+            <span className="admin-visits-pill">
+              Unique visitors: <strong>{(pageVisits?.uniqueVisitors ?? 0).toLocaleString()}</strong>
+            </span>
+            <span className="admin-visits-pill admin-visits-pill--gold">
+              Today: <strong>{(pageVisits?.visitsToday ?? 0).toLocaleString()}</strong>
+            </span>
+          </div>
+        </div>
+
+        <div className="admin-visits-table-wrap">
+          <table className="admin-visits-table" aria-label="Page visits recorded per route">
+            <thead>
+              <tr>
+                <th scope="col">Page</th>
+                <th scope="col" className="admin-visits-table__num">Visits</th>
+                <th scope="col" className="admin-visits-table__num">Unique</th>
+                <th scope="col" className="admin-visits-table__num">Today</th>
+                <th scope="col" className="admin-visits-table__bar-col">Traffic Share</th>
+                <th scope="col">Last Visited</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(pageVisits?.pages ?? []).map((row) => {
+                const barPct =
+                  row.totalVisits > 0 ? Math.max(4, Math.round((row.totalVisits / maxPageVisits) * 100)) : 0;
+                return (
+                  <tr key={row.pagePath}>
+                    <td>
+                      <div className="admin-visits-page-cell">
+                        <code className="admin-visits-route">{row.pagePath}</code>
+                        <span className="admin-visits-label">{row.label}</span>
+                        {row.category === 'staff' && (
+                          <span className="admin-visits-staff-tag">Staff</span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="admin-visits-table__num">
+                      <strong className="admin-visits-count">{row.totalVisits.toLocaleString()}</strong>
+                    </td>
+                    <td className="admin-visits-table__num">{row.uniqueVisitors.toLocaleString()}</td>
+                    <td className="admin-visits-table__num">{row.visitsToday.toLocaleString()}</td>
+                    <td className="admin-visits-table__bar-col">
+                      <div className="admin-visits-bar" aria-hidden="true">
+                        <div
+                          className={`admin-visits-bar__fill${row.category === 'staff' ? ' admin-visits-bar__fill--staff' : ''}`}
+                          style={{ width: `${barPct}%` }}
+                        />
+                      </div>
+                    </td>
+                    <td className="admin-visits-time">
+                      {row.lastVisitedAt ? new Date(row.lastVisitedAt).toLocaleString() : '—'}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       {/* Section 1: Final Full Crown Target & Home Church Zones Controller */}
       <section className="card-panel admin-crown-config" aria-labelledby="crown-config-heading">

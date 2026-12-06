@@ -849,6 +849,31 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
     res.json(result);
   });
 
+  // --- Public Lightweight Page Visit Counter (displayed on /admin) ---
+  router.post(
+    '/public/page-visit',
+    asyncHandler(async (req, res) => {
+      const ip = getClientIp(req);
+      if (!telemetryLimiter.isAllowed(ip)) {
+        res.status(429).json({ error: 'Rate limit exceeded.' });
+        return;
+      }
+
+      const rawPath = typeof req.body?.path === 'string' ? req.body.path.trim().slice(0, 120) : '';
+      const rawVisitorId =
+        typeof req.body?.visitorId === 'string' ? req.body.visitorId.trim().slice(0, 80) : '';
+
+      res.setHeader('Cache-Control', 'no-store');
+      const outcome = db.recordPageVisit(rawPath, rawVisitorId);
+      if (!outcome.recorded) {
+        res.status(400).json({ error: 'Unknown page path.' });
+        return;
+      }
+      await db.flushPersistence();
+      res.status(201).json({ ok: true, pagePath: outcome.pagePath });
+    })
+  );
+
   router.post(
     '/leads',
     asyncHandler(async (req, res) => {

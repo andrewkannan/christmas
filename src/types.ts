@@ -895,9 +895,42 @@ export interface AdminOverviewStats {
   whatsappSentCount: number;
 }
 
+export const TRACKED_PAGES = [
+  { path: '/', label: 'Christmas Arcade Lobby', category: 'public' },
+  { path: '/register', label: 'Guest Sign-Up (QR Card)', category: 'public' },
+  { path: '/reserve', label: 'Church Member Reserve', category: 'public' },
+  { path: '/present', label: 'King of Glory Crown Screen', category: 'public' },
+  { path: '/opening', label: 'Opening Studio & Train Tour', category: 'public' },
+  { path: '/winners', label: 'Booth Winners Hub', category: 'public' },
+  { path: '/storyboard', label: 'Promo Storyboard', category: 'public' },
+  { path: '/team', label: 'Team Analytics Console', category: 'staff' },
+  { path: '/admin', label: 'Admin Console', category: 'staff' },
+] as const;
+
+export type TrackedPagePath = (typeof TRACKED_PAGES)[number]['path'];
+
+export interface PageVisitRow {
+  pagePath: TrackedPagePath;
+  label: string;
+  category: 'public' | 'staff';
+  totalVisits: number;
+  uniqueVisitors: number;
+  visitsToday: number;
+  lastVisitedAt: string;
+}
+
+export interface PageVisitSummary {
+  totalVisits: number;
+  publicTotalVisits: number;
+  uniqueVisitors: number;
+  visitsToday: number;
+  pages: PageVisitRow[];
+}
+
 export interface AdminOverviewResponse {
   stats: AdminOverviewStats;
   crownStatus: CrownStatusResponse;
+  pageVisits: PageVisitSummary;
   records: AdminUnifiedRecord[];
 }
 

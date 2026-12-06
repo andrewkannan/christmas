@@ -12976,6 +12976,134 @@ body:has(.app-shell--invite) {
   gap: 0.6rem;
 }
 
+.admin-visits-panel {
+  display: grid;
+  gap: 0.9rem;
+  min-inline-size: 0;
+}
+.admin-visits-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.admin-visits-panel__summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+.admin-visits-pill {
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  background: var(--bg-tinted);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+.admin-visits-pill strong {
+  color: var(--ink-primary);
+  font-variant-numeric: tabular-nums;
+}
+.admin-visits-pill--gold {
+  background: #fffbeb;
+  border-color: rgba(217, 119, 6, 0.4);
+}
+.admin-visits-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: #ffffff;
+}
+.admin-visits-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+.admin-visits-table th,
+.admin-visits-table td {
+  padding: 0.62rem 0.8rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: middle;
+}
+.admin-visits-table thead th {
+  background: var(--bg-tinted);
+  font-size: 0.73rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+.admin-visits-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.admin-visits-table tbody tr:hover {
+  background: #fffdf8;
+}
+.admin-visits-table__num {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.admin-visits-page-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+.admin-visits-route {
+  padding: 0.14rem 0.45rem;
+  border-radius: 0.4rem;
+  background: #fef3c7;
+  color: #92400e;
+  font-weight: 800;
+  font-size: 0.78rem;
+}
+.admin-visits-label {
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+.admin-visits-staff-tag {
+  padding: 0.1rem 0.42rem;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.admin-visits-count {
+  font-size: 1rem;
+  color: var(--ink-primary);
+}
+.admin-visits-table__bar-col {
+  min-inline-size: 7.5rem;
+}
+.admin-visits-bar {
+  block-size: 0.52rem;
+  border-radius: 999px;
+  background: #f1ece4;
+  overflow: hidden;
+}
+.admin-visits-bar__fill {
+  block-size: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #b91c1c, #f59e0b);
+  transition: width 0.3s ease;
+}
+.admin-visits-bar__fill--staff {
+  background: linear-gradient(90deg, #64748b, #94a3b8);
+}
+.admin-visits-time {
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+
 .mr-self-box {
   padding: 0.9rem 1rem;
   border-radius: 1rem;

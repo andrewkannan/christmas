@@ -7,6 +7,7 @@ import {
   type PublicClaimResult,
   type RunFinishResult,
   type TeamSessionUser,
+  type TrackedPagePath,
 } from './types.ts';
 import type { PlayfieldProps } from './games/playfield.ts';
 import {
@@ -15,10 +16,12 @@ import {
   fetchPublicConfig,
   fetchSavedPass,
   patchBoothWinnerPublic,
+  recordPageVisit,
 } from './lib/api.ts';
 import {
   clearLocalBests,
   clearSavedPassLocally,
+  getOrCreateVisitorId,
   loadSavedPass,
   resetVisitorIdForNewFriend,
   savePassLocally,
@@ -72,6 +75,18 @@ function resolveRouteMode(pathname: string): RouteMode {
   if (pathname.startsWith('/admin')) return 'admin';
   return 'player';
 }
+
+const ROUTE_TO_PATH: Record<RouteMode, TrackedPagePath> = {
+  player: '/',
+  team: '/team',
+  storyboard: '/storyboard',
+  winners: '/winners',
+  register: '/register',
+  reserve: '/reserve',
+  opening: '/opening',
+  present: '/present',
+  admin: '/admin',
+};
 
 const PLAYFIELDS: Record<ActiveGameId, ComponentType<PlayfieldProps>> = {
   'ice-hockey': StarlightAirHockey,
@@ -131,6 +146,20 @@ export function App() {
   const [step, setStep] = useState<PlayerStep>({ kind: 'lobby' });
   const [boards, setBoards] = useState<GameLeaderboard[] | null>(null);
   const initialViewLoggedRef = useRef(false);
+  const lastTrackedVisitRef = useRef<{ path: string; ts: number }>({ path: '', ts: 0 });
+
+  useEffect(() => {
+    const canonicalPath = ROUTE_TO_PATH[routeMode];
+    const now = Date.now();
+    if (
+      lastTrackedVisitRef.current.path === canonicalPath &&
+      now - lastTrackedVisitRef.current.ts < 800
+    ) {
+      return;
+    }
+    lastTrackedVisitRef.current = { path: canonicalPath, ts: now };
+    recordPageVisit(canonicalPath, getOrCreateVisitorId());
+  }, [routeMode]);
 
   const {
     volunteerName,
@@ -177,6 +206,8 @@ export function App() {
       window.location.pathname.startsWith('/storyboard') ||
       window.location.pathname.startsWith('/winners') ||
       window.location.pathname.startsWith('/register') ||
+      window.location.pathname.startsWith('/reserve') ||
+      window.location.pathname.startsWith('/opening') ||
       window.location.pathname.startsWith('/present') ||
       window.location.pathname.startsWith('/admin')
     ) {
