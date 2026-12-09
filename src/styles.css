@@ -14115,15 +14115,15 @@ body:has(.app-shell--invite) {
 }
 
 /* ==========================================================================
-   /present — 16:9 Fellowship Hall TV Live Board (Unified Seat Board + Poster QR)
+   /present — 16:9 Fellowship Hall Luxury Christmas TV Board
    ========================================================================== */
 
 .tv-board {
   position: relative;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: clamp(0.65rem, 1.15vh, 1.05rem);
-  padding: clamp(0.7rem, 1.35vh, 1.2rem) clamp(0.9rem, 1.55vw, 1.55rem);
+  gap: clamp(0.65rem, 1.15vh, 1rem);
+  padding: clamp(1.15rem, 2.2vh, 1.75rem) clamp(0.95rem, 1.6vw, 1.6rem) clamp(0.7rem, 1.2vh, 1.1rem);
   min-block-size: 100dvh;
   block-size: 100dvh;
   overflow: hidden;
@@ -14141,25 +14141,275 @@ body:has(.app-shell--invite) {
 }
 
 .tv-board__glow--gold {
-  width: 34vw;
-  height: 34vw;
+  width: 36vw;
+  height: 36vw;
   top: -12vw;
   right: 8vw;
-  background: radial-gradient(circle, rgba(251, 191, 36, 0.22) 0%, transparent 72%);
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.24) 0%, transparent 72%);
 }
 
 .tv-board__glow--crimson {
-  width: 38vw;
-  height: 38vw;
+  width: 40vw;
+  height: 40vw;
   bottom: -14vw;
   left: -6vw;
-  background: radial-gradient(circle, rgba(220, 38, 38, 0.24) 0%, transparent 72%);
+  background: radial-gradient(circle, rgba(220, 38, 38, 0.26) 0%, transparent 72%);
+}
+
+/* ---- Ambient Christmas Aurora, Falling Snow & Stardust ---- */
+.tv-magic-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.tv-magic-aurora {
+  position: absolute;
+  inset: -25% -15%;
+  background:
+    radial-gradient(ellipse 46% 34% at 18% 12%, rgba(251, 191, 36, 0.16) 0%, transparent 70%),
+    radial-gradient(ellipse 42% 32% at 84% 16%, rgba(245, 158, 11, 0.14) 0%, transparent 72%),
+    radial-gradient(ellipse 50% 38% at 52% 92%, rgba(220, 38, 38, 0.16) 0%, transparent 72%);
+  animation: tvAuroraDrift 16s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+@keyframes tvAuroraDrift {
+  0% {
+    transform: translate3d(-1.5%, -1%, 0) scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate3d(1.5%, 1.2%, 0) scale(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-0.8%, 0.6%, 0) scale(1.01);
+    opacity: 0.9;
+  }
+}
+
+.tv-snow {
+  position: absolute;
+  top: -28px;
+  color: #fffbeb;
+  user-select: none;
+  text-shadow: 0 0 10px rgba(254, 240, 138, 0.55);
+  animation-name: tvSnowFall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+.tv-snow--star {
+  color: #fde68a;
+  text-shadow: 0 0 12px rgba(251, 191, 36, 0.85);
+}
+
+.tv-snow--dot {
+  color: #fef3c7;
+  filter: blur(0.6px);
+}
+
+@keyframes tvSnowFall {
+  0% {
+    transform: translate3d(0, -4vh, 0) rotate(0deg);
+  }
+  33% {
+    transform: translate3d(18px, 34vh, 0) rotate(120deg);
+  }
+  66% {
+    transform: translate3d(-14px, 70vh, 0) rotate(240deg);
+  }
+  100% {
+    transform: translate3d(10px, 108vh, 0) rotate(360deg);
+  }
+}
+
+.tv-stardust {
+  position: absolute;
+  background: radial-gradient(circle, #fffbeb 0%, #fde047 38%, transparent 72%);
+  clip-path: polygon(
+    50% 0%,
+    60% 40%,
+    100% 50%,
+    60% 60%,
+    50% 100%,
+    40% 60%,
+    0% 50%,
+    40% 40%
+  );
+  animation: tvStarTwinkle 3.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes tvStarTwinkle {
+  0%,
+  100% {
+    opacity: 0.14;
+    transform: scale(0.65) rotate(0deg);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.22) rotate(26deg);
+  }
+}
+
+/* ---- Luxury Ballroom Christmas Canopy (Curtain Fairy Lights + Swaying 3D Baubles) ---- */
+.tv-canopy {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 115px;
+  pointer-events: none;
+  z-index: 8;
+  overflow: visible;
+}
+
+.tv-canopy__swag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 72px;
+  display: block;
+}
+
+.tv-curtain-strand {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  background: linear-gradient(
+    to bottom,
+    rgba(253, 230, 138, 0.45) 0%,
+    rgba(253, 230, 138, 0.14) 80%,
+    transparent 100%
+  );
+}
+
+.tv-fairy-drop {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0%, #fef08a 52%, rgba(245, 158, 11, 0) 100%);
+  box-shadow:
+    0 0 8px 2px rgba(254, 240, 138, 0.8),
+    0 0 18px 5px rgba(245, 158, 11, 0.32);
+  animation: tvFairyBreath 3.6s ease-in-out infinite;
+  will-change: opacity, transform;
+}
+
+.tv-fairy-drop--tip {
+  width: 7px;
+  height: 7px;
+  box-shadow:
+    0 0 12px 3px rgba(254, 240, 138, 0.92),
+    0 0 26px 8px rgba(245, 158, 11, 0.44);
+}
+
+@keyframes tvFairyBreath {
+  0%,
+  100% {
+    opacity: 0.42;
+    transform: translate(-50%, -50%) scale(0.84);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.18);
+  }
+}
+
+.tv-ornament {
+  position: absolute;
+  top: -2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform-origin: top center;
+  animation: tvOrnamentSway 6.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes tvOrnamentSway {
+  0%,
+  100% {
+    transform: rotate(-3.2deg);
+  }
+  50% {
+    transform: rotate(3.2deg);
+  }
+}
+
+.tv-ornament__cord {
+  width: 1.5px;
+  background: linear-gradient(to bottom, rgba(253, 230, 138, 0.8), rgba(217, 119, 6, 0.6));
+}
+
+.tv-ornament__cap {
+  width: 8px;
+  height: 5px;
+  border-radius: 2px 2px 0 0;
+  background: linear-gradient(90deg, #b45309 0%, #fef08a 50%, #92400e 100%);
+  margin-bottom: -1px;
+  z-index: 1;
+}
+
+.tv-ornament__bauble {
+  position: relative;
+  border-radius: 50%;
+  display: block;
+}
+
+.tv-ornament__bauble::before {
+  content: '';
+  position: absolute;
+  top: 16%;
+  left: 20%;
+  width: 30%;
+  height: 24%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.92) 0%, transparent 78%);
+  transform: rotate(-28deg);
+}
+
+.tv-ornament__bauble--champagne {
+  background: radial-gradient(
+    circle at 32% 28%,
+    #fffbeb 0%,
+    #fde68a 26%,
+    #d97706 68%,
+    #5a2705 100%
+  );
+  box-shadow:
+    0 8px 18px rgba(0, 0, 0, 0.5),
+    0 0 18px rgba(251, 191, 36, 0.42),
+    inset -3px -4px 8px rgba(66, 25, 3, 0.65);
+}
+
+.tv-ornament__bauble--ruby {
+  background: radial-gradient(
+    circle at 32% 28%,
+    #fecaca 0%,
+    #dc2626 30%,
+    #7f1d1d 72%,
+    #310509 100%
+  );
+  box-shadow:
+    0 8px 18px rgba(0, 0, 0, 0.55),
+    0 0 16px rgba(239, 68, 68, 0.38),
+    inset -3px -4px 8px rgba(45, 5, 10, 0.72);
 }
 
 /* ---- Live Broadcast Celebration Toast ---- */
 .tv-toast {
   position: fixed;
-  top: clamp(0.9rem, 2vh, 1.5rem);
+  top: clamp(1rem, 2.2vh, 1.6rem);
   left: 50%;
   transform: translateX(-50%);
   z-index: 60;
@@ -14197,7 +14447,6 @@ body:has(.app-shell--invite) {
   place-items: center;
   width: 2.75rem;
   height: 2.75rem;
-  border-radius: 999px;
 }
 
 .tv-toast__icon img {
@@ -14234,35 +14483,80 @@ body:has(.app-shell--invite) {
   }
 }
 
-/* ---- Top Broadcast Header (Logo + Title + Live Ticking Countdown) ---- */
+/* Keep foreground TV panels crisply above ambient magic */
+.tv-header,
+.tv-stage,
+.tv-footer {
+  position: relative;
+  z-index: 2;
+}
+
+/* ---- Top Broadcast Header (Church Logo + Title + Luxury 3D Split-Flap Countdown) ---- */
 .tv-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: clamp(0.5rem, 0.95vh, 0.8rem) clamp(0.9rem, 1.35vw, 1.3rem);
-  border-radius: 1.05rem;
+  padding: clamp(0.45rem, 0.85vh, 0.72rem) clamp(1rem, 1.5vw, 1.45rem);
+  border-radius: 1.1rem;
   background: linear-gradient(
     90deg,
-    rgba(92, 12, 20, 0.94) 0%,
-    rgba(64, 9, 15, 0.9) 60%,
-    rgba(48, 12, 18, 0.92) 100%
+    rgba(88, 12, 20, 0.9) 0%,
+    rgba(56, 8, 14, 0.88) 55%,
+    rgba(36, 9, 14, 0.92) 100%
   );
-  border: 1.5px solid rgba(251, 191, 36, 0.48);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
+  border: 1.5px solid rgba(251, 191, 36, 0.45);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(254, 240, 138, 0.2);
+  backdrop-filter: blur(10px);
 }
 
 .tv-header__brand {
   display: flex;
   align-items: center;
-  gap: clamp(0.65rem, 1vw, 0.95rem);
+  gap: clamp(0.7rem, 1.05vw, 1rem);
   min-width: 0;
 }
 
-.tv-header__logo {
+.tv-header__logo-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
   flex-shrink: 0;
-  width: clamp(2.5rem, 3.4vw, 3.35rem);
-  height: clamp(2.5rem, 3.4vw, 3.35rem);
+}
+
+.tv-header__halo {
+  position: absolute;
+  inset: -10px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(254, 240, 138, 0.52) 0%,
+    rgba(245, 158, 11, 0.16) 48%,
+    transparent 72%
+  );
+  animation: tvHaloPulse 4.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes tvHaloPulse {
+  0%,
+  100% {
+    transform: scale(0.92);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scale(1.14);
+    opacity: 1;
+  }
+}
+
+.tv-header__logo {
+  position: relative;
+  flex-shrink: 0;
+  width: clamp(2.55rem, 3.4vw, 3.35rem);
+  height: clamp(2.55rem, 3.4vw, 3.35rem);
   display: block;
   filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.35));
 }
@@ -14270,79 +14564,214 @@ body:has(.app-shell--invite) {
 .tv-header__h1 {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: clamp(1.3rem, 2.35vw, 2.35rem);
+  font-size: clamp(1.3rem, 2.3vw, 2.35rem);
   font-weight: 800;
   line-height: 1.06;
-  color: #fffdf9;
   letter-spacing: -0.01em;
   white-space: nowrap;
+  background: linear-gradient(180deg, #ffffff 0%, #fffbeb 60%, #fde68a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 12px rgba(245, 158, 11, 0.28));
 }
 
 .tv-header__right {
   display: flex;
   align-items: center;
-  gap: clamp(0.5rem, 0.8vw, 0.85rem);
+  gap: clamp(0.5rem, 0.85vw, 0.9rem);
   flex-shrink: 0;
 }
 
-.tv-countdown {
+/* ---- Bespoke Luxury 3D Mechanical Split-Flap Countdown ---- */
+.tv-flap-chassis {
   display: flex;
   align-items: center;
-  gap: clamp(0.55rem, 0.9vw, 0.95rem);
-  padding: clamp(0.32rem, 0.65vh, 0.5rem) clamp(0.75rem, 1.15vw, 1.15rem);
-  border-radius: 0.9rem;
-  background: linear-gradient(135deg, rgba(251, 191, 36, 0.16), rgba(180, 83, 9, 0.2));
+  gap: clamp(0.32rem, 0.55vw, 0.55rem);
+  padding: clamp(0.28rem, 0.5vh, 0.42rem) clamp(0.6rem, 0.95vw, 0.95rem);
+  border-radius: 0.95rem;
+  background: linear-gradient(180deg, rgba(24, 6, 10, 0.94) 0%, rgba(12, 3, 5, 0.96) 100%);
   border: 1.5px solid rgba(251, 191, 36, 0.58);
-  box-shadow: inset 0 1px 0 rgba(254, 240, 138, 0.22);
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.72),
+    0 6px 20px rgba(0, 0, 0, 0.42),
+    0 0 20px rgba(245, 158, 11, 0.14);
 }
 
-.tv-countdown__caption {
-  font-size: clamp(0.66rem, 0.82vw, 0.82rem);
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: #fde68a;
-  white-space: nowrap;
-}
-
-.tv-countdown__units {
-  display: flex;
-  align-items: center;
-  gap: clamp(0.28rem, 0.5vw, 0.5rem);
-}
-
-.tv-countdown__unit {
+.tv-flap-group {
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-width: clamp(2.45rem, 3.2vw, 3.35rem);
-  padding: 0.2rem 0.42rem;
-  border-radius: 0.55rem;
-  background: rgba(24, 5, 9, 0.62);
-  border: 1px solid rgba(254, 240, 138, 0.22);
+  gap: 0.16rem;
 }
 
-.tv-countdown__unit strong {
-  font-size: clamp(1.1rem, 1.65vw, 1.65rem);
-  font-weight: 900;
-  line-height: 1.05;
-  color: #fffbeb;
+.tv-flap-tile {
+  position: relative;
+  width: clamp(2.55rem, 3.55vw, 3.65rem);
+  height: clamp(2.15rem, 3.05vw, 3.15rem);
+  border-radius: 0.48rem;
+  background: #140709;
+  border: 1px solid rgba(253, 230, 138, 0.36);
+  box-shadow:
+    0 5px 12px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(255, 251, 235, 0.2);
+  perspective: 420px;
+  overflow: hidden;
   font-variant-numeric: tabular-nums;
 }
 
-.tv-countdown__unit span {
-  font-size: clamp(0.56rem, 0.68vw, 0.68rem);
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: #fde68a;
+.tv-flap-group--accent .tv-flap-tile {
+  border-color: rgba(251, 191, 36, 0.8);
+  box-shadow:
+    0 5px 14px rgba(0, 0, 0, 0.62),
+    0 0 16px rgba(245, 158, 11, 0.3),
+    inset 0 1px 0 rgba(254, 240, 138, 0.38);
 }
 
-.tv-countdown__sep {
-  font-size: clamp(1rem, 1.45vw, 1.4rem);
+.tv-flap-half,
+.tv-flap-leaf {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50%;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  backface-visibility: hidden;
+}
+
+.tv-flap-half span,
+.tv-flap-leaf span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 200%;
+  display: grid;
+  place-items: center;
+  font-size: clamp(1.22rem, 1.85vw, 1.92rem);
   font-weight: 900;
-  color: rgba(253, 230, 138, 0.7);
+  letter-spacing: 0.02em;
+  color: #fffbeb;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+
+.tv-flap-group--accent .tv-flap-half span,
+.tv-flap-group--accent .tv-flap-leaf span {
+  color: #fde047;
+}
+
+.tv-flap-half--top,
+.tv-flap-leaf--top {
+  top: 0;
+  background: linear-gradient(180deg, #3b1017 0%, #24080d 100%);
+  transform-origin: 50% 100%;
+}
+
+.tv-flap-half--top span,
+.tv-flap-leaf--top span {
+  top: 0;
+}
+
+.tv-flap-half--bottom,
+.tv-flap-leaf--bottom {
+  bottom: 0;
+  background: linear-gradient(180deg, #1b060a 0%, #2e0c12 100%);
+  transform-origin: 50% 0%;
+}
+
+.tv-flap-half--bottom span,
+.tv-flap-leaf--bottom span {
+  bottom: 0;
+}
+
+.tv-flap-leaf--top {
+  z-index: 3;
+  animation: tvFlapTopFold 260ms cubic-bezier(0.55, 0.06, 0.68, 0.19) forwards;
+}
+
+.tv-flap-leaf--bottom {
+  z-index: 4;
+  transform: rotateX(90deg);
+  animation: tvFlapBottomUnfold 280ms cubic-bezier(0.16, 1, 0.3, 1) 240ms forwards;
+}
+
+@keyframes tvFlapTopFold {
+  0% {
+    transform: rotateX(0deg);
+    filter: brightness(1);
+  }
+  100% {
+    transform: rotateX(-90deg);
+    filter: brightness(0.45);
+  }
+}
+
+@keyframes tvFlapBottomUnfold {
+  0% {
+    transform: rotateX(90deg);
+    filter: brightness(1.35);
+  }
+  100% {
+    transform: rotateX(0deg);
+    filter: brightness(1);
+  }
+}
+
+.tv-flap-hinge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  transform: translateY(-50%);
+  background: rgba(0, 0, 0, 0.45);
+  box-shadow: 0 1px 0 rgba(254, 240, 138, 0.14);
+  z-index: 6;
+  pointer-events: none;
+}
+
+.tv-flap-hinge::before,
+.tv-flap-hinge::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  width: 3px;
+  height: 6px;
+  border-radius: 1px;
+  background: linear-gradient(180deg, #fde68a, #b45309);
+}
+
+.tv-flap-hinge::before {
+  left: 1px;
+}
+
+.tv-flap-hinge::after {
+  right: 1px;
+}
+
+.tv-flap-label {
+  font-size: clamp(0.54rem, 0.66vw, 0.68rem);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: rgba(253, 230, 138, 0.85);
   line-height: 1;
+}
+
+.tv-flap-sep {
+  display: flex;
+  flex-direction: column;
+  gap: 0.34rem;
+  margin-bottom: 0.75rem;
+}
+
+.tv-flap-sep i {
+  display: block;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fde68a;
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.85);
 }
 
 .tv-countdown-live {
@@ -14388,7 +14817,7 @@ body:has(.app-shell--invite) {
   overflow: hidden;
 }
 
-/* ---- Left Column: Scoreboard + Poster-Style QR Card ---- */
+/* ---- Left Column: Scoreboard + Giant Poster-Style QR Card ---- */
 .tv-left-col {
   display: flex;
   flex-direction: column;
@@ -14404,7 +14833,7 @@ body:has(.app-shell--invite) {
 
 .tv-kpi {
   border-radius: 0.95rem;
-  padding: clamp(0.52rem, 0.95vh, 0.82rem) clamp(0.75rem, 1.1vw, 1.05rem);
+  padding: clamp(0.5rem, 0.9vh, 0.8rem) clamp(0.75rem, 1.1vw, 1.05rem);
   border: 1.5px solid rgba(255, 255, 255, 0.14);
   background: rgba(34, 8, 12, 0.82);
   display: grid;
@@ -14413,9 +14842,27 @@ body:has(.app-shell--invite) {
 }
 
 .tv-kpi--hero {
+  position: relative;
+  overflow: hidden;
   background: linear-gradient(145deg, rgba(120, 18, 28, 0.88), rgba(50, 8, 14, 0.94));
   border-color: rgba(251, 191, 36, 0.65);
   box-shadow: 0 12px 26px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(254, 240, 138, 0.25);
+}
+
+.tv-kpi--hero::after {
+  content: '';
+  position: absolute;
+  inset: -40% auto -40% -65%;
+  width: 48%;
+  background: linear-gradient(
+    115deg,
+    transparent 0%,
+    rgba(254, 240, 138, 0.14) 50%,
+    transparent 100%
+  );
+  transform: skewX(-18deg);
+  animation: tvFoilSweep 7.5s ease-in-out infinite;
+  pointer-events: none;
 }
 
 .tv-kpi-row {
@@ -14444,7 +14891,7 @@ body:has(.app-shell--invite) {
 }
 
 .tv-kpi__value {
-  font-size: clamp(1.7rem, 2.7vw, 2.7rem);
+  font-size: clamp(1.68rem, 2.65vw, 2.65rem);
   font-weight: 900;
   line-height: 1.02;
   font-variant-numeric: tabular-nums;
@@ -14452,7 +14899,7 @@ body:has(.app-shell--invite) {
 }
 
 .tv-kpi__value--hero {
-  font-size: clamp(2.4rem, 4vw, 4.1rem);
+  font-size: clamp(2.35rem, 3.95vw, 4.05rem);
   background: linear-gradient(180deg, #fffbeb 0%, #fde68a 45%, #f59e0b 100%);
   -webkit-background-clip: text;
   background-clip: text;
@@ -14471,11 +14918,12 @@ body:has(.app-shell--invite) {
   color: rgba(255, 240, 224, 0.82);
 }
 
-/* ---- Poster-Styled Scannable QR Card (Matches A4 Christmas Poster) ---- */
+/* ---- Poster-Styled Giant Scannable QR Card ---- */
 .tv-poster-qr {
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
-  padding: clamp(0.55rem, 0.95vh, 0.85rem);
+  padding: clamp(0.52rem, 0.9vh, 0.82rem);
   border-radius: 1.2rem;
   background: repeating-linear-gradient(
     90deg,
@@ -14485,8 +14933,37 @@ body:has(.app-shell--invite) {
     #9c181e 40px
   );
   border: 2px solid rgba(251, 191, 36, 0.65);
-  box-shadow: 0 18px 38px rgba(0, 0, 0, 0.45);
+  box-shadow:
+    0 20px 44px rgba(0, 0, 0, 0.48),
+    0 0 26px rgba(251, 191, 36, 0.24);
+  animation: tvQrAura 5.5s ease-in-out infinite;
   display: flex;
+}
+
+@keyframes tvQrAura {
+  0%,
+  100% {
+    box-shadow:
+      0 20px 44px rgba(0, 0, 0, 0.48),
+      0 0 20px rgba(251, 191, 36, 0.18);
+  }
+  50% {
+    box-shadow:
+      0 20px 44px rgba(0, 0, 0, 0.48),
+      0 0 36px rgba(251, 191, 36, 0.38);
+  }
+}
+
+.tv-poster-holly {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: clamp(3.1rem, 4.2vw, 4.4rem);
+  height: auto;
+  z-index: 4;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.45));
+  pointer-events: none;
 }
 
 .tv-poster-qr__inner {
@@ -14495,22 +14972,23 @@ body:has(.app-shell--invite) {
   min-height: 0;
   border-radius: 0.9rem;
   background: #fbf6eb;
-  padding: clamp(0.55rem, 1vh, 0.95rem) clamp(0.75rem, 1.1vw, 1.1rem);
+  padding: clamp(0.55rem, 1vh, 0.9rem) clamp(0.7rem, 1vw, 1rem);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  gap: clamp(0.35rem, 0.7vh, 0.65rem);
+  gap: clamp(0.32rem, 0.65vh, 0.6rem);
   overflow: hidden;
   box-shadow: inset 0 0 0 2px rgba(147, 23, 29, 0.14);
 }
 
 .tv-poster-star {
   position: absolute;
-  width: clamp(1.1rem, 1.65vw, 1.65rem);
-  height: clamp(1.1rem, 1.65vw, 1.65rem);
+  width: clamp(1.05rem, 1.55vw, 1.55rem);
+  height: clamp(1.05rem, 1.55vw, 1.55rem);
   opacity: 0.82;
   pointer-events: none;
+  animation: tvStarSpinPulse 6s ease-in-out infinite;
 }
 
 .tv-poster-star--tl {
@@ -14521,20 +14999,34 @@ body:has(.app-shell--invite) {
 .tv-poster-star--tr {
   top: 0.6rem;
   right: 0.7rem;
+  animation-delay: 2.4s;
 }
 
 .tv-poster-star--bl {
   bottom: 0.65rem;
   left: 0.7rem;
-  width: clamp(0.95rem, 1.35vw, 1.35rem);
-  height: clamp(0.95rem, 1.35vw, 1.35rem);
+  width: clamp(0.9rem, 1.3vw, 1.3rem);
+  height: clamp(0.9rem, 1.3vw, 1.3rem);
+  animation-delay: 2.4s;
 }
 
 .tv-poster-star--br {
   bottom: 0.65rem;
   right: 0.7rem;
-  width: clamp(0.95rem, 1.35vw, 1.35rem);
-  height: clamp(0.95rem, 1.35vw, 1.35rem);
+  width: clamp(0.9rem, 1.3vw, 1.3rem);
+  height: clamp(0.9rem, 1.3vw, 1.3rem);
+}
+
+@keyframes tvStarSpinPulse {
+  0%,
+  100% {
+    transform: scale(0.92) rotate(0deg);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.1) rotate(14deg);
+    opacity: 1;
+  }
 }
 
 .tv-poster-qr__heading {
@@ -14548,7 +15040,7 @@ body:has(.app-shell--invite) {
 
 .tv-poster-qr__script {
   font-family: 'Pacifico', 'Brush Script MT', cursive;
-  font-size: clamp(1.45rem, 2.35vw, 2.35rem);
+  font-size: clamp(1.42rem, 2.3vw, 2.3rem);
   font-weight: 400;
   line-height: 1.06;
   color: #93171d;
@@ -14586,13 +15078,13 @@ body:has(.app-shell--invite) {
   display: block;
 }
 
-/* ---- Right Column: Single Unified Fellowship Seat Board ---- */
+/* ---- Right Column: Zero-Clutter Unified Seat Board with Fixed 6-Row Grid ---- */
 .tv-panel {
-  border-radius: 1.15rem;
-  padding: clamp(0.75rem, 1.25vh, 1.15rem) clamp(0.9rem, 1.35vw, 1.35rem);
+  border-radius: 1.2rem;
+  padding: clamp(0.75rem, 1.3vh, 1.15rem) clamp(0.9rem, 1.35vw, 1.35rem);
   display: flex;
   flex-direction: column;
-  gap: clamp(0.6rem, 1.05vh, 0.95rem);
+  gap: clamp(0.55rem, 0.95vh, 0.85rem);
   min-height: 0;
   overflow: hidden;
   position: relative;
@@ -14603,98 +15095,20 @@ body:has(.app-shell--invite) {
     radial-gradient(circle at 18% 0%, rgba(251, 191, 36, 0.18) 0%, transparent 52%),
     radial-gradient(circle at 86% 100%, rgba(185, 28, 28, 0.24) 0%, transparent 55%),
     linear-gradient(155deg, rgba(84, 14, 22, 0.72) 0%, rgba(30, 6, 10, 0.94) 100%);
-  border: 1.5px solid rgba(251, 191, 36, 0.55);
+  border: 1.5px solid rgba(251, 191, 36, 0.52);
   box-shadow:
     0 18px 40px rgba(0, 0, 0, 0.38),
     inset 0 1px 0 rgba(254, 240, 138, 0.24);
 }
 
-.tv-panel__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  flex-shrink: 0;
-  padding-bottom: clamp(0.45rem, 0.8vh, 0.7rem);
-  border-bottom: 1px solid rgba(254, 240, 138, 0.16);
-}
-
-.tv-panel__title-group {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  min-width: 0;
-}
-
-.tv-panel__logo {
-  flex-shrink: 0;
-  width: clamp(2.15rem, 2.8vw, 2.75rem);
-  height: clamp(2.15rem, 2.8vw, 2.75rem);
-  display: block;
-}
-
-.tv-panel__title {
-  margin: 0;
-  font-size: clamp(1.08rem, 1.58vw, 1.58rem);
-  font-weight: 900;
-  letter-spacing: 0.01em;
-  line-height: 1.12;
-  color: #fffbeb;
-}
-
-.tv-panel__subtitle {
-  margin: 0.14rem 0 0;
-  font-size: clamp(0.74rem, 0.9vw, 0.9rem);
-  font-weight: 600;
-  color: rgba(255, 245, 232, 0.8);
-}
-
-.tv-panel__badges {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  flex-shrink: 0;
-}
-
-.tv-count-pill {
-  padding: 0.34rem 0.8rem;
-  border-radius: 999px;
-  font-size: clamp(0.74rem, 0.92vw, 0.92rem);
-  font-weight: 800;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.tv-count-pill--warm {
-  background: rgba(255, 255, 255, 0.13);
-  border: 1px solid rgba(254, 202, 202, 0.35);
-  color: #fff1f2;
-}
-
-.tv-count-pill--accent {
-  background: linear-gradient(135deg, #fde68a 0%, #f59e0b 100%);
-  color: #2c1002;
-  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.28);
-}
-
-.tv-page-pill {
-  padding: 0.28rem 0.62rem;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.34);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  color: rgba(255, 255, 255, 0.88);
-  font-size: clamp(0.68rem, 0.8vw, 0.8rem);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-/* ---- Unified Name Card Grid ---- */
+/* Exact 6-row grid mathematically prevents any card squishing on 1080p AND 720p */
 .tv-grid {
-  display: grid;
-  gap: clamp(0.48rem, 0.78vw, 0.78rem);
-  align-content: start;
+  flex: 1 1 0%;
   min-height: 0;
-  overflow: hidden;
+  display: grid;
+  grid-template-rows: repeat(6, minmax(0, 1fr));
+  gap: clamp(0.5rem, 0.85vw, 0.85rem);
+  perspective: 900px;
 }
 
 .tv-grid--unified {
@@ -14708,66 +15122,150 @@ body:has(.app-shell--invite) {
 }
 
 .tv-member-card {
+  position: relative;
+  height: 100%;
+  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.55rem;
-  border-radius: 0.85rem;
-  padding: clamp(0.46rem, 0.85vh, 0.78rem) clamp(0.65rem, 0.92vw, 0.95rem);
+  gap: 0.65rem;
+  border-radius: 0.92rem;
+  padding: clamp(0.45rem, 0.85vh, 0.8rem) clamp(0.75rem, 1.05vw, 1.08rem);
   min-width: 0;
+  box-sizing: border-box;
+  will-change: transform, opacity, filter;
+}
+
+/* Sleek Choreographed 3D Wave Enter / Exit Page Transitions */
+.tv-grid--enter .tv-member-card {
+  opacity: 0;
+  transform: translate3d(0, 22px, 0) rotateX(-12deg) scale(0.96);
+  filter: blur(4px);
+  animation: tvCardWaveIn 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation-delay: calc(var(--card-idx, 0) * 34ms);
+}
+
+.tv-grid--exit .tv-member-card {
+  animation: tvCardWaveOut 340ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  animation-delay: calc(var(--card-idx, 0) * 14ms);
+}
+
+@keyframes tvCardWaveIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) rotateX(-12deg) scale(0.96);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotateX(0deg) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes tvCardWaveOut {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(0.97);
+    filter: blur(4px);
+  }
 }
 
 .tv-member-card--gold {
+  overflow: hidden;
   background: linear-gradient(
     135deg,
     rgba(254, 240, 138, 0.22) 0%,
     rgba(217, 119, 6, 0.2) 100%
   );
-  border: 1.5px solid rgba(251, 191, 36, 0.72);
-  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.22);
+  border: 1.5px solid rgba(251, 191, 36, 0.75);
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(254, 240, 138, 0.32);
+}
+
+.tv-member-card--gold::after {
+  content: '';
+  position: absolute;
+  inset: -30% auto -30% -80%;
+  width: 55%;
+  background: linear-gradient(
+    115deg,
+    transparent 0%,
+    rgba(255, 251, 235, 0.16) 50%,
+    transparent 100%
+  );
+  transform: skewX(-20deg);
+  animation: tvFoilSweep 8.5s ease-in-out infinite;
+  animation-delay: calc(var(--card-idx, 0) * 0.55s);
+  pointer-events: none;
+}
+
+@keyframes tvFoilSweep {
+  0%,
+  58% {
+    transform: translateX(0) skewX(-20deg);
+    opacity: 0;
+  }
+  72% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(420%) skewX(-20deg);
+    opacity: 0;
+  }
 }
 
 .tv-member-card--red {
   background: linear-gradient(
     135deg,
-    rgba(153, 27, 27, 0.42) 0%,
-    rgba(76, 12, 18, 0.62) 100%
+    rgba(153, 27, 27, 0.44) 0%,
+    rgba(76, 12, 18, 0.64) 100%
   );
-  border: 1px solid rgba(254, 202, 202, 0.3);
+  border: 1px solid rgba(254, 202, 202, 0.32);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
 }
 
 .tv-member-card__main {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.58rem;
   min-width: 0;
 }
 
 .tv-member-card__dot--warm {
   flex-shrink: 0;
-  width: 0.56rem;
-  height: 0.56rem;
+  width: 0.6rem;
+  height: 0.6rem;
   border-radius: 50%;
   background: #fde047;
-  box-shadow: 0 0 10px rgba(250, 204, 21, 0.75);
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.8);
 }
 
 .tv-red-dot {
   flex-shrink: 0;
-  width: 0.52rem;
-  height: 0.52rem;
+  width: 0.54rem;
+  height: 0.54rem;
   border-radius: 50%;
   background: #fca5a5;
   box-shadow: 0 0 8px rgba(252, 165, 165, 0.55);
 }
 
 .tv-member-card__text {
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.1rem;
   min-width: 0;
 }
 
 .tv-member-card__name {
-  font-size: clamp(0.88rem, 1.18vw, 1.18rem);
+  font-size: clamp(0.95rem, 1.28vw, 1.32rem);
   font-weight: 800;
   color: #fffdf9;
   white-space: nowrap;
@@ -14777,35 +15275,102 @@ body:has(.app-shell--invite) {
 }
 
 .tv-member-card__sub {
-  font-size: clamp(0.68rem, 0.8vw, 0.8rem);
+  font-size: clamp(0.72rem, 0.86vw, 0.88rem);
   font-weight: 600;
   color: rgba(255, 245, 232, 0.78);
+  line-height: 1.15;
 }
 
 .tv-guest-pill {
   flex-shrink: 0;
-  padding: 0.24rem 0.64rem;
+  padding: 0.28rem 0.72rem;
   border-radius: 999px;
   background: linear-gradient(135deg, #fef08a 0%, #f59e0b 100%);
   color: #2b1002;
-  font-size: clamp(0.74rem, 0.94vw, 0.94rem);
+  font-size: clamp(0.78rem, 0.98vw, 0.98rem);
   font-weight: 900;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  box-shadow: 0 3px 10px rgba(245, 158, 11, 0.3);
+  box-shadow: 0 3px 12px rgba(245, 158, 11, 0.34);
 }
 
 .tv-seat-pill {
   flex-shrink: 0;
-  padding: 0.22rem 0.58rem;
+  padding: 0.26rem 0.66rem;
   border-radius: 999px;
   background: rgba(254, 226, 226, 0.16);
   border: 1px solid rgba(254, 202, 202, 0.36);
   color: #ffe4e6;
-  font-size: clamp(0.72rem, 0.88vw, 0.88rem);
+  font-size: clamp(0.76rem, 0.92vw, 0.92rem);
   font-weight: 800;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+/* ---- Sleek Kinetic Pagination Bar ---- */
+.tv-pager {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding-top: 0.15rem;
+}
+
+.tv-pager__track {
+  flex: 1 1 auto;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.tv-pager__fill {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  background: linear-gradient(90deg, #f59e0b 0%, #fef08a 65%, #ffffff 100%);
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.7);
+  animation: tvPagerFill linear forwards;
+}
+
+@keyframes tvPagerFill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.tv-pager__dots {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.tv-pager__dot {
+  width: 0.48rem;
+  height: 0.48rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+  transition: width 280ms cubic-bezier(0.16, 1, 0.3, 1), background 240ms ease;
+}
+
+.tv-pager__dot--active {
+  width: 1.55rem;
+  background: linear-gradient(90deg, #f59e0b, #fde68a);
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.65);
+}
+
+.tv-pager__count {
+  font-size: clamp(0.72rem, 0.86vw, 0.86rem);
+  font-weight: 800;
+  color: rgba(254, 243, 199, 0.82);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* ---- Empty State ---- */
@@ -14877,6 +15442,7 @@ body:has(.app-shell--invite) {
   font-size: clamp(0.68rem, 0.82vw, 0.8rem);
   font-weight: 900;
   letter-spacing: 0.06em;
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.42);
 }
 
 .tv-prompt-bar__text {
@@ -14957,6 +15523,11 @@ body:has(.app-shell--invite) {
     height: min(80vw, 280px);
   }
 
+  .tv-grid {
+    grid-template-rows: none;
+    grid-auto-rows: auto;
+  }
+
   .tv-grid--unified {
     grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   }
@@ -14976,386 +15547,26 @@ body:has(.app-shell--invite) {
   }
 }
 
-/* ==========================================================================
-   /present — Christmas Magic Atmosphere (Snowfall, Fairy Lights, Starlight & Shimmer)
-   ========================================================================== */
-
-.tv-board {
-  padding-top: clamp(1.05rem, 1.95vh, 1.55rem);
-}
-
-/* Ambient Christmas aurora + snow + stardust layer */
-.tv-magic-layer {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  z-index: 0;
-}
-
-.tv-magic-aurora {
-  position: absolute;
-  inset: -25% -15%;
-  background:
-    radial-gradient(ellipse 46% 34% at 18% 12%, rgba(251, 191, 36, 0.16) 0%, transparent 70%),
-    radial-gradient(ellipse 42% 32% at 84% 16%, rgba(245, 158, 11, 0.14) 0%, transparent 72%),
-    radial-gradient(ellipse 50% 38% at 52% 92%, rgba(220, 38, 38, 0.16) 0%, transparent 72%);
-  animation: tvAuroraDrift 16s ease-in-out infinite alternate;
-  will-change: transform, opacity;
-}
-
-@keyframes tvAuroraDrift {
-  0% {
-    transform: translate3d(-1.5%, -1%, 0) scale(1);
-    opacity: 0.85;
-  }
-  50% {
-    transform: translate3d(1.5%, 1.2%, 0) scale(1.04);
-    opacity: 1;
-  }
-  100% {
-    transform: translate3d(-0.8%, 0.6%, 0) scale(1.01);
-    opacity: 0.9;
-  }
-}
-
-/* Gently falling snowflakes & starlight flecks */
-.tv-snow {
-  position: absolute;
-  top: -28px;
-  color: #fffbeb;
-  user-select: none;
-  text-shadow: 0 0 10px rgba(254, 240, 138, 0.55);
-  animation-name: tvSnowFall;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-  will-change: transform;
-}
-
-.tv-snow--star {
-  color: #fde68a;
-  text-shadow: 0 0 12px rgba(251, 191, 36, 0.85);
-}
-
-.tv-snow--dot {
-  color: #fef3c7;
-  filter: blur(0.6px);
-}
-
-@keyframes tvSnowFall {
-  0% {
-    transform: translate3d(0, -4vh, 0) rotate(0deg);
-  }
-  33% {
-    transform: translate3d(18px, 34vh, 0) rotate(120deg);
-  }
-  66% {
-    transform: translate3d(-14px, 70vh, 0) rotate(240deg);
-  }
-  100% {
-    transform: translate3d(10px, 108vh, 0) rotate(360deg);
-  }
-}
-
-/* Soft twinkling 4-point golden stardust glints */
-.tv-stardust {
-  position: absolute;
-  background: radial-gradient(circle, #fffbeb 0%, #fde047 38%, transparent 72%);
-  clip-path: polygon(
-    50% 0%,
-    60% 40%,
-    100% 50%,
-    60% 60%,
-    50% 100%,
-    40% 60%,
-    0% 50%,
-    40% 40%
-  );
-  animation: tvStarTwinkle 3.8s ease-in-out infinite;
-  will-change: transform, opacity;
-}
-
-@keyframes tvStarTwinkle {
-  0%,
-  100% {
-    opacity: 0.15;
-    transform: scale(0.65) rotate(0deg);
-  }
-  50% {
-    opacity: 0.92;
-    transform: scale(1.25) rotate(28deg);
-  }
-}
-
-/* Top Christmas Fairy-Light Garland */
-.tv-garland {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: clamp(22px, 3vh, 30px);
-  pointer-events: none;
-  z-index: 8;
-  overflow: hidden;
-}
-
-.tv-garland__wire {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.tv-garland__bulbs {
-  position: relative;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  padding: 4px 1.6vw 0;
-}
-
-.tv-bulb {
-  width: clamp(7px, 0.72vw, 11px);
-  height: clamp(10px, 1.05vw, 15px);
-  border-radius: 50% 50% 55% 55% / 38% 38% 62% 62%;
-  animation: tvBulbTwinkle 3.2s ease-in-out infinite;
-  will-change: opacity, transform;
-}
-
-.tv-bulb:nth-child(odd) {
-  margin-top: 2px;
-}
-
-.tv-bulb:nth-child(4n + 2) {
-  margin-top: 7px;
-}
-
-.tv-bulb:nth-child(4n) {
-  margin-top: 5px;
-}
-
-.tv-bulb--gold {
-  background: radial-gradient(circle at 38% 32%, #fffbeb 0%, #fde047 45%, #d97706 100%);
-  box-shadow: 0 0 10px 2px rgba(250, 204, 21, 0.8), 0 0 22px 4px rgba(245, 158, 11, 0.42);
-}
-
-.tv-bulb--warm {
-  background: radial-gradient(circle at 38% 32%, #ffffff 0%, #fef3c7 55%, #f59e0b 100%);
-  box-shadow: 0 0 10px 2px rgba(254, 243, 199, 0.82), 0 0 20px 4px rgba(251, 191, 36, 0.36);
-}
-
-.tv-bulb--ruby {
-  background: radial-gradient(circle at 38% 32%, #fecaca 0%, #ef4444 50%, #991b1b 100%);
-  box-shadow: 0 0 10px 2px rgba(248, 113, 113, 0.82), 0 0 20px 4px rgba(220, 38, 38, 0.42);
-}
-
-.tv-bulb--emerald {
-  background: radial-gradient(circle at 38% 32%, #d1fae5 0%, #34d399 50%, #047857 100%);
-  box-shadow: 0 0 10px 2px rgba(52, 211, 153, 0.78), 0 0 20px 4px rgba(16, 185, 129, 0.38);
-}
-
-@keyframes tvBulbTwinkle {
-  0%,
-  100% {
-    opacity: 0.62;
-    transform: scale(0.94);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.1);
-  }
-}
-
-/* Keep foreground TV panels crisply above ambient magic */
-.tv-header,
-.tv-stage,
-.tv-footer {
-  position: relative;
-  z-index: 2;
-}
-
-/* Radiant Star-of-Bethlehem Halo Behind Header Church Logo */
-.tv-header__logo-wrap {
-  position: relative;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-}
-
-.tv-header__halo {
-  position: absolute;
-  inset: -10px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(254, 240, 138, 0.55) 0%, rgba(245, 158, 11, 0.16) 48%, transparent 72%);
-  animation: tvHaloPulse 4.2s ease-in-out infinite;
-  pointer-events: none;
-}
-
-@keyframes tvHaloPulse {
-  0%,
-  100% {
-    transform: scale(0.92);
-    opacity: 0.65;
-  }
-  50% {
-    transform: scale(1.14);
-    opacity: 1;
-  }
-}
-
-.tv-header__h1 {
-  background: linear-gradient(180deg, #ffffff 0%, #fffbeb 62%, #fde68a 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 2px 12px rgba(245, 158, 11, 0.25));
-}
-
-/* Live Ticking Countdown Sec Glow */
-.tv-countdown__unit--sec {
-  border-color: rgba(251, 191, 36, 0.58);
-  box-shadow: 0 0 14px rgba(251, 191, 36, 0.22);
-}
-
-/* Metallic Shimmer Sweep on Hero Total Seats KPI */
-.tv-kpi--hero {
-  position: relative;
-  overflow: hidden;
-}
-
-.tv-kpi--hero::after {
-  content: '';
-  position: absolute;
-  inset: -40% auto -40% -65%;
-  width: 48%;
-  background: linear-gradient(
-    115deg,
-    transparent 0%,
-    rgba(254, 240, 138, 0.14) 50%,
-    transparent 100%
-  );
-  transform: skewX(-18deg);
-  animation: tvFoilSweep 7.5s ease-in-out infinite;
-  pointer-events: none;
-}
-
-/* Silky Golden Shimmer Sweep on Guest-Bringing Family Cards */
-.tv-member-card--gold {
-  position: relative;
-  overflow: hidden;
-}
-
-.tv-member-card--gold::after {
-  content: '';
-  position: absolute;
-  inset: -30% auto -30% -80%;
-  width: 55%;
-  background: linear-gradient(
-    115deg,
-    transparent 0%,
-    rgba(255, 251, 235, 0.15) 50%,
-    transparent 100%
-  );
-  transform: skewX(-20deg);
-  animation: tvFoilSweep 9s ease-in-out infinite;
-  pointer-events: none;
-}
-
-.tv-member-card--gold:nth-child(3n + 2)::after {
-  animation-delay: 2.2s;
-}
-
-.tv-member-card--gold:nth-child(3n)::after {
-  animation-delay: 4.4s;
-}
-
-@keyframes tvFoilSweep {
-  0%,
-  58% {
-    transform: translateX(0) skewX(-20deg);
-    opacity: 0;
-  }
-  72% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateX(420%) skewX(-20deg);
-    opacity: 0;
-  }
-}
-
-/* Poster QR Card Magical Glow & Festive Holly Crown */
-.tv-poster-qr {
-  position: relative;
-  box-shadow:
-    0 20px 44px rgba(0, 0, 0, 0.48),
-    0 0 28px rgba(251, 191, 36, 0.24);
-  animation: tvQrAura 5.5s ease-in-out infinite;
-}
-
-@keyframes tvQrAura {
-  0%,
-  100% {
-    box-shadow:
-      0 20px 44px rgba(0, 0, 0, 0.48),
-      0 0 22px rgba(251, 191, 36, 0.18);
-  }
-  50% {
-    box-shadow:
-      0 20px 44px rgba(0, 0, 0, 0.48),
-      0 0 36px rgba(251, 191, 36, 0.38);
-  }
-}
-
-.tv-poster-holly {
-  position: absolute;
-  top: -12px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: clamp(3.1rem, 4.2vw, 4.4rem);
-  height: auto;
-  z-index: 4;
-  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.45));
-  pointer-events: none;
-}
-
-.tv-poster-star {
-  animation: tvStarSpinPulse 6s ease-in-out infinite;
-}
-
-.tv-poster-star--tr,
-.tv-poster-star--bl {
-  animation-delay: 2.4s;
-}
-
-@keyframes tvStarSpinPulse {
-  0%,
-  100% {
-    transform: scale(0.92) rotate(0deg);
-    opacity: 0.72;
-  }
-  50% {
-    transform: scale(1.1) rotate(14deg);
-    opacity: 1;
-  }
-}
-
-/* Shimmer accent on INVITE ONE footer ribbon */
-.tv-prompt-bar__tag {
-  box-shadow: 0 0 14px rgba(245, 158, 11, 0.42);
-}
-
 /* Respect Reduced Motion Accessibility */
 @media (prefers-reduced-motion: reduce) {
   .tv-magic-aurora,
   .tv-snow,
   .tv-stardust,
-  .tv-bulb,
+  .tv-fairy-drop,
+  .tv-ornament,
   .tv-header__halo,
   .tv-kpi--hero::after,
   .tv-member-card--gold::after,
   .tv-poster-qr,
-  .tv-poster-star {
+  .tv-poster-star,
+  .tv-flap-leaf--top,
+  .tv-flap-leaf--bottom,
+  .tv-grid--enter .tv-member-card,
+  .tv-grid--exit .tv-member-card,
+  .tv-pager__fill {
     animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
   }
 }
