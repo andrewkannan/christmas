@@ -1386,7 +1386,8 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
       if (!verifyAdminDeletePassword(req, res)) {
         return;
       }
-      const deleted = db.deleteSoulRegistrationById(id);
+      const deletedBy = res.locals.teamUser?.name || 'Team Admin';
+      const deleted = db.deleteSoulRegistrationById(id, deletedBy);
       if (!deleted) {
         res.status(404).json({ error: 'Registration record not found.' });
         return;
@@ -1408,7 +1409,8 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
       if (!verifyAdminDeletePassword(req, res)) {
         return;
       }
-      const deleted = db.deleteLeadById(id);
+      const deletedBy = res.locals.teamUser?.name || 'Team Admin';
+      const deleted = db.deleteLeadById(id, deletedBy);
       if (!deleted) {
         res.status(404).json({ error: 'Guest record not found.' });
         return;

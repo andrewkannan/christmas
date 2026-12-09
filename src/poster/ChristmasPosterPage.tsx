@@ -464,13 +464,6 @@ export function ChristmasPosterPage({ onBackHome, onOpenAdmin }: ChristmasPoster
             <StarburstDoodle className="a4-star--3" />
             <StarburstDoodle className="a4-star--4" />
 
-            {/* Top Church Eyebrow */}
-            <div className="a4-eyebrow">
-              <span>★</span>
-              <span>{KING_OF_GLORY_INVITE.churchShortName} · CHRISTMAS CELEBRATION</span>
-              <span>★</span>
-            </div>
-
             {/* Playful Script Title */}
             <h1 className="a4-title">
               <span>{preset.titleLine1}</span>

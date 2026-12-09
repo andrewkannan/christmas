@@ -123,8 +123,10 @@ export function AdminConsolePage({
   const [deleteBusy, setDeleteBusy] = useState<boolean>(false);
   const deleteInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Private Past JB Member Autofill Directory (Admin-only)
+  // Private Past JB Member Autofill Directory (hidden by default to keep /admin tidy)
   const isAdminUser = currentUser?.role === 'admin';
+  const [showAutofillPanel, setShowAutofillPanel] = useState(false);
+  const [showDeletedBackups, setShowDeletedBackups] = useState(false);
   const [dirStatus, setDirStatus] = useState<MemberDirectoryStatus | null>(null);
   const [showDirImport, setShowDirImport] = useState(false);
   const [dirCsvDraft, setDirCsvDraft] = useState('');
@@ -386,7 +388,7 @@ export function AdminConsolePage({
       setDeleteTarget(null);
       setDeletePassword('');
       await loadOverview();
-      setActionToast(`Permanently deleted "${deletedName}" from the database.`);
+      setActionToast(`Deleted "${deletedName}" from live list (saved in Deleted Records Backup).`);
     } catch (err) {
       setDeleteError(
         err instanceof Error ? err.message : 'Incorrect admin password / PIN. Entry was not deleted.'
@@ -557,6 +559,7 @@ export function AdminConsolePage({
   const stats = data?.stats;
   const crownStatus = data?.crownStatus;
   const pageVisits = data?.pageVisits;
+  const deletedBackups = data?.deletedBackups ?? [];
   const maxPageVisits = useMemo(() => {
     const pages = pageVisits?.pages ?? [];
     return Math.max(1, ...pages.map((p) => p.totalVisits));
@@ -907,8 +910,8 @@ export function AdminConsolePage({
         </div>
       </section>
 
-      {/* Section 1.5: Private Past JB Member Autofill Directory (/reserve) */}
-      {isAdminUser && (
+      {/* Section 1.5: Private Past JB Member Autofill Directory (/reserve) — hidden by default */}
+      {isAdminUser && showAutofillPanel && (
         <section className="card-panel admin-autofill-panel" aria-labelledby="admin-autofill-heading">
           <div className="admin-autofill-panel__head">
             <div>
@@ -1538,6 +1541,100 @@ export function AdminConsolePage({
         )}
       </section>
 
+      {/* Section 3: Deleted Records Backup Log + Discreet Autofill Directory Toggle */}
+      <section className="card-panel admin-backup-panel" aria-labelledby="admin-backup-heading">
+        <div className="admin-backup-panel__head">
+          <div>
+            <h2 id="admin-backup-heading" className="section-title">
+              🗂️ Deleted Records Backup ({deletedBackups.length})
+            </h2>
+            <p className="muted-text">
+              Every deleted registration or guest is automatically archived here in your database as a backup.
+            </p>
+          </div>
+          <div className="admin-autofill-panel__controls">
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              aria-expanded={showDeletedBackups}
+              onClick={() => setShowDeletedBackups((v) => !v)}
+            >
+              {showDeletedBackups
+                ? 'Hide Deleted Backups'
+                : `View Deleted Backups (${deletedBackups.length})`}
+            </button>
+            {isAdminUser && (
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                aria-expanded={showAutofillPanel}
+                onClick={() => setShowAutofillPanel((v) => !v)}
+              >
+                {showAutofillPanel ? 'Hide Autofill Directory' : '⚡ Autofill Directory'}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {showDeletedBackups && (
+          deletedBackups.length === 0 ? (
+            <div className="admin-empty-state" role="status">
+              <strong>No deleted records yet.</strong>
+              <span>When any entry is deleted, its full backup copy will appear here automatically.</span>
+            </div>
+          ) : (
+            <div className="admin-visits-table-wrap">
+              <table className="admin-visits-table" aria-label="Archived deleted records backup">
+                <thead>
+                  <tr>
+                    <th scope="col">Role &amp; Name</th>
+                    <th scope="col">Phone</th>
+                    <th scope="col" className="admin-visits-table__num">Seats</th>
+                    <th scope="col">Invited By / Zone</th>
+                    <th scope="col">Deleted By &amp; Time</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {deletedBackups.map((bk) => {
+                    const roleMeta = getRoleBadgeMeta(bk.personType);
+                    return (
+                      <tr key={bk.id}>
+                        <td>
+                          <div className="admin-visits-page-cell">
+                            <span className={roleMeta.className}>{roleMeta.label}</span>
+                            <strong>{bk.soulName}</strong>
+                            {bk.code && <code className="admin-code-chip">{bk.code}</code>}
+                          </div>
+                        </td>
+                        <td>{bk.soulPhone || '—'}</td>
+                        <td className="admin-visits-table__num">
+                          <strong>{bk.memberCount}</strong>
+                        </td>
+                        <td>
+                          {bk.memberName || '—'}
+                          {bk.churchZone ? ` · ${bk.churchZone}` : ''}
+                        </td>
+                        <td className="admin-visits-time">
+                          {bk.deletedBy} ·{' '}
+                          {bk.deletedAt
+                            ? new Date(bk.deletedAt).toLocaleString('en-MY', {
+                                month: 'short',
+                                day: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })
+                            : '—'}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )
+        )}
+      </section>
+
       {/* Password-Protected Delete Confirmation Modal */}
       {deleteTarget && (
         <div
@@ -1574,8 +1671,8 @@ export function AdminConsolePage({
             </div>
 
             <p className="admin-modal__desc">
-              This will permanently remove this entry from the database and update the live headcount.
-              This action cannot be undone.
+              This removes the entry from the live registered list and updates the headcount. A full
+              backup copy is automatically saved in <strong>Deleted Records Backup</strong>.
             </p>
 
             <div className="admin-modal__target">

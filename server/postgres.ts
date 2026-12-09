@@ -125,6 +125,24 @@ export interface PersistedPageVisitRow {
   created_at: string;
 }
 
+export interface PersistedDeletedRecordBackupRow {
+  id: number;
+  source: string;
+  original_id: number;
+  person_type: string;
+  code: string;
+  soul_name: string;
+  soul_phone: string;
+  member_count: number;
+  member_name: string;
+  member_phone: string;
+  church_zone: string;
+  notes: string;
+  raw_json: string;
+  deleted_by: string;
+  deleted_at: string;
+}
+
 export interface HydratedSnapshot {
   settings: PersistedSettingsRow | null;
   leads: PersistedLeadRow[];
@@ -135,6 +153,7 @@ export interface HydratedSnapshot {
   soulRegistrations?: PersistedSoulRegistrationRow[];
   memberDirectory?: PersistedMemberDirectoryRow[];
   pageVisits?: PersistedPageVisitRow[];
+  deletedBackups?: PersistedDeletedRecordBackupRow[];
 }
 
 export interface RemotePersistenceAdapter {
@@ -153,6 +172,7 @@ export interface RemotePersistenceAdapter {
   replaceMemberDirectory?(rows: PersistedMemberDirectoryRow[]): Promise<void>;
   clearMemberDirectory?(): Promise<void>;
   upsertPageVisit?(row: PersistedPageVisitRow): Promise<void>;
+  upsertDeletedRecordBackup?(row: PersistedDeletedRecordBackupRow): Promise<void>;
   linkVisitorToLead(leadId: number, visitorId: string): Promise<void>;
   close(): Promise<void>;
 }
@@ -315,6 +335,26 @@ export const POSTGRES_SCHEMA_SQL = `
 
   CREATE INDEX IF NOT EXISTS idx_pg_page_visits_path ON page_visits(page_path);
   CREATE INDEX IF NOT EXISTS idx_pg_page_visits_created_at ON page_visits(created_at DESC);
+
+  CREATE TABLE IF NOT EXISTS deleted_records_backup (
+    id INTEGER PRIMARY KEY,
+    source TEXT NOT NULL,
+    original_id INTEGER NOT NULL,
+    person_type TEXT NOT NULL DEFAULT '',
+    code TEXT NOT NULL DEFAULT '',
+    soul_name TEXT NOT NULL DEFAULT '',
+    soul_phone TEXT NOT NULL DEFAULT '',
+    member_count INTEGER NOT NULL DEFAULT 1,
+    member_name TEXT NOT NULL DEFAULT '',
+    member_phone TEXT NOT NULL DEFAULT '',
+    church_zone TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    raw_json TEXT NOT NULL DEFAULT '{}',
+    deleted_by TEXT NOT NULL DEFAULT '',
+    deleted_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_pg_deleted_backup_at ON deleted_records_backup(deleted_at DESC);
 `;
 
 /**
@@ -397,6 +437,7 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       soulRegistrationsRes,
       memberDirectoryRes,
       pageVisitsRes,
+      deletedBackupsRes,
     ] = await Promise.all([
       this.pool.query<{ id: number; json: string | Record<string, unknown>; updated_at: string }>(
         'SELECT id, json, updated_at FROM settings WHERE id = 1'
@@ -409,6 +450,7 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       this.pool.query<Record<string, unknown>>('SELECT * FROM soul_registrations ORDER BY id ASC'),
       this.pool.query<Record<string, unknown>>('SELECT * FROM member_directory ORDER BY normalized_phone ASC'),
       this.pool.query<Record<string, unknown>>('SELECT * FROM page_visits ORDER BY id ASC'),
+      this.pool.query<Record<string, unknown>>('SELECT * FROM deleted_records_backup ORDER BY id ASC'),
     ]);
 
     const rawSetting = settingsRes.rows[0];
@@ -544,6 +586,26 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       created_at: String(r.created_at ?? ''),
     }));
 
+    const deletedBackups: PersistedDeletedRecordBackupRow[] = (
+      deletedBackupsRes?.rows ?? []
+    ).map((r) => ({
+      id: Number(r.id),
+      source: String(r.source ?? 'register'),
+      original_id: Number(r.original_id ?? 0),
+      person_type: String(r.person_type ?? ''),
+      code: String(r.code ?? ''),
+      soul_name: String(r.soul_name ?? ''),
+      soul_phone: String(r.soul_phone ?? ''),
+      member_count: Math.max(1, Number(r.member_count ?? 1)),
+      member_name: String(r.member_name ?? ''),
+      member_phone: String(r.member_phone ?? ''),
+      church_zone: String(r.church_zone ?? ''),
+      notes: String(r.notes ?? ''),
+      raw_json: String(r.raw_json ?? '{}'),
+      deleted_by: String(r.deleted_by ?? ''),
+      deleted_at: String(r.deleted_at ?? ''),
+    }));
+
     return {
       settings,
       leads,
@@ -554,6 +616,7 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       soulRegistrations,
       memberDirectory,
       pageVisits,
+      deletedBackups,
     };
   }
 
@@ -848,6 +911,37 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
          visitor_id = EXCLUDED.visitor_id,
          created_at = EXCLUDED.created_at`,
       [row.id, row.page_path, row.visitor_id, row.created_at]
+    );
+  }
+
+  async upsertDeletedRecordBackup(row: PersistedDeletedRecordBackupRow): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO deleted_records_backup (
+         id, source, original_id, person_type, code, soul_name, soul_phone,
+         member_count, member_name, member_phone, church_zone, notes,
+         raw_json, deleted_by, deleted_at
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+       ON CONFLICT (id) DO UPDATE SET
+         raw_json = EXCLUDED.raw_json,
+         deleted_by = EXCLUDED.deleted_by,
+         deleted_at = EXCLUDED.deleted_at`,
+      [
+        row.id,
+        row.source,
+        row.original_id,
+        row.person_type,
+        row.code,
+        row.soul_name,
+        row.soul_phone,
+        row.member_count,
+        row.member_name,
+        row.member_phone,
+        row.church_zone,
+        row.notes,
+        row.raw_json,
+        row.deleted_by,
+        row.deleted_at,
+      ]
     );
   }
 

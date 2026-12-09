@@ -26,6 +26,7 @@ import {
   type CrownSettingsPatchInput,
   type CrownStatusResponse,
   type CrownZoneStat,
+  type DeletedRecordBackup,
   type EventSettings,
   type FollowUpStatus,
   type FullGameLeaderboard,
@@ -98,6 +99,7 @@ import { parseMemberDirectoryCsv } from './memberDirectory.ts';
 import type {
   PersistedAnalyticsEventRow,
   PersistedBoothWinnerRow,
+  PersistedDeletedRecordBackupRow,
   PersistedGameRunRow,
   PersistedLeadRow,
   PersistedMemberDirectoryRow,
@@ -264,6 +266,7 @@ export class ArcadeDatabase {
     const snapSoulRegistrations = snap.soulRegistrations ?? [];
     const snapMemberDirectory = snap.memberDirectory ?? [];
     const snapPageVisits = snap.pageVisits ?? [];
+    const snapDeletedBackups = snap.deletedBackups ?? [];
     const remoteHasData = Boolean(
       snap.settings ||
         snap.leads.length > 0 ||
@@ -273,7 +276,8 @@ export class ArcadeDatabase {
         snapBoothWinners.length > 0 ||
         snapSoulRegistrations.length > 0 ||
         snapMemberDirectory.length > 0 ||
-        snapPageVisits.length > 0
+        snapPageVisits.length > 0 ||
+        snapDeletedBackups.length > 0
     );
 
     if (remoteHasData) {
@@ -288,8 +292,9 @@ export class ArcadeDatabase {
           DELETE FROM soul_registrations;
           DELETE FROM member_directory;
           DELETE FROM page_visits;
+          DELETE FROM deleted_records_backup;
           DELETE FROM settings;
-          DELETE FROM sqlite_sequence WHERE name IN ('leads', 'analytics_events', 'team_users', 'booth_winners', 'soul_registrations', 'page_visits');
+          DELETE FROM sqlite_sequence WHERE name IN ('leads', 'analytics_events', 'team_users', 'booth_winners', 'soul_registrations', 'page_visits', 'deleted_records_backup');
         `);
 
         if (snap.settings) {
@@ -479,6 +484,33 @@ export class ArcadeDatabase {
           insertVisit.run(pv.id, pv.page_path, pv.visitor_id || '', pv.created_at || '');
         }
 
+        const insertDeletedBackup = this.db.prepare(`
+          INSERT INTO deleted_records_backup (
+            id, source, original_id, person_type, code, soul_name, soul_phone,
+            member_count, member_name, member_phone, church_zone, notes,
+            raw_json, deleted_by, deleted_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `);
+        for (const dbk of snapDeletedBackups) {
+          insertDeletedBackup.run(
+            dbk.id,
+            dbk.source || 'register',
+            dbk.original_id || 0,
+            dbk.person_type || '',
+            dbk.code || '',
+            dbk.soul_name || '',
+            dbk.soul_phone || '',
+            Math.max(1, Number(dbk.member_count) || 1),
+            dbk.member_name || '',
+            dbk.member_phone || '',
+            dbk.church_zone || '',
+            dbk.notes || '',
+            dbk.raw_json || '{}',
+            dbk.deleted_by || '',
+            dbk.deleted_at || ''
+          );
+        }
+
         this.db.exec('COMMIT');
       } catch (err) {
         this.db.exec('ROLLBACK');
@@ -546,6 +578,14 @@ export class ArcadeDatabase {
           .all() as unknown as PersistedPageVisitRow[];
         for (const pv of localVisits) {
           await adapter.upsertPageVisit(pv);
+        }
+      }
+      if (adapter.upsertDeletedRecordBackup) {
+        const localBackups = this.db
+          .prepare('SELECT * FROM deleted_records_backup ORDER BY id ASC')
+          .all() as unknown as PersistedDeletedRecordBackupRow[];
+        for (const dbk of localBackups) {
+          await adapter.upsertDeletedRecordBackup(dbk);
         }
       }
     }
@@ -683,6 +723,20 @@ export class ArcadeDatabase {
       this.enqueueRemote(async (remote) => {
         if (remote.upsertPageVisit) {
           await remote.upsertPageVisit(row);
+        }
+      });
+    }
+  }
+
+  private syncDeletedBackupById(backupId: number): void {
+    if (!this.remote) return;
+    const row = this.db
+      .prepare('SELECT * FROM deleted_records_backup WHERE id = ?')
+      .get(backupId) as unknown as PersistedDeletedRecordBackupRow | undefined;
+    if (row) {
+      this.enqueueRemote(async (remote) => {
+        if (remote.upsertDeletedRecordBackup) {
+          await remote.upsertDeletedRecordBackup(row);
         }
       });
     }
@@ -842,6 +896,26 @@ export class ArcadeDatabase {
 
       CREATE INDEX IF NOT EXISTS idx_page_visits_path ON page_visits(page_path);
       CREATE INDEX IF NOT EXISTS idx_page_visits_created_at ON page_visits(created_at DESC);
+
+      CREATE TABLE IF NOT EXISTS deleted_records_backup (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        source TEXT NOT NULL,
+        original_id INTEGER NOT NULL,
+        person_type TEXT NOT NULL DEFAULT '',
+        code TEXT NOT NULL DEFAULT '',
+        soul_name TEXT NOT NULL DEFAULT '',
+        soul_phone TEXT NOT NULL DEFAULT '',
+        member_count INTEGER NOT NULL DEFAULT 1,
+        member_name TEXT NOT NULL DEFAULT '',
+        member_phone TEXT NOT NULL DEFAULT '',
+        church_zone TEXT NOT NULL DEFAULT '',
+        notes TEXT NOT NULL DEFAULT '',
+        raw_json TEXT NOT NULL DEFAULT '{}',
+        deleted_by TEXT NOT NULL DEFAULT '',
+        deleted_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_deleted_backup_at ON deleted_records_backup(deleted_at DESC);
     `);
 
     const soulCols = this.db.prepare('PRAGMA table_info(soul_registrations)').all() as Array<{ name: string }>;
@@ -3688,23 +3762,85 @@ export class ArcadeDatabase {
     return this.toSoulRegistrationRecord(updated, this.getSettings(), publicBaseUrl);
   }
 
-  deleteSoulRegistrationById(id: number): boolean {
+  deleteSoulRegistrationById(id: number, deletedBy = 'Team Admin'): boolean {
     const existing = this.db
-      .prepare('SELECT id FROM soul_registrations WHERE id = ?')
-      .get(id) as { id: number } | undefined;
+      .prepare('SELECT * FROM soul_registrations WHERE id = ?')
+      .get(id) as unknown as PersistedSoulRegistrationRow | undefined;
     if (!existing) return false;
-    this.db.prepare('DELETE FROM soul_registrations WHERE id = ?').run(id);
+
+    const personType = this.resolveSoulPersonType(existing);
+    const deletedAt = new Date(this.now()).toISOString();
+    let backupId = 0;
+
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const info = this.db
+        .prepare(
+          `INSERT INTO deleted_records_backup (
+             source, original_id, person_type, code, soul_name, soul_phone,
+             member_count, member_name, member_phone, church_zone, notes,
+             raw_json, deleted_by, deleted_at
+           ) VALUES ('register', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .run(
+          existing.id,
+          personType,
+          existing.confirmation_code,
+          existing.soul_name,
+          existing.soul_phone,
+          Math.max(1, Number(existing.member_count) || 1),
+          existing.member_name,
+          existing.member_phone,
+          existing.church_zone,
+          existing.notes || '',
+          JSON.stringify(existing),
+          deletedBy.trim().slice(0, 80) || 'Team Admin',
+          deletedAt
+        );
+      backupId = Number(info.lastInsertRowid);
+      this.db.prepare('DELETE FROM soul_registrations WHERE id = ?').run(id);
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+
+    if (backupId > 0) this.syncDeletedBackupById(backupId);
     this.syncDeleteSoulRegistration(id);
     return true;
   }
 
-  deleteLeadById(id: number): boolean {
+  deleteLeadById(id: number, deletedBy = 'Team Admin'): boolean {
     const existing = this.db
-      .prepare('SELECT id FROM leads WHERE id = ?')
-      .get(id) as { id: number } | undefined;
+      .prepare('SELECT * FROM leads WHERE id = ?')
+      .get(id) as unknown as RawLeadRow | undefined;
     if (!existing) return false;
+
+    const deletedAt = new Date(this.now()).toISOString();
+    let backupId = 0;
+
     this.db.exec('BEGIN IMMEDIATE');
     try {
+      const info = this.db
+        .prepare(
+          `INSERT INTO deleted_records_backup (
+             source, original_id, person_type, code, soul_name, soul_phone,
+             member_count, member_name, member_phone, church_zone, notes,
+             raw_json, deleted_by, deleted_at
+           ) VALUES ('arcade', ?, 'arcade_guest', ?, ?, ?, 1, ?, '', 'Arcade Outreach', ?, ?, ?, ?)`
+        )
+        .run(
+          existing.id,
+          existing.redemption_code,
+          existing.name,
+          existing.raw_phone,
+          existing.volunteer_name || 'Direct Arcade Scan',
+          existing.notes || '',
+          JSON.stringify(existing),
+          deletedBy.trim().slice(0, 80) || 'Team Admin',
+          deletedAt
+        );
+      backupId = Number(info.lastInsertRowid);
       this.db.prepare('UPDATE analytics_events SET lead_id = NULL WHERE lead_id = ?').run(id);
       this.db.prepare('UPDATE game_runs SET lead_id = NULL WHERE lead_id = ?').run(id);
       this.db.prepare('DELETE FROM leads WHERE id = ?').run(id);
@@ -3713,8 +3849,41 @@ export class ArcadeDatabase {
       this.db.exec('ROLLBACK');
       throw err;
     }
+
+    if (backupId > 0) this.syncDeletedBackupById(backupId);
     this.syncDeleteLead(id);
     return true;
+  }
+
+  getDeletedRecordBackups(): DeletedRecordBackup[] {
+    const rows = this.db
+      .prepare('SELECT * FROM deleted_records_backup ORDER BY id DESC LIMIT 200')
+      .all() as unknown as PersistedDeletedRecordBackupRow[];
+
+    return rows.map((r) => ({
+      id: r.id,
+      source: r.source === 'arcade' ? 'arcade' : 'register',
+      originalId: r.original_id,
+      personType:
+        r.person_type === 'church_member' ||
+        r.person_type === 'invited_guest' ||
+        r.person_type === 'direct_guest' ||
+        r.person_type === 'arcade_guest'
+          ? r.person_type
+          : r.source === 'arcade'
+            ? 'arcade_guest'
+            : 'direct_guest',
+      code: r.code || '',
+      soulName: r.soul_name || '',
+      soulPhone: r.soul_phone || '',
+      memberCount: Math.max(1, Number(r.member_count) || 1),
+      memberName: r.member_name || '',
+      memberPhone: r.member_phone || '',
+      churchZone: r.church_zone || '',
+      notes: r.notes || '',
+      deletedBy: r.deleted_by || 'Team Admin',
+      deletedAt: r.deleted_at || '',
+    }));
   }
 
   getCrownStatus(): CrownStatusResponse {
@@ -4028,6 +4197,7 @@ export class ArcadeDatabase {
       },
       crownStatus,
       pageVisits: this.getPageVisitSummary(),
+      deletedBackups: this.getDeletedRecordBackups(),
       records: unified,
     };
   }

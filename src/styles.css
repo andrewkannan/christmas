@@ -13381,6 +13381,19 @@ body:has(.app-shell--invite) {
   justify-content: flex-end;
   gap: 0.55rem;
 }
+.admin-backup-panel {
+  display: grid;
+  gap: 0.85rem;
+  min-inline-size: 0;
+}
+.admin-backup-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
 .admin-delete-confirm-btn {
   background: #be123c;
   color: #ffffff;
@@ -13860,7 +13873,7 @@ body:has(.app-shell--invite) {
   z-index: 1;
   inline-size: 100%;
   block-size: 100%;
-  padding: 9.2cqw 11.5cqw 8.5cqw;
+  padding: 11.4cqw 11.5cqw 12.6cqw;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -13869,30 +13882,14 @@ body:has(.app-shell--invite) {
   box-sizing: border-box;
 }
 
-.a4-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 1.2cqw;
-  padding: 0.9cqw 2.6cqw;
-  border-radius: 999px;
-  background: rgba(19, 88, 54, 0.09);
-  border: 0.25cqw solid rgba(19, 88, 54, 0.22);
-  color: #135836;
-  font-family: 'Poppins', system-ui, sans-serif;
-  font-size: 2.05cqw;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
 .a4-title {
-  margin: 0.8cqw 0 0;
+  margin: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   font-family: 'Pacifico', 'Brush Script MT', cursive;
   font-weight: 400;
-  font-size: 12.2cqw;
+  font-size: 12.8cqw;
   line-height: 1.06;
   color: #93171d;
   transform: rotate(-4deg);
@@ -13903,8 +13900,8 @@ body:has(.app-shell--invite) {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1.6cqw;
-  margin-block-start: 2.2cqw;
+  gap: 1.5cqw;
+  margin-block-start: 1.4cqw;
 }
 
 .a4-qr-card {
@@ -13992,20 +13989,20 @@ body:has(.app-shell--invite) {
 
 .a4-footer {
   inline-size: 100%;
-  padding-block-start: 1.8cqw;
+  padding-block: 1.6cqw 0.4cqw;
   border-top: 0.3cqw dashed rgba(147, 23, 29, 0.25);
   display: grid;
-  gap: 0.45cqw;
+  gap: 0.55cqw;
   font-family: 'Poppins', system-ui, sans-serif;
   color: #4a2d24;
 }
 .a4-footer strong {
-  font-size: 2.4cqw;
+  font-size: 2.38cqw;
   font-weight: 800;
   color: #8a1014;
 }
 .a4-footer span {
-  font-size: 2.05cqw;
+  font-size: 2.02cqw;
   font-weight: 600;
   color: #135836;
 }
@@ -14018,60 +14015,60 @@ body:has(.app-shell--invite) {
 }
 
 .a4-doodle--candy {
-  inline-size: 12.2cqw;
-  inset-block-start: 14.5cqw;
-  inset-inline-start: 9.2cqw;
+  inline-size: 12.5cqw;
+  inset-block-start: 11.5cqw;
+  inset-inline-start: 9.5cqw;
   transform: rotate(-20deg);
 }
 .a4-doodle--gift {
-  inline-size: 12.2cqw;
-  inset-block-start: 27.5cqw;
+  inline-size: 12.4cqw;
+  inset-block-start: 24.5cqw;
   inset-inline-end: 9.8cqw;
   transform: rotate(7deg);
 }
 .a4-doodle--cane-big {
   inline-size: 13.5cqw;
-  inset-block-start: 50.5cqw;
+  inset-block-start: 47.5cqw;
   inset-inline-start: 9cqw;
   transform: rotate(-28deg);
 }
 .a4-doodle--bauble {
   inline-size: 13.8cqw;
-  inset-block-start: 50cqw;
+  inset-block-start: 47cqw;
   inset-inline-end: 9cqw;
   transform: rotate(10deg);
 }
 .a4-doodle--controller {
   inline-size: 12cqw;
-  inset-block-start: 78.5cqw;
+  inset-block-start: 75cqw;
   inset-inline-start: 9.8cqw;
   transform: rotate(-12deg);
 }
 .a4-doodle--tree {
   inline-size: 11.8cqw;
-  inset-block-start: 75cqw;
+  inset-block-start: 71.5cqw;
   inset-inline-end: 9.6cqw;
   transform: rotate(4deg);
 }
 
 .a4-star--1 {
   inline-size: 4.8cqw;
-  inset-block-start: 35.5cqw;
+  inset-block-start: 33cqw;
   inset-inline-start: 13.5cqw;
 }
 .a4-star--2 {
   inline-size: 4.4cqw;
-  inset-block-start: 42.5cqw;
+  inset-block-start: 39.5cqw;
   inset-inline-end: 13cqw;
 }
 .a4-star--3 {
   inline-size: 4.5cqw;
-  inset-block-start: 70cqw;
+  inset-block-start: 66.5cqw;
   inset-inline-start: 17.5cqw;
 }
 .a4-star--4 {
   inline-size: 4.4cqw;
-  inset-block-start: 68.5cqw;
+  inset-block-start: 65cqw;
   inset-inline-end: 15.5cqw;
 }
 

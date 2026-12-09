@@ -1664,6 +1664,16 @@ describe('Christmas Pocket Arcade API & Security', () => {
       invitedGuestRecordsCount: 1,
       invitedGuestHeadcount: 2,
     });
+
+    // Deleted record is archived safely in deletedBackups
+    expect(afterDelete.body.deletedBackups).toHaveLength(1);
+    expect(afterDelete.body.deletedBackups[0]).toMatchObject({
+      source: 'register',
+      personType: 'invited_guest',
+      soulName: 'Jason Lim',
+      memberCount: 1,
+      deletedBy: 'Team Admin',
+    });
   });
 });
 

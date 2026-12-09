@@ -942,10 +942,28 @@ export interface PageVisitSummary {
   pages: PageVisitRow[];
 }
 
+export interface DeletedRecordBackup {
+  id: number;
+  source: 'register' | 'arcade';
+  originalId: number;
+  personType: AdminPersonType;
+  code: string;
+  soulName: string;
+  soulPhone: string;
+  memberCount: number;
+  memberName: string;
+  memberPhone: string;
+  churchZone: string;
+  notes: string;
+  deletedBy: string;
+  deletedAt: string;
+}
+
 export interface AdminOverviewResponse {
   stats: AdminOverviewStats;
   crownStatus: CrownStatusResponse;
   pageVisits: PageVisitSummary;
+  deletedBackups: DeletedRecordBackup[];
   records: AdminUnifiedRecord[];
 }
 
