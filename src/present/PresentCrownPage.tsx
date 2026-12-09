@@ -28,6 +28,50 @@ const ENCOURAGEMENT_PROMPTS = [
   'Someone in your life is waiting for a warm invite — reach out today!',
 ] as const;
 
+// Deterministic magical snowflakes & golden stardust (zero render jitter, GPU-composited)
+const MAGIC_SNOWFLAKES = [
+  { left: 3, size: 12, dur: 15, delay: -2, opacity: 0.48, kind: 'flake' },
+  { left: 8, size: 7, dur: 19, delay: -9, opacity: 0.36, kind: 'dot' },
+  { left: 13, size: 14, dur: 17, delay: -5, opacity: 0.52, kind: 'star' },
+  { left: 19, size: 9, dur: 22, delay: -14, opacity: 0.32, kind: 'dot' },
+  { left: 24, size: 13, dur: 16, delay: -7, opacity: 0.44, kind: 'flake' },
+  { left: 31, size: 8, dur: 20, delay: -11, opacity: 0.38, kind: 'star' },
+  { left: 36, size: 15, dur: 18, delay: -3, opacity: 0.5, kind: 'flake' },
+  { left: 42, size: 7, dur: 23, delay: -16, opacity: 0.3, kind: 'dot' },
+  { left: 48, size: 11, dur: 16, delay: -8, opacity: 0.45, kind: 'star' },
+  { left: 53, size: 14, dur: 21, delay: -12, opacity: 0.42, kind: 'flake' },
+  { left: 59, size: 8, dur: 17, delay: -4, opacity: 0.36, kind: 'dot' },
+  { left: 64, size: 13, dur: 19, delay: -10, opacity: 0.5, kind: 'star' },
+  { left: 70, size: 10, dur: 22, delay: -15, opacity: 0.35, kind: 'flake' },
+  { left: 75, size: 15, dur: 15, delay: -6, opacity: 0.48, kind: 'flake' },
+  { left: 81, size: 8, dur: 20, delay: -13, opacity: 0.38, kind: 'dot' },
+  { left: 86, size: 12, dur: 18, delay: -1, opacity: 0.52, kind: 'star' },
+  { left: 91, size: 14, dur: 21, delay: -9, opacity: 0.44, kind: 'flake' },
+  { left: 96, size: 9, dur: 16, delay: -5, opacity: 0.4, kind: 'dot' },
+] as const;
+
+const MAGIC_STARDUST = [
+  { left: 6, top: 18, size: 10, delay: 0.2, dur: 3.4 },
+  { left: 28, top: 12, size: 12, delay: 1.1, dur: 4.1 },
+  { left: 46, top: 24, size: 8, delay: 2.3, dur: 3.7 },
+  { left: 62, top: 14, size: 13, delay: 0.7, dur: 4.4 },
+  { left: 84, top: 22, size: 11, delay: 1.8, dur: 3.6 },
+  { left: 94, top: 44, size: 9, delay: 2.6, dur: 4.0 },
+  { left: 16, top: 62, size: 10, delay: 1.4, dur: 3.9 },
+  { left: 54, top: 76, size: 12, delay: 0.5, dur: 4.3 },
+  { left: 78, top: 82, size: 10, delay: 2.1, dur: 3.5 },
+  { left: 37, top: 86, size: 11, delay: 1.0, dur: 4.2 },
+] as const;
+
+const FAIRY_BULBS = Array.from({ length: 24 }, (_, idx) => {
+  const palette = ['gold', 'warm', 'ruby', 'gold', 'emerald', 'warm'] as const;
+  return {
+    id: idx,
+    tone: palette[idx % palette.length],
+    delay: (idx % 6) * 0.45,
+  };
+});
+
 interface PresentCrownPageProps {
   settings: EventSettings;
   onOpenReserve?: () => void;
@@ -170,6 +214,99 @@ function PosterStarburst({ className }: { className: string }) {
         <line x1="36.5" y1="11.5" x2="11.5" y2="36.5" />
       </g>
     </svg>
+  );
+}
+
+/** Delicate festive holly & gold-berry sprig framing the poster QR & headers. */
+function HollySprig({ className }: { className: string }) {
+  return (
+    <svg viewBox="0 0 64 42" className={className} aria-hidden="true">
+      <path
+        d="M32 22 C24 12, 11 10, 4 16 C9 21, 9 27, 4 32 C13 33, 23 30, 32 22 Z"
+        fill="#15803d"
+        stroke="#052e16"
+        strokeWidth="1.4"
+      />
+      <path
+        d="M32 22 C40 12, 53 10, 60 16 C55 21, 55 27, 60 32 C51 33, 41 30, 32 22 Z"
+        fill="#166534"
+        stroke="#052e16"
+        strokeWidth="1.4"
+      />
+      <path d="M12 22 L28 22 M36 22 L52 22" stroke="#86efac" strokeWidth="1.2" opacity="0.65" />
+      <circle cx="32" cy="18" r="4.5" fill="#dc2626" stroke="#fef08a" strokeWidth="1" />
+      <circle cx="27.5" cy="24.5" r="4.2" fill="#b91c1c" stroke="#fef08a" strokeWidth="1" />
+      <circle cx="36.5" cy="24.5" r="4.2" fill="#ef4444" stroke="#fef08a" strokeWidth="1" />
+      <circle cx="31" cy="16.8" r="1.2" fill="#fffbeb" opacity="0.85" />
+    </svg>
+  );
+}
+
+/** Graceful scalloped Christmas fairy-light garland across the top edge of the TV. */
+function FestiveFairyGarland() {
+  return (
+    <div className="tv-garland" aria-hidden="true">
+      <svg className="tv-garland__wire" viewBox="0 0 1200 32" preserveAspectRatio="none">
+        <path
+          d="M0 4 Q 150 26 300 6 T 600 6 T 900 6 T 1200 4"
+          fill="none"
+          stroke="rgba(253, 224, 71, 0.34)"
+          strokeWidth="1.8"
+        />
+      </svg>
+      <div className="tv-garland__bulbs">
+        {FAIRY_BULBS.map((b) => (
+          <span
+            key={b.id}
+            className={`tv-bulb tv-bulb--${b.tone}`}
+            style={{ animationDelay: `${b.delay}s` }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Magical falling snow & softly twinkling golden stardust behind the TV board. */
+function ChristmasMagicLayer() {
+  return (
+    <div className="tv-magic-layer" aria-hidden="true">
+      {/* Radiant Northern Christmas Star aurora */}
+      <div className="tv-magic-aurora" />
+
+      {/* Gently falling translucent snowflakes */}
+      {MAGIC_SNOWFLAKES.map((f, i) => (
+        <span
+          key={`snow-${i}`}
+          className={`tv-snow tv-snow--${f.kind}`}
+          style={{
+            left: `${f.left}%`,
+            fontSize: `${f.size}px`,
+            opacity: f.opacity,
+            animationDuration: `${f.dur}s`,
+            animationDelay: `${f.delay}s`,
+          }}
+        >
+          {f.kind === 'flake' ? '❄' : f.kind === 'star' ? '✦' : '•'}
+        </span>
+      ))}
+
+      {/* Twinkling golden stardust glints */}
+      {MAGIC_STARDUST.map((s, i) => (
+        <span
+          key={`spark-${i}`}
+          className="tv-stardust"
+          style={{
+            left: `${s.left}%`,
+            top: `${s.top}%`,
+            width: `${s.size}px`,
+            height: `${s.size}px`,
+            animationDelay: `${s.delay}s`,
+            animationDuration: `${s.dur}s`,
+          }}
+        />
+      ))}
+    </div>
   );
 }
 
@@ -394,7 +531,9 @@ export function PresentCrownPage({ settings }: PresentCrownPageProps) {
 
   return (
     <section className="tv-board" aria-label="Fellowship Hall Christmas Live Reservation Board">
-      {/* Subtle festive bokeh ambience */}
+      {/* Magical Christmas atmosphere: aurora, falling snow, twinkling stardust & top fairy lights */}
+      <ChristmasMagicLayer />
+      <FestiveFairyGarland />
       <div className="tv-board__glow tv-board__glow--gold" aria-hidden="true" />
       <div className="tv-board__glow tv-board__glow--crimson" aria-hidden="true" />
 
@@ -418,13 +557,16 @@ export function PresentCrownPage({ settings }: PresentCrownPageProps) {
       {/* TOP BROADCAST HEADER: Church Logo + Title + Live Ticking Countdown */}
       <header className="tv-header" onDoubleClick={handleToggleFullscreen}>
         <div className="tv-header__brand">
-          <img
-            src="/favicon.svg"
-            alt=""
-            className="tv-header__logo"
-            width="52"
-            height="52"
-          />
+          <span className="tv-header__logo-wrap">
+            <span className="tv-header__halo" aria-hidden="true" />
+            <img
+              src="/favicon.svg"
+              alt=""
+              className="tv-header__logo"
+              width="52"
+              height="52"
+            />
+          </span>
           <h1 className="tv-header__h1">Jesus, the King of Glory</h1>
         </div>
 
@@ -456,7 +598,7 @@ export function PresentCrownPage({ settings }: PresentCrownPageProps) {
                   <span>Min</span>
                 </div>
                 <span className="tv-countdown__sep" aria-hidden="true">:</span>
-                <div className="tv-countdown__unit">
+                <div className="tv-countdown__unit tv-countdown__unit--sec">
                   <strong>{pad2(countdown.seconds)}</strong>
                   <span>Sec</span>
                 </div>
@@ -535,6 +677,7 @@ export function PresentCrownPage({ settings }: PresentCrownPageProps) {
 
           {/* Poster-Styled Scannable QR Card -> /reserve */}
           <div className="tv-poster-qr">
+            <HollySprig className="tv-poster-holly" />
             <div className="tv-poster-qr__inner">
               <PosterStarburst className="tv-poster-star tv-poster-star--tl" />
               <PosterStarburst className="tv-poster-star tv-poster-star--tr" />

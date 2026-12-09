@@ -14992,3 +14992,387 @@ body:has(.app-shell--invite) {
     flex-wrap: wrap;
   }
 }
+
+/* ==========================================================================
+   /present — Christmas Magic Atmosphere (Snowfall, Fairy Lights, Starlight & Shimmer)
+   ========================================================================== */
+
+.tv-board {
+  padding-top: clamp(1.05rem, 1.95vh, 1.55rem);
+}
+
+/* Ambient Christmas aurora + snow + stardust layer */
+.tv-magic-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.tv-magic-aurora {
+  position: absolute;
+  inset: -25% -15%;
+  background:
+    radial-gradient(ellipse 46% 34% at 18% 12%, rgba(251, 191, 36, 0.16) 0%, transparent 70%),
+    radial-gradient(ellipse 42% 32% at 84% 16%, rgba(245, 158, 11, 0.14) 0%, transparent 72%),
+    radial-gradient(ellipse 50% 38% at 52% 92%, rgba(220, 38, 38, 0.16) 0%, transparent 72%);
+  animation: tvAuroraDrift 16s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+@keyframes tvAuroraDrift {
+  0% {
+    transform: translate3d(-1.5%, -1%, 0) scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate3d(1.5%, 1.2%, 0) scale(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-0.8%, 0.6%, 0) scale(1.01);
+    opacity: 0.9;
+  }
+}
+
+/* Gently falling snowflakes & starlight flecks */
+.tv-snow {
+  position: absolute;
+  top: -28px;
+  color: #fffbeb;
+  user-select: none;
+  text-shadow: 0 0 10px rgba(254, 240, 138, 0.55);
+  animation-name: tvSnowFall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+.tv-snow--star {
+  color: #fde68a;
+  text-shadow: 0 0 12px rgba(251, 191, 36, 0.85);
+}
+
+.tv-snow--dot {
+  color: #fef3c7;
+  filter: blur(0.6px);
+}
+
+@keyframes tvSnowFall {
+  0% {
+    transform: translate3d(0, -4vh, 0) rotate(0deg);
+  }
+  33% {
+    transform: translate3d(18px, 34vh, 0) rotate(120deg);
+  }
+  66% {
+    transform: translate3d(-14px, 70vh, 0) rotate(240deg);
+  }
+  100% {
+    transform: translate3d(10px, 108vh, 0) rotate(360deg);
+  }
+}
+
+/* Soft twinkling 4-point golden stardust glints */
+.tv-stardust {
+  position: absolute;
+  background: radial-gradient(circle, #fffbeb 0%, #fde047 38%, transparent 72%);
+  clip-path: polygon(
+    50% 0%,
+    60% 40%,
+    100% 50%,
+    60% 60%,
+    50% 100%,
+    40% 60%,
+    0% 50%,
+    40% 40%
+  );
+  animation: tvStarTwinkle 3.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes tvStarTwinkle {
+  0%,
+  100% {
+    opacity: 0.15;
+    transform: scale(0.65) rotate(0deg);
+  }
+  50% {
+    opacity: 0.92;
+    transform: scale(1.25) rotate(28deg);
+  }
+}
+
+/* Top Christmas Fairy-Light Garland */
+.tv-garland {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: clamp(22px, 3vh, 30px);
+  pointer-events: none;
+  z-index: 8;
+  overflow: hidden;
+}
+
+.tv-garland__wire {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.tv-garland__bulbs {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 4px 1.6vw 0;
+}
+
+.tv-bulb {
+  width: clamp(7px, 0.72vw, 11px);
+  height: clamp(10px, 1.05vw, 15px);
+  border-radius: 50% 50% 55% 55% / 38% 38% 62% 62%;
+  animation: tvBulbTwinkle 3.2s ease-in-out infinite;
+  will-change: opacity, transform;
+}
+
+.tv-bulb:nth-child(odd) {
+  margin-top: 2px;
+}
+
+.tv-bulb:nth-child(4n + 2) {
+  margin-top: 7px;
+}
+
+.tv-bulb:nth-child(4n) {
+  margin-top: 5px;
+}
+
+.tv-bulb--gold {
+  background: radial-gradient(circle at 38% 32%, #fffbeb 0%, #fde047 45%, #d97706 100%);
+  box-shadow: 0 0 10px 2px rgba(250, 204, 21, 0.8), 0 0 22px 4px rgba(245, 158, 11, 0.42);
+}
+
+.tv-bulb--warm {
+  background: radial-gradient(circle at 38% 32%, #ffffff 0%, #fef3c7 55%, #f59e0b 100%);
+  box-shadow: 0 0 10px 2px rgba(254, 243, 199, 0.82), 0 0 20px 4px rgba(251, 191, 36, 0.36);
+}
+
+.tv-bulb--ruby {
+  background: radial-gradient(circle at 38% 32%, #fecaca 0%, #ef4444 50%, #991b1b 100%);
+  box-shadow: 0 0 10px 2px rgba(248, 113, 113, 0.82), 0 0 20px 4px rgba(220, 38, 38, 0.42);
+}
+
+.tv-bulb--emerald {
+  background: radial-gradient(circle at 38% 32%, #d1fae5 0%, #34d399 50%, #047857 100%);
+  box-shadow: 0 0 10px 2px rgba(52, 211, 153, 0.78), 0 0 20px 4px rgba(16, 185, 129, 0.38);
+}
+
+@keyframes tvBulbTwinkle {
+  0%,
+  100% {
+    opacity: 0.62;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+/* Keep foreground TV panels crisply above ambient magic */
+.tv-header,
+.tv-stage,
+.tv-footer {
+  position: relative;
+  z-index: 2;
+}
+
+/* Radiant Star-of-Bethlehem Halo Behind Header Church Logo */
+.tv-header__logo-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.tv-header__halo {
+  position: absolute;
+  inset: -10px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(254, 240, 138, 0.55) 0%, rgba(245, 158, 11, 0.16) 48%, transparent 72%);
+  animation: tvHaloPulse 4.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes tvHaloPulse {
+  0%,
+  100% {
+    transform: scale(0.92);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scale(1.14);
+    opacity: 1;
+  }
+}
+
+.tv-header__h1 {
+  background: linear-gradient(180deg, #ffffff 0%, #fffbeb 62%, #fde68a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 12px rgba(245, 158, 11, 0.25));
+}
+
+/* Live Ticking Countdown Sec Glow */
+.tv-countdown__unit--sec {
+  border-color: rgba(251, 191, 36, 0.58);
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.22);
+}
+
+/* Metallic Shimmer Sweep on Hero Total Seats KPI */
+.tv-kpi--hero {
+  position: relative;
+  overflow: hidden;
+}
+
+.tv-kpi--hero::after {
+  content: '';
+  position: absolute;
+  inset: -40% auto -40% -65%;
+  width: 48%;
+  background: linear-gradient(
+    115deg,
+    transparent 0%,
+    rgba(254, 240, 138, 0.14) 50%,
+    transparent 100%
+  );
+  transform: skewX(-18deg);
+  animation: tvFoilSweep 7.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* Silky Golden Shimmer Sweep on Guest-Bringing Family Cards */
+.tv-member-card--gold {
+  position: relative;
+  overflow: hidden;
+}
+
+.tv-member-card--gold::after {
+  content: '';
+  position: absolute;
+  inset: -30% auto -30% -80%;
+  width: 55%;
+  background: linear-gradient(
+    115deg,
+    transparent 0%,
+    rgba(255, 251, 235, 0.15) 50%,
+    transparent 100%
+  );
+  transform: skewX(-20deg);
+  animation: tvFoilSweep 9s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.tv-member-card--gold:nth-child(3n + 2)::after {
+  animation-delay: 2.2s;
+}
+
+.tv-member-card--gold:nth-child(3n)::after {
+  animation-delay: 4.4s;
+}
+
+@keyframes tvFoilSweep {
+  0%,
+  58% {
+    transform: translateX(0) skewX(-20deg);
+    opacity: 0;
+  }
+  72% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(420%) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+/* Poster QR Card Magical Glow & Festive Holly Crown */
+.tv-poster-qr {
+  position: relative;
+  box-shadow:
+    0 20px 44px rgba(0, 0, 0, 0.48),
+    0 0 28px rgba(251, 191, 36, 0.24);
+  animation: tvQrAura 5.5s ease-in-out infinite;
+}
+
+@keyframes tvQrAura {
+  0%,
+  100% {
+    box-shadow:
+      0 20px 44px rgba(0, 0, 0, 0.48),
+      0 0 22px rgba(251, 191, 36, 0.18);
+  }
+  50% {
+    box-shadow:
+      0 20px 44px rgba(0, 0, 0, 0.48),
+      0 0 36px rgba(251, 191, 36, 0.38);
+  }
+}
+
+.tv-poster-holly {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: clamp(3.1rem, 4.2vw, 4.4rem);
+  height: auto;
+  z-index: 4;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.45));
+  pointer-events: none;
+}
+
+.tv-poster-star {
+  animation: tvStarSpinPulse 6s ease-in-out infinite;
+}
+
+.tv-poster-star--tr,
+.tv-poster-star--bl {
+  animation-delay: 2.4s;
+}
+
+@keyframes tvStarSpinPulse {
+  0%,
+  100% {
+    transform: scale(0.92) rotate(0deg);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.1) rotate(14deg);
+    opacity: 1;
+  }
+}
+
+/* Shimmer accent on INVITE ONE footer ribbon */
+.tv-prompt-bar__tag {
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.42);
+}
+
+/* Respect Reduced Motion Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .tv-magic-aurora,
+  .tv-snow,
+  .tv-stardust,
+  .tv-bulb,
+  .tv-header__halo,
+  .tv-kpi--hero::after,
+  .tv-member-card--gold::after,
+  .tv-poster-qr,
+  .tv-poster-star {
+    animation: none !important;
+  }
+}
