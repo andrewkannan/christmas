@@ -13,9 +13,9 @@ import { SparkleIcon } from '../components/Icons.tsx';
 const RESERVE_PUBLIC_URL = 'https://christmas.thisiscccbilingual.com/reserve';
 const EVENT_TARGET_ISO = '2026-12-24T19:30:00+08:00';
 
-// Fixed 6-row grid guarantees generous, uniform card height — mathematically impossible to squish
-const BOARD_PAGE_SIZE_DESKTOP = 18; // 3 cols x 6 rows
-const BOARD_PAGE_SIZE_COMPACT = 12; // 2 cols x 6 rows
+// Fixed-row single-line pill grid packs way more names cleanly without ever squishing
+const BOARD_PAGE_SIZE_DESKTOP = 40; // 4 cols x 10 rows (1080p+)
+const BOARD_PAGE_SIZE_COMPACT = 27; // 3 cols x 9 rows (720p)
 const PAGE_ROTATE_MS = 8500;
 const PAGE_EXIT_MS = 380;
 const PROMPT_ROTATE_MS = 8000;
@@ -511,7 +511,7 @@ export function PresentCrownPage({ settings }: PresentCrownPageProps) {
   const [toast, setToast] = useState<CelebrationToast | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [pageSize, setPageSize] = useState<number>(() =>
-    typeof window !== 'undefined' && window.innerWidth <= 1480
+    typeof window !== 'undefined' && window.innerWidth <= 1520
       ? BOARD_PAGE_SIZE_COMPACT
       : BOARD_PAGE_SIZE_DESKTOP
   );
@@ -585,7 +585,7 @@ export function PresentCrownPage({ settings }: PresentCrownPageProps) {
     };
     const onResize = () => {
       setPageSize(
-        window.innerWidth <= 1480 ? BOARD_PAGE_SIZE_COMPACT : BOARD_PAGE_SIZE_DESKTOP
+        window.innerWidth <= 1520 ? BOARD_PAGE_SIZE_COMPACT : BOARD_PAGE_SIZE_DESKTOP
       );
     };
     document.addEventListener('fullscreenchange', onFsChange);
@@ -776,9 +776,28 @@ export function PresentCrownPage({ settings }: PresentCrownPageProps) {
 
       {/* MAIN 16:9 TV STAGE */}
       <div className="tv-stage">
-        {/* LEFT COLUMN: SCOREBOARD + GIANT POSTER-STYLE QR CARD */}
+        {/* LEFT COLUMN: GIANT POSTER QR CARD ON TOP + LIVE SCOREBOARD BELOW */}
         <aside className="tv-left-col">
-          {/* Live Scoreboard */}
+          {/* Poster-Styled Giant Scannable QR Card -> /reserve */}
+          <div className="tv-poster-qr">
+            <HollySprig className="tv-poster-holly" />
+            <div className="tv-poster-qr__inner">
+              <PosterStarburst className="tv-poster-star tv-poster-star--tl" />
+              <PosterStarburst className="tv-poster-star tv-poster-star--tr" />
+              <PosterStarburst className="tv-poster-star tv-poster-star--bl" />
+              <PosterStarburst className="tv-poster-star tv-poster-star--br" />
+
+              <div className="tv-poster-qr__heading">
+                <span className="tv-poster-qr__script">Reserve Seats</span>
+              </div>
+
+              <div className="tv-poster-qr__frame">
+                <PosterStyleQrSvg url={RESERVE_PUBLIC_URL} />
+              </div>
+            </div>
+          </div>
+
+          {/* Live Scoreboard Below QR */}
           <div className="tv-scoreboard" aria-label="Live Christmas reservation totals">
             <div className="tv-kpi tv-kpi--hero">
               <div className="tv-kpi__label">Total Seats Reserved</div>
@@ -814,29 +833,9 @@ export function PresentCrownPage({ settings }: PresentCrownPageProps) {
               </div>
             </div>
           </div>
-
-          {/* Poster-Styled Giant Scannable QR Card -> /reserve */}
-          <div className="tv-poster-qr">
-            <HollySprig className="tv-poster-holly" />
-            <div className="tv-poster-qr__inner">
-              <PosterStarburst className="tv-poster-star tv-poster-star--tl" />
-              <PosterStarburst className="tv-poster-star tv-poster-star--tr" />
-              <PosterStarburst className="tv-poster-star tv-poster-star--bl" />
-              <PosterStarburst className="tv-poster-star tv-poster-star--br" />
-
-              <div className="tv-poster-qr__heading">
-                <span className="tv-poster-qr__script">Reserve Seats</span>
-                <span className="tv-poster-qr__pill">SCAN FOR FAMILY &amp; FRIENDS</span>
-              </div>
-
-              <div className="tv-poster-qr__frame">
-                <PosterStyleQrSvg url={RESERVE_PUBLIC_URL} />
-              </div>
-            </div>
-          </div>
         </aside>
 
-        {/* RIGHT COLUMN: ZERO-CLUTTER UNIFIED SEAT BOARD WITH SLEEK 3D STAGGERED PAGE TRANSITIONS */}
+        {/* RIGHT COLUMN: COMPACT SINGLE-LINE NAME PILLS WITH SLEEK 3D STAGGERED PAGE TRANSITIONS */}
         <section
           className="tv-panel tv-panel--unified"
           aria-label="Church family and invited guests live board"
@@ -873,26 +872,28 @@ export function PresentCrownPage({ settings }: PresentCrownPageProps) {
                         }
                         aria-hidden="true"
                       />
-                      <div className="tv-member-card__text">
-                        <strong className="tv-member-card__name">{member.memberName}</strong>
-                        <span className="tv-member-card__sub">
-                          {member.hasGuests
-                            ? member.familySeats > 0
-                              ? `Family: ${member.familySeats}`
-                              : 'Bringing guests'
-                            : 'Church Family'}
-                        </span>
-                      </div>
+                      <strong className="tv-member-card__name">{member.memberName}</strong>
                     </div>
 
-                    {member.hasGuests ? (
-                      <span className="tv-guest-pill">
-                        +{member.invitedGuestSeats}{' '}
-                        {member.invitedGuestSeats === 1 ? 'Guest' : 'Guests'}
-                      </span>
-                    ) : (
-                      <span className="tv-seat-pill">Family: {member.familySeats}</span>
-                    )}
+                    <div className="tv-member-card__pills">
+                      {member.hasGuests ? (
+                        <>
+                          {member.familySeats > 0 && (
+                            <span
+                              className="tv-num-pill tv-num-pill--warm"
+                              title={`${member.familySeats} family seats`}
+                            >
+                              {member.familySeats}
+                            </span>
+                          )}
+                          <span className="tv-guest-pill">
+                            +{member.invitedGuestSeats}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="tv-num-pill">{member.familySeats}</span>
+                      )}
+                    </div>
                   </article>
                 ))}
               </div>

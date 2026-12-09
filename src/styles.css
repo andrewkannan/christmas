@@ -14832,12 +14832,12 @@ body:has(.app-shell--invite) {
 }
 
 .tv-kpi {
-  border-radius: 0.95rem;
-  padding: clamp(0.5rem, 0.9vh, 0.8rem) clamp(0.75rem, 1.1vw, 1.05rem);
+  border-radius: 0.9rem;
+  padding: clamp(0.4rem, 0.72vh, 0.65rem) clamp(0.65rem, 0.95vw, 0.95rem);
   border: 1.5px solid rgba(255, 255, 255, 0.14);
   background: rgba(34, 8, 12, 0.82);
   display: grid;
-  gap: 0.08rem;
+  gap: 0.04rem;
   text-align: center;
 }
 
@@ -14891,7 +14891,7 @@ body:has(.app-shell--invite) {
 }
 
 .tv-kpi__value {
-  font-size: clamp(1.68rem, 2.65vw, 2.65rem);
+  font-size: clamp(1.48rem, 2.3vw, 2.35rem);
   font-weight: 900;
   line-height: 1.02;
   font-variant-numeric: tabular-nums;
@@ -14899,7 +14899,7 @@ body:has(.app-shell--invite) {
 }
 
 .tv-kpi__value--hero {
-  font-size: clamp(2.35rem, 3.95vw, 4.05rem);
+  font-size: clamp(2.1rem, 3.45vw, 3.55rem);
   background: linear-gradient(180deg, #fffbeb 0%, #fde68a 45%, #f59e0b 100%);
   -webkit-background-clip: text;
   background-clip: text;
@@ -14972,12 +14972,12 @@ body:has(.app-shell--invite) {
   min-height: 0;
   border-radius: 0.9rem;
   background: #fbf6eb;
-  padding: clamp(0.55rem, 1vh, 0.9rem) clamp(0.7rem, 1vw, 1rem);
+  padding: clamp(0.45rem, 0.85vh, 0.78rem) clamp(0.55rem, 0.85vw, 0.85rem);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  gap: clamp(0.32rem, 0.65vh, 0.6rem);
+  gap: clamp(0.25rem, 0.5vh, 0.45rem);
   overflow: hidden;
   box-shadow: inset 0 0 0 2px rgba(147, 23, 29, 0.14);
 }
@@ -15069,8 +15069,8 @@ body:has(.app-shell--invite) {
 }
 
 .tv-qr-svg {
-  width: min(95cqw, 96cqh);
-  height: min(95cqw, 96cqh);
+  width: min(97cqw, 98cqh);
+  height: min(97cqw, 98cqh);
   aspect-ratio: 1 / 1;
   border-radius: 0.9rem;
   border: 2px solid rgba(133, 21, 27, 0.16);
@@ -15101,23 +15101,27 @@ body:has(.app-shell--invite) {
     inset 0 1px 0 rgba(254, 240, 138, 0.24);
 }
 
-/* Exact 6-row grid mathematically prevents any card squishing on 1080p AND 720p */
+/* Fixed-row compact single-line pill grid: 4x10 (40 names) on 1080p, 3x9 (27 names) on 720p */
 .tv-grid {
   flex: 1 1 0%;
   min-height: 0;
   display: grid;
-  grid-template-rows: repeat(6, minmax(0, 1fr));
-  gap: clamp(0.5rem, 0.85vw, 0.85rem);
+  grid-template-rows: repeat(10, minmax(0, 1fr));
+  gap: clamp(0.4rem, 0.68vw, 0.68rem);
   perspective: 900px;
 }
 
 .tv-grid--unified {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-@media (max-width: 1480px) {
+@media (max-width: 1520px) {
+  .tv-grid {
+    grid-template-rows: repeat(9, minmax(0, 1fr));
+  }
+
   .tv-grid--unified {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -15128,9 +15132,9 @@ body:has(.app-shell--invite) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.65rem;
-  border-radius: 0.92rem;
-  padding: clamp(0.45rem, 0.85vh, 0.8rem) clamp(0.75rem, 1.05vw, 1.08rem);
+  gap: 0.45rem;
+  border-radius: 999px;
+  padding: 0 clamp(0.65rem, 0.92vw, 0.95rem);
   min-width: 0;
   box-sizing: border-box;
   will-change: transform, opacity, filter;
@@ -15139,15 +15143,15 @@ body:has(.app-shell--invite) {
 /* Sleek Choreographed 3D Wave Enter / Exit Page Transitions */
 .tv-grid--enter .tv-member-card {
   opacity: 0;
-  transform: translate3d(0, 22px, 0) rotateX(-12deg) scale(0.96);
+  transform: translate3d(0, 18px, 0) rotateX(-12deg) scale(0.96);
   filter: blur(4px);
-  animation: tvCardWaveIn 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  animation-delay: calc(var(--card-idx, 0) * 34ms);
+  animation: tvCardWaveIn 560ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation-delay: calc(var(--card-idx, 0) * 18ms);
 }
 
 .tv-grid--exit .tv-member-card {
-  animation: tvCardWaveOut 340ms cubic-bezier(0.4, 0, 1, 1) forwards;
-  animation-delay: calc(var(--card-idx, 0) * 14ms);
+  animation: tvCardWaveOut 320ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  animation-delay: calc(var(--card-idx, 0) * 8ms);
 }
 
 @keyframes tvCardWaveIn {
@@ -15234,14 +15238,14 @@ body:has(.app-shell--invite) {
 .tv-member-card__main {
   display: flex;
   align-items: center;
-  gap: 0.58rem;
+  gap: 0.48rem;
   min-width: 0;
 }
 
 .tv-member-card__dot--warm {
   flex-shrink: 0;
-  width: 0.6rem;
-  height: 0.6rem;
+  width: 0.52rem;
+  height: 0.52rem;
   border-radius: 50%;
   background: #fde047;
   box-shadow: 0 0 10px rgba(250, 204, 21, 0.8);
@@ -15249,62 +15253,65 @@ body:has(.app-shell--invite) {
 
 .tv-red-dot {
   flex-shrink: 0;
-  width: 0.54rem;
-  height: 0.54rem;
+  width: 0.48rem;
+  height: 0.48rem;
   border-radius: 50%;
   background: #fca5a5;
   box-shadow: 0 0 8px rgba(252, 165, 165, 0.55);
 }
 
-.tv-member-card__text {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 0.1rem;
-  min-width: 0;
-}
-
 .tv-member-card__name {
-  font-size: clamp(0.95rem, 1.28vw, 1.32rem);
+  font-size: clamp(0.84rem, 1.08vw, 1.12rem);
   font-weight: 800;
   color: #fffdf9;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  line-height: 1.2;
-}
-
-.tv-member-card__sub {
-  font-size: clamp(0.72rem, 0.86vw, 0.88rem);
-  font-weight: 600;
-  color: rgba(255, 245, 232, 0.78);
   line-height: 1.15;
 }
 
-.tv-guest-pill {
+.tv-member-card__pills {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
   flex-shrink: 0;
-  padding: 0.28rem 0.72rem;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #fef08a 0%, #f59e0b 100%);
-  color: #2b1002;
-  font-size: clamp(0.78rem, 0.98vw, 0.98rem);
-  font-weight: 900;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-  box-shadow: 0 3px 12px rgba(245, 158, 11, 0.34);
 }
 
-.tv-seat-pill {
-  flex-shrink: 0;
-  padding: 0.26rem 0.66rem;
+.tv-num-pill {
+  display: inline-grid;
+  place-items: center;
+  min-width: clamp(1.65rem, 2.05vw, 2.05rem);
+  padding: 0.16rem 0.48rem;
   border-radius: 999px;
   background: rgba(254, 226, 226, 0.16);
   border: 1px solid rgba(254, 202, 202, 0.36);
-  color: #ffe4e6;
-  font-size: clamp(0.76rem, 0.92vw, 0.92rem);
-  font-weight: 800;
+  color: #fff1f2;
+  font-size: clamp(0.76rem, 0.94vw, 0.96rem);
+  font-weight: 900;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.tv-num-pill--warm {
+  background: rgba(255, 251, 235, 0.14);
+  border-color: rgba(254, 240, 138, 0.4);
+  color: #fef3c7;
+}
+
+.tv-guest-pill {
+  display: inline-grid;
+  place-items: center;
+  min-width: clamp(2rem, 2.4vw, 2.45rem);
+  padding: 0.16rem 0.54rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fef08a 0%, #f59e0b 100%);
+  color: #2b1002;
+  font-size: clamp(0.76rem, 0.94vw, 0.96rem);
+  font-weight: 900;
+  line-height: 1.15;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+  box-shadow: 0 3px 10px rgba(245, 158, 11, 0.34);
 }
 
 /* ---- Sleek Kinetic Pagination Bar ---- */
