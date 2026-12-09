@@ -1136,7 +1136,7 @@ export function AdminConsolePage({
               <input
                 id="admin-search-input"
                 type="search"
-                placeholder="Search attendee, phone, inviting Church Member, notes, or code…"
+                placeholder="Search attendee, phone, inviting Church Member, or notes…"
                 className="form-input"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -1288,7 +1288,6 @@ export function AdminConsolePage({
                             )}
                             <span className={roleMeta.className}>{roleMeta.label}</span>
                             <strong className="admin-soul-name">{rec.soulName}</strong>
-                            <code className="admin-code-chip">{rec.code}</code>
                           </div>
                           <div className="admin-soul-meta">
                             <span>📱 {rec.soulPhone}</span>
@@ -1603,7 +1602,6 @@ export function AdminConsolePage({
                           <div className="admin-visits-page-cell">
                             <span className={roleMeta.className}>{roleMeta.label}</span>
                             <strong>{bk.soulName}</strong>
-                            {bk.code && <code className="admin-code-chip">{bk.code}</code>}
                           </div>
                         </td>
                         <td>{bk.soulPhone || '—'}</td>
@@ -1684,7 +1682,7 @@ export function AdminConsolePage({
               </div>
               <span className="muted-text">
                 {deleteTarget.memberCount} {deleteTarget.memberCount === 1 ? 'seat' : 'seats'} ·{' '}
-                {deleteTarget.soulPhone || 'No phone'} · Code {deleteTarget.code}
+                {deleteTarget.soulPhone || 'No phone'}
               </span>
             </div>
 
