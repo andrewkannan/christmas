@@ -52,6 +52,7 @@ import { AdminConsolePage } from './admin/AdminConsolePage.tsx';
 import { ChristmasCastleMagic } from './components/ChristmasCastleMagic.tsx';
 import { OpeningLabPage } from './opening/OpeningLabPage.tsx';
 import { MemberReservePage } from './reserve/MemberReservePage.tsx';
+import { ChristmasPosterPage } from './poster/ChristmasPosterPage.tsx';
 
 type RouteMode =
   | 'player'
@@ -62,6 +63,7 @@ type RouteMode =
   | 'reserve'
   | 'opening'
   | 'present'
+  | 'poster'
   | 'admin';
 
 function resolveRouteMode(pathname: string): RouteMode {
@@ -72,6 +74,7 @@ function resolveRouteMode(pathname: string): RouteMode {
   if (pathname.startsWith('/reserve')) return 'reserve';
   if (pathname.startsWith('/opening')) return 'opening';
   if (pathname.startsWith('/present')) return 'present';
+  if (pathname.startsWith('/poster')) return 'poster';
   if (pathname.startsWith('/admin')) return 'admin';
   return 'player';
 }
@@ -85,6 +88,7 @@ const ROUTE_TO_PATH: Record<RouteMode, TrackedPagePath> = {
   reserve: '/reserve',
   opening: '/opening',
   present: '/present',
+  poster: '/poster',
   admin: '/admin',
 };
 
@@ -209,6 +213,7 @@ export function App() {
       window.location.pathname.startsWith('/reserve') ||
       window.location.pathname.startsWith('/opening') ||
       window.location.pathname.startsWith('/present') ||
+      window.location.pathname.startsWith('/poster') ||
       window.location.pathname.startsWith('/admin')
     ) {
       return;
@@ -290,7 +295,8 @@ export function App() {
       routeMode === 'admin' ||
       routeMode === 'storyboard' ||
       routeMode === 'register' ||
-      routeMode === 'reserve'
+      routeMode === 'reserve' ||
+      routeMode === 'poster'
     ) {
       setMusicScene('none');
       return;
@@ -322,7 +328,9 @@ export function App() {
                 ? '/opening'
                 : nextMode === 'present'
                   ? '/present'
-                  : nextMode === 'storyboard'
+                  : nextMode === 'poster'
+                    ? '/poster'
+                    : nextMode === 'storyboard'
                     ? '/storyboard'
                     : nextMode === 'winners'
                       ? '/winners'
@@ -400,10 +408,14 @@ export function App() {
     routeMode === 'register' ||
     routeMode === 'reserve' ||
     routeMode === 'opening' ||
-    routeMode === 'present';
+    routeMode === 'present' ||
+    routeMode === 'poster';
 
   const isGuestInviteRoute =
-    routeMode === 'register' || routeMode === 'reserve' || routeMode === 'opening';
+    routeMode === 'register' ||
+    routeMode === 'reserve' ||
+    routeMode === 'opening' ||
+    routeMode === 'poster';
 
   return (
     <div
@@ -514,6 +526,13 @@ export function App() {
               <button
                 type="button"
                 className="btn btn--ghost btn--sm"
+                onClick={() => navigateMode('poster')}
+              >
+                A4 Poster
+              </button>
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
                 onClick={() => navigateMode('player')}
               >
                 Arcade
@@ -552,6 +571,11 @@ export function App() {
           <MemberReservePage settings={settings} />
         ) : routeMode === 'opening' ? (
           <OpeningLabPage />
+        ) : routeMode === 'poster' ? (
+          <ChristmasPosterPage
+            onBackHome={() => navigateMode('player')}
+            onOpenAdmin={() => navigateMode('admin')}
+          />
         ) : routeMode === 'present' ? (
           <PresentCrownPage
             settings={settings}

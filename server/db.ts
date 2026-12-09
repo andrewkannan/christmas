@@ -4046,6 +4046,7 @@ export class ArcadeDatabase {
     if (cleaned === '/reserve' || cleaned.startsWith('/reserve/')) return '/reserve';
     if (cleaned === '/opening' || cleaned.startsWith('/opening/')) return '/opening';
     if (cleaned === '/present' || cleaned.startsWith('/present/')) return '/present';
+    if (cleaned === '/poster' || cleaned.startsWith('/poster/')) return '/poster';
     if (cleaned === '/admin' || cleaned.startsWith('/admin/')) return '/admin';
     return null;
   }

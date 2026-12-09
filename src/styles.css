@@ -13723,6 +13723,390 @@ body:has(.app-shell--invite) {
   gap: 0.65rem;
 }
 
+/* ==========================================================================
+   /poster — ISO A4 Print-Ready Christmas Arcade QR Poster (210mm × 297mm)
+   ========================================================================== */
+.a4-studio {
+  min-block-size: 100dvh;
+  background: #1b1716;
+  color: #fffdf9;
+  padding: 1rem 1rem 2.5rem;
+  display: grid;
+  gap: 1.1rem;
+  align-content: start;
+  justify-items: center;
+}
+
+.a4-toolbar {
+  inline-size: min(100%, 56rem);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 0.95rem;
+  border-radius: 1rem;
+  background: rgba(255, 253, 249, 0.08);
+  border: 1px solid rgba(240, 180, 67, 0.28);
+}
+
+.a4-toolbar__left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.a4-toolbar__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #fde68a;
+}
+
+.a4-toolbar__presets {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.a4-toolbar__tab {
+  padding: 0.36rem 0.72rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.84);
+  font: 600 0.78rem/1.2 var(--rg-sans, 'Poppins', sans-serif);
+  cursor: pointer;
+}
+.a4-toolbar__tab.is-active {
+  background: #f0b443;
+  color: #1b1714;
+  border-color: #f0b443;
+  font-weight: 800;
+}
+
+.a4-toolbar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.a4-toolbar__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.48rem 0.88rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font: 700 0.8rem/1 var(--rg-sans, 'Poppins', sans-serif);
+  cursor: pointer;
+}
+.a4-toolbar__btn--primary {
+  background: #c1272d;
+  border-color: #f0b443;
+  color: #ffffff;
+}
+.a4-toolbar__btn--primary:hover {
+  background: #a51d23;
+}
+
+.a4-toolbar__tip {
+  margin: 0;
+  inline-size: min(100%, 56rem);
+  padding: 0.55rem 0.9rem;
+  border-radius: 0.75rem;
+  background: rgba(240, 180, 67, 0.16);
+  border: 1px solid rgba(240, 180, 67, 0.4);
+  color: #fef3c7;
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+.a4-stage {
+  inline-size: 100%;
+  display: grid;
+  place-items: center;
+}
+
+/* Exact ISO A4 Portrait Aspect Ratio (210 × 297 mm) */
+.a4-sheet {
+  position: relative;
+  inline-size: min(100%, 49rem);
+  aspect-ratio: 210 / 297;
+  container-type: inline-size;
+  overflow: hidden;
+  border-radius: 0.35rem;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
+  background: #b82127;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.a4-sheet__backdrop {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  display: block;
+}
+
+.a4-content {
+  position: relative;
+  z-index: 1;
+  inline-size: 100%;
+  block-size: 100%;
+  padding: 9.2cqw 11.5cqw 8.5cqw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.a4-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.2cqw;
+  padding: 0.9cqw 2.6cqw;
+  border-radius: 999px;
+  background: rgba(19, 88, 54, 0.09);
+  border: 0.25cqw solid rgba(19, 88, 54, 0.22);
+  color: #135836;
+  font-family: 'Poppins', system-ui, sans-serif;
+  font-size: 2.05cqw;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.a4-title {
+  margin: 0.8cqw 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: 'Pacifico', 'Brush Script MT', cursive;
+  font-weight: 400;
+  font-size: 12.2cqw;
+  line-height: 1.06;
+  color: #93171d;
+  transform: rotate(-4deg);
+  text-shadow: 0.35cqw 0.45cqw 0 rgba(240, 180, 67, 0.32);
+}
+
+.a4-qr-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.6cqw;
+  margin-block-start: 2.2cqw;
+}
+
+.a4-qr-card {
+  position: relative;
+  inline-size: 46cqw;
+  padding: 2.4cqw 2.4cqw 4.8cqw;
+  border-radius: 3.4cqw;
+  background: #ffffff;
+  border: 0.55cqw solid #93171d;
+  box-shadow: 0 1.6cqw 3.8cqw rgba(92, 12, 16, 0.16);
+  display: grid;
+  justify-items: center;
+}
+
+.a4-qr-svg {
+  inline-size: 100%;
+  block-size: auto;
+  display: block;
+}
+
+.a4-qr-card__pill {
+  position: absolute;
+  inset-block-end: -2.6cqw;
+  padding: 1.1cqw 3.8cqw;
+  border-radius: 999px;
+  background: #135836;
+  color: #ffffff;
+  border: 0.45cqw solid #fbf6eb;
+  font-family: 'Poppins', system-ui, sans-serif;
+  font-size: 2.55cqw;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  box-shadow: 0 0.7cqw 1.8cqw rgba(19, 88, 54, 0.35);
+  white-space: nowrap;
+}
+
+.a4-url-label {
+  margin: 2.2cqw 0 0;
+  font-family: 'Poppins', system-ui, sans-serif;
+  font-size: 2.55cqw;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #7f1318;
+}
+
+.a4-tagline {
+  margin: 0.4cqw 0 0;
+  max-inline-size: 70cqw;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 4.55cqw;
+  font-weight: 800;
+  line-height: 1.24;
+  color: #135836;
+}
+
+.a4-steps {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1.1cqw;
+}
+
+.a4-step-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.9cqw;
+  padding: 0.95cqw 1.85cqw;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 0.3cqw solid rgba(147, 23, 29, 0.28);
+  color: #7f1318;
+  font-family: 'Poppins', system-ui, sans-serif;
+  font-size: 2.02cqw;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.a4-step-chip em {
+  font-style: normal;
+  color: #d99728;
+  font-weight: 800;
+  margin-inline-start: 0.25cqw;
+}
+
+.a4-footer {
+  inline-size: 100%;
+  padding-block-start: 1.8cqw;
+  border-top: 0.3cqw dashed rgba(147, 23, 29, 0.25);
+  display: grid;
+  gap: 0.45cqw;
+  font-family: 'Poppins', system-ui, sans-serif;
+  color: #4a2d24;
+}
+.a4-footer strong {
+  font-size: 2.4cqw;
+  font-weight: 800;
+  color: #8a1014;
+}
+.a4-footer span {
+  font-size: 2.05cqw;
+  font-weight: 600;
+  color: #135836;
+}
+
+/* Hand-Drawn Festive Doodles (positioned cleanly in the cream margins with zero text overlap) */
+.a4-doodle,
+.a4-star {
+  position: absolute;
+  pointer-events: none;
+}
+
+.a4-doodle--candy {
+  inline-size: 12.2cqw;
+  inset-block-start: 14.5cqw;
+  inset-inline-start: 9.2cqw;
+  transform: rotate(-20deg);
+}
+.a4-doodle--gift {
+  inline-size: 12.2cqw;
+  inset-block-start: 27.5cqw;
+  inset-inline-end: 9.8cqw;
+  transform: rotate(7deg);
+}
+.a4-doodle--cane-big {
+  inline-size: 13.5cqw;
+  inset-block-start: 50.5cqw;
+  inset-inline-start: 9cqw;
+  transform: rotate(-28deg);
+}
+.a4-doodle--bauble {
+  inline-size: 13.8cqw;
+  inset-block-start: 50cqw;
+  inset-inline-end: 9cqw;
+  transform: rotate(10deg);
+}
+.a4-doodle--controller {
+  inline-size: 12cqw;
+  inset-block-start: 78.5cqw;
+  inset-inline-start: 9.8cqw;
+  transform: rotate(-12deg);
+}
+.a4-doodle--tree {
+  inline-size: 11.8cqw;
+  inset-block-start: 75cqw;
+  inset-inline-end: 9.6cqw;
+  transform: rotate(4deg);
+}
+
+.a4-star--1 {
+  inline-size: 4.8cqw;
+  inset-block-start: 35.5cqw;
+  inset-inline-start: 13.5cqw;
+}
+.a4-star--2 {
+  inline-size: 4.4cqw;
+  inset-block-start: 42.5cqw;
+  inset-inline-end: 13cqw;
+}
+.a4-star--3 {
+  inline-size: 4.5cqw;
+  inset-block-start: 70cqw;
+  inset-inline-start: 17.5cqw;
+}
+.a4-star--4 {
+  inline-size: 4.4cqw;
+  inset-block-start: 68.5cqw;
+  inset-inline-end: 15.5cqw;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+
+@media print {
+  html,
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+  .a4-studio {
+    padding: 0 !important;
+    min-block-size: auto !important;
+    background: #ffffff !important;
+    display: block !important;
+  }
+  .a4-stage {
+    display: block !important;
+  }
+  .a4-sheet {
+    inline-size: 210mm !important;
+    block-size: 297mm !important;
+    max-inline-size: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    page-break-after: avoid;
+    break-inside: avoid;
+  }
+}
+
 
 
 

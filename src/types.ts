@@ -917,6 +917,7 @@ export const TRACKED_PAGES = [
   { path: '/opening', label: 'Opening Studio & Train Tour', category: 'public' },
   { path: '/winners', label: 'Booth Winners Hub', category: 'public' },
   { path: '/storyboard', label: 'Promo Storyboard', category: 'public' },
+  { path: '/poster', label: 'A4 QR Poster', category: 'staff' },
   { path: '/team', label: 'Team Analytics Console', category: 'staff' },
   { path: '/admin', label: 'Admin Console', category: 'staff' },
 ] as const;
