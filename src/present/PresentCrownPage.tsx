@@ -877,19 +877,22 @@ export function PresentCrownPage({ settings }: PresentCrownPageProps) {
 
                     <div className="tv-member-card__pills">
                       {member.hasGuests ? (
-                        <>
+                        <span
+                          className="tv-split-badge"
+                          aria-label={`${
+                            member.familySeats > 0 ? `${member.familySeats} family, ` : ''
+                          }${member.invitedGuestSeats} invited ${
+                            member.invitedGuestSeats === 1 ? 'guest' : 'guests'
+                          }`}
+                        >
                           {member.familySeats > 0 && (
-                            <span
-                              className="tv-num-pill tv-num-pill--warm"
-                              title={`${member.familySeats} family seats`}
-                            >
-                              {member.familySeats}
-                            </span>
+                            <span className="tv-split-badge__fam">{member.familySeats}</span>
                           )}
-                          <span className="tv-guest-pill">
-                            +{member.invitedGuestSeats}
+                          <span className="tv-split-badge__guest">
+                            <small>Guest</small>
+                            <strong>+{member.invitedGuestSeats}</strong>
                           </span>
-                        </>
+                        </span>
                       ) : (
                         <span className="tv-num-pill">{member.familySeats}</span>
                       )}
