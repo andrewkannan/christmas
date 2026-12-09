@@ -143,6 +143,28 @@ export interface PersistedDeletedRecordBackupRow {
   deleted_at: string;
 }
 
+export interface PersistedEvangelismSlotRow {
+  id: number;
+  day_date: string;
+  day_label: string;
+  location: string;
+  time_label: string;
+  leader_name: string;
+  sort_order: number;
+  is_active: number;
+  created_at: string;
+}
+
+export interface PersistedEvangelismSignupRow {
+  id: number;
+  slot_id: number;
+  volunteer_name: string;
+  phone: string;
+  normalized_phone: string;
+  notes: string;
+  created_at: string;
+}
+
 export interface HydratedSnapshot {
   settings: PersistedSettingsRow | null;
   leads: PersistedLeadRow[];
@@ -154,6 +176,8 @@ export interface HydratedSnapshot {
   memberDirectory?: PersistedMemberDirectoryRow[];
   pageVisits?: PersistedPageVisitRow[];
   deletedBackups?: PersistedDeletedRecordBackupRow[];
+  evangelismSlots?: PersistedEvangelismSlotRow[];
+  evangelismSignups?: PersistedEvangelismSignupRow[];
 }
 
 export interface RemotePersistenceAdapter {
@@ -174,6 +198,10 @@ export interface RemotePersistenceAdapter {
   upsertPageVisit?(row: PersistedPageVisitRow): Promise<void>;
   upsertDeletedRecordBackup?(row: PersistedDeletedRecordBackupRow): Promise<void>;
   clearVisitsAndArcadeMetrics?(): Promise<void>;
+  upsertEvangelismSlot?(row: PersistedEvangelismSlotRow): Promise<void>;
+  deleteEvangelismSlot?(id: number): Promise<void>;
+  upsertEvangelismSignup?(row: PersistedEvangelismSignupRow): Promise<void>;
+  deleteEvangelismSignup?(id: number): Promise<void>;
   linkVisitorToLead(leadId: number, visitorId: string): Promise<void>;
   close(): Promise<void>;
 }
@@ -356,6 +384,31 @@ export const POSTGRES_SCHEMA_SQL = `
   );
 
   CREATE INDEX IF NOT EXISTS idx_pg_deleted_backup_at ON deleted_records_backup(deleted_at DESC);
+
+  CREATE TABLE IF NOT EXISTS evangelism_slots (
+    id INTEGER PRIMARY KEY,
+    day_date TEXT NOT NULL,
+    day_label TEXT NOT NULL,
+    location TEXT NOT NULL,
+    time_label TEXT NOT NULL,
+    leader_name TEXT NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS evangelism_signups (
+    id INTEGER PRIMARY KEY,
+    slot_id INTEGER NOT NULL,
+    volunteer_name TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    normalized_phone TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    UNIQUE(slot_id, normalized_phone)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_pg_evang_signups_slot ON evangelism_signups(slot_id);
 `;
 
 /**
@@ -439,6 +492,8 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       memberDirectoryRes,
       pageVisitsRes,
       deletedBackupsRes,
+      evangSlotsRes,
+      evangSignupsRes,
     ] = await Promise.all([
       this.pool.query<{ id: number; json: string | Record<string, unknown>; updated_at: string }>(
         'SELECT id, json, updated_at FROM settings WHERE id = 1'
@@ -452,6 +507,8 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       this.pool.query<Record<string, unknown>>('SELECT * FROM member_directory ORDER BY normalized_phone ASC'),
       this.pool.query<Record<string, unknown>>('SELECT * FROM page_visits ORDER BY id ASC'),
       this.pool.query<Record<string, unknown>>('SELECT * FROM deleted_records_backup ORDER BY id ASC'),
+      this.pool.query<Record<string, unknown>>('SELECT * FROM evangelism_slots ORDER BY id ASC'),
+      this.pool.query<Record<string, unknown>>('SELECT * FROM evangelism_signups ORDER BY id ASC'),
     ]);
 
     const rawSetting = settingsRes.rows[0];
@@ -607,6 +664,30 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       deleted_at: String(r.deleted_at ?? ''),
     }));
 
+    const evangelismSlots: PersistedEvangelismSlotRow[] = (evangSlotsRes?.rows ?? []).map((r) => ({
+      id: Number(r.id),
+      day_date: String(r.day_date ?? ''),
+      day_label: String(r.day_label ?? ''),
+      location: String(r.location ?? ''),
+      time_label: String(r.time_label ?? ''),
+      leader_name: String(r.leader_name ?? ''),
+      sort_order: Number(r.sort_order ?? 0),
+      is_active: r.is_active ? 1 : 0,
+      created_at: String(r.created_at ?? ''),
+    }));
+
+    const evangelismSignups: PersistedEvangelismSignupRow[] = (evangSignupsRes?.rows ?? []).map(
+      (r) => ({
+        id: Number(r.id),
+        slot_id: Number(r.slot_id),
+        volunteer_name: String(r.volunteer_name ?? ''),
+        phone: String(r.phone ?? ''),
+        normalized_phone: String(r.normalized_phone ?? ''),
+        notes: String(r.notes ?? ''),
+        created_at: String(r.created_at ?? ''),
+      })
+    );
+
     return {
       settings,
       leads,
@@ -618,6 +699,8 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       memberDirectory,
       pageVisits,
       deletedBackups,
+      evangelismSlots,
+      evangelismSignups,
     };
   }
 
@@ -952,6 +1035,66 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       this.pool.query('DELETE FROM game_runs'),
       this.pool.query('DELETE FROM analytics_events'),
     ]);
+  }
+
+  async upsertEvangelismSlot(row: PersistedEvangelismSlotRow): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO evangelism_slots (
+         id, day_date, day_label, location, time_label, leader_name,
+         sort_order, is_active, created_at
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       ON CONFLICT (id) DO UPDATE SET
+         day_date = EXCLUDED.day_date,
+         day_label = EXCLUDED.day_label,
+         location = EXCLUDED.location,
+         time_label = EXCLUDED.time_label,
+         leader_name = EXCLUDED.leader_name,
+         sort_order = EXCLUDED.sort_order,
+         is_active = EXCLUDED.is_active`,
+      [
+        row.id,
+        row.day_date,
+        row.day_label,
+        row.location,
+        row.time_label,
+        row.leader_name,
+        row.sort_order,
+        row.is_active,
+        row.created_at,
+      ]
+    );
+  }
+
+  async deleteEvangelismSlot(id: number): Promise<void> {
+    await Promise.all([
+      this.pool.query('DELETE FROM evangelism_signups WHERE slot_id = $1', [id]),
+      this.pool.query('DELETE FROM evangelism_slots WHERE id = $1', [id]),
+    ]);
+  }
+
+  async upsertEvangelismSignup(row: PersistedEvangelismSignupRow): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO evangelism_signups (
+         id, slot_id, volunteer_name, phone, normalized_phone, notes, created_at
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (id) DO UPDATE SET
+         volunteer_name = EXCLUDED.volunteer_name,
+         phone = EXCLUDED.phone,
+         notes = EXCLUDED.notes`,
+      [
+        row.id,
+        row.slot_id,
+        row.volunteer_name,
+        row.phone,
+        row.normalized_phone,
+        row.notes,
+        row.created_at,
+      ]
+    );
+  }
+
+  async deleteEvangelismSignup(id: number): Promise<void> {
+    await this.pool.query('DELETE FROM evangelism_signups WHERE id = $1', [id]);
   }
 
   async linkVisitorToLead(leadId: number, visitorId: string): Promise<void> {

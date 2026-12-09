@@ -27,6 +27,7 @@ import {
   resetVisitsAndArcadeCounts,
 } from '../lib/api.ts';
 import { ChristmasCrownArt } from '../crown/ChristmasCrownArt.tsx';
+import { AdminEvangelismPanel } from './AdminEvangelismPanel.tsx';
 import {
   CheckCircleIcon,
   CloseIcon,
@@ -1714,6 +1715,9 @@ export function AdminConsolePage({
           )
         )}
       </section>
+
+      {/* Christmas Evangelism Slots & Volunteers Manager */}
+      <AdminEvangelismPanel isAdminUser={isAdminUser} />
 
       {/* Password-Protected Delete Confirmation Modal */}
       {deleteTarget && (

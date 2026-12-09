@@ -11,6 +11,12 @@ import type {
   CreateHockeyRoomResponse,
   CrownSettingsPatchInput,
   CrownStatusResponse,
+  EvangelismAdminResponse,
+  EvangelismSignupInput,
+  EvangelismSignupResult,
+  EvangelismSlotAdmin,
+  EvangelismSlotMutationInput,
+  EvangelismSlotPublic,
   EventSettings,
   FullGameLeaderboard,
   HockeyRoomSnapshot,
@@ -533,5 +539,77 @@ export async function patchCrownSettings(
   });
   return parseJsonOrThrow(res);
 }
+
+// --- Christmas Evangelism (/evangelism) ---
+
+export async function fetchEvangelismSlots(): Promise<{ slots: EvangelismSlotPublic[] }> {
+  const res = await fetch('/api/public/evangelism/slots', { cache: 'no-store' });
+  return parseJsonOrThrow(res);
+}
+
+export async function submitEvangelismSignup(
+  input: EvangelismSignupInput
+): Promise<{ result: EvangelismSignupResult; slots: EvangelismSlotPublic[] }> {
+  const res = await fetch('/api/public/evangelism/signup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  return parseJsonOrThrow(res);
+}
+
+export async function fetchEvangelismAdminOverview(): Promise<EvangelismAdminResponse> {
+  const res = await fetch('/api/team/evangelism', {
+    credentials: 'include',
+    cache: 'no-store',
+  });
+  return parseJsonOrThrow(res);
+}
+
+export async function createEvangelismSlot(
+  input: EvangelismSlotMutationInput
+): Promise<{ slot: EvangelismSlotAdmin; overview: EvangelismAdminResponse }> {
+  const res = await fetch('/api/team/evangelism/slots', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  return parseJsonOrThrow(res);
+}
+
+export async function updateEvangelismSlot(
+  id: number,
+  patch: Partial<EvangelismSlotMutationInput>
+): Promise<{ slot: EvangelismSlotAdmin; overview: EvangelismAdminResponse }> {
+  const res = await fetch(`/api/team/evangelism/slots/${id}`, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch),
+  });
+  return parseJsonOrThrow(res);
+}
+
+export async function deleteEvangelismSlot(
+  id: number
+): Promise<{ deleted: true; overview: EvangelismAdminResponse }> {
+  const res = await fetch(`/api/team/evangelism/slots/${id}`, {
+    method: 'DELETE',
+    credentials: 'include',
+  });
+  return parseJsonOrThrow(res);
+}
+
+export async function deleteEvangelismSignup(
+  id: number
+): Promise<{ deleted: true; overview: EvangelismAdminResponse }> {
+  const res = await fetch(`/api/team/evangelism/signups/${id}`, {
+    method: 'DELETE',
+    credentials: 'include',
+  });
+  return parseJsonOrThrow(res);
+}
+
 
 

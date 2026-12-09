@@ -53,6 +53,7 @@ import { ChristmasCastleMagic } from './components/ChristmasCastleMagic.tsx';
 import { OpeningLabPage } from './opening/OpeningLabPage.tsx';
 import { MemberReservePage } from './reserve/MemberReservePage.tsx';
 import { ChristmasPosterPage } from './poster/ChristmasPosterPage.tsx';
+import { EvangelismPage } from './evangelism/EvangelismPage.tsx';
 
 type RouteMode =
   | 'player'
@@ -61,6 +62,7 @@ type RouteMode =
   | 'winners'
   | 'register'
   | 'reserve'
+  | 'evangelism'
   | 'opening'
   | 'present'
   | 'poster'
@@ -72,6 +74,7 @@ function resolveRouteMode(pathname: string): RouteMode {
   if (pathname.startsWith('/winners')) return 'winners';
   if (pathname.startsWith('/register')) return 'register';
   if (pathname.startsWith('/reserve')) return 'reserve';
+  if (pathname.startsWith('/evangelism')) return 'evangelism';
   if (pathname.startsWith('/opening')) return 'opening';
   if (pathname.startsWith('/present')) return 'present';
   if (pathname.startsWith('/poster')) return 'poster';
@@ -205,6 +208,7 @@ export function App() {
       window.location.pathname.startsWith('/winners') ||
       window.location.pathname.startsWith('/register') ||
       window.location.pathname.startsWith('/reserve') ||
+      window.location.pathname.startsWith('/evangelism') ||
       window.location.pathname.startsWith('/opening') ||
       window.location.pathname.startsWith('/present') ||
       window.location.pathname.startsWith('/poster') ||
@@ -290,6 +294,7 @@ export function App() {
       routeMode === 'storyboard' ||
       routeMode === 'register' ||
       routeMode === 'reserve' ||
+      routeMode === 'evangelism' ||
       routeMode === 'poster' ||
       routeMode === 'present'
     ) {
@@ -319,7 +324,9 @@ export function App() {
             ? '/register'
             : nextMode === 'reserve'
               ? '/reserve'
-              : nextMode === 'opening'
+              : nextMode === 'evangelism'
+                ? '/evangelism'
+                : nextMode === 'opening'
                 ? '/opening'
                 : nextMode === 'present'
                   ? '/present'
@@ -402,6 +409,7 @@ export function App() {
     routeMode === 'winners' ||
     routeMode === 'register' ||
     routeMode === 'reserve' ||
+    routeMode === 'evangelism' ||
     routeMode === 'opening' ||
     routeMode === 'present' ||
     routeMode === 'poster';
@@ -409,6 +417,7 @@ export function App() {
   const isGuestInviteRoute =
     routeMode === 'register' ||
     routeMode === 'reserve' ||
+    routeMode === 'evangelism' ||
     routeMode === 'opening' ||
     routeMode === 'poster';
 
@@ -517,6 +526,13 @@ export function App() {
               <button
                 type="button"
                 className="btn btn--ghost btn--sm"
+                onClick={() => navigateMode('evangelism')}
+              >
+                /evangelism
+              </button>
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
                 onClick={() => navigateMode('poster')}
               >
                 A4 Poster
@@ -560,6 +576,8 @@ export function App() {
           <GuestSignupPage />
         ) : routeMode === 'reserve' ? (
           <MemberReservePage settings={settings} />
+        ) : routeMode === 'evangelism' ? (
+          <EvangelismPage />
         ) : routeMode === 'opening' ? (
           <OpeningLabPage />
         ) : routeMode === 'poster' ? (

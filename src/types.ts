@@ -999,3 +999,65 @@ export interface AdminOverviewResponse {
   records: AdminUnifiedRecord[];
 }
 
+export interface EvangelismSlotPublic {
+  id: number;
+  dayDate: string;
+  dayLabel: string;
+  location: string;
+  timeLabel: string;
+  leaderName: string;
+  sortOrder: number;
+  isActive: boolean;
+  volunteerCount: number;
+}
+
+export interface EvangelismSignupRecord {
+  id: number;
+  slotId: number;
+  volunteerName: string;
+  phone: string;
+  normalizedPhone: string;
+  notes: string;
+  createdAt: string;
+  whatsappUrl: string;
+}
+
+export interface EvangelismSlotAdmin extends EvangelismSlotPublic {
+  volunteers: EvangelismSignupRecord[];
+}
+
+export interface EvangelismAdminResponse {
+  totalUniqueVolunteers: number;
+  totalSlotSignups: number;
+  activeSlotsCount: number;
+  slots: EvangelismSlotAdmin[];
+}
+
+export interface EvangelismSignupInput {
+  name: string;
+  phone: string;
+  slotIds: number[];
+  notes?: string;
+  countryCode?: string;
+}
+
+export interface EvangelismSignupResult {
+  volunteerName: string;
+  phone: string;
+  normalizedPhone: string;
+  addedCount: number;
+  alreadySignedUpCount: number;
+  confirmedSlots: EvangelismSlotPublic[];
+}
+
+export interface EvangelismSlotMutationInput {
+  dayDate: string;
+  dayLabel: string;
+  location: string;
+  timeLabel: string;
+  leaderName: string;
+  sortOrder?: number;
+  isActive?: boolean;
+}
+
+

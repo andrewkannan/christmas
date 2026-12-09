@@ -1661,5 +1661,172 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
     res.json({ ok: true });
   });
 
+  // =========================================================================
+  // Christmas Evangelism (/evangelism) — Public & Team Admin Routes
+  // =========================================================================
+
+  const EvangelismSignupSchema = z.object({
+    name: z
+      .string()
+      .trim()
+      .min(2, 'Please enter your full name (at least 2 characters).')
+      .max(80, 'Name must be 80 characters or fewer.'),
+    phone: z
+      .string()
+      .trim()
+      .min(5, 'Please enter your WhatsApp / mobile number.')
+      .max(30, 'Phone number is too long.'),
+    slotIds: z
+      .array(z.coerce.number().int().positive())
+      .min(1, 'Please select at least one evangelism slot.')
+      .max(30, 'Too many slots selected.'),
+    notes: z.string().trim().max(240).optional().default(''),
+    countryCode: z.string().trim().max(6).optional(),
+  });
+
+  const EvangelismSlotSchema = z.object({
+    dayDate: z.string().trim().min(4, 'Date is required.').max(20),
+    dayLabel: z.string().trim().min(2, 'Day label is required.').max(60),
+    location: z.string().trim().min(2, 'Location is required.').max(100),
+    timeLabel: z.string().trim().min(1, 'Time is required.').max(40),
+    leaderName: z.string().trim().min(1, 'Leader is required.').max(80),
+    sortOrder: z.coerce.number().int().min(0).max(999).optional(),
+    isActive: z.boolean().optional(),
+  });
+
+  const EvangelismSlotPatchSchema = EvangelismSlotSchema.partial();
+
+  router.get('/public/evangelism/slots', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ slots: db.listPublicEvangelismSlots() });
+  });
+
+  router.post(
+    '/public/evangelism/signup',
+    asyncHandler(async (req, res) => {
+      const ip = getClientIp(req);
+      if (!leadLimiter.isAllowed(ip)) {
+        res.status(429).json({
+          error: 'Too many sign-ups right now. Please wait a moment and try again.',
+        });
+        return;
+      }
+
+      const parsed = EvangelismSignupSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({
+          error: parsed.error.issues[0]?.message || 'Please check your sign-up details.',
+        });
+        return;
+      }
+
+      const outcome = db.signupForEvangelism(parsed.data);
+      if (!outcome.ok) {
+        res.status(outcome.status).json({ error: outcome.error });
+        return;
+      }
+
+      await db.flushPersistence();
+      res.status(201).json({
+        result: outcome.result,
+        slots: db.listPublicEvangelismSlots(),
+      });
+    })
+  );
+
+  router.get('/team/evangelism', requireActiveTeamAuth, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(db.getEvangelismAdminOverview());
+  });
+
+  router.post(
+    '/team/evangelism/slots',
+    requireTeamAdmin,
+    asyncHandler(async (req, res) => {
+      const parsed = EvangelismSlotSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({
+          error: parsed.error.issues[0]?.message || 'Please check slot details.',
+        });
+        return;
+      }
+
+      const slot = db.createEvangelismSlot(parsed.data);
+      await db.flushPersistence();
+      res.status(201).json({ slot, overview: db.getEvangelismAdminOverview() });
+    })
+  );
+
+  router.patch(
+    '/team/evangelism/slots/:id',
+    requireTeamAdmin,
+    asyncHandler(async (req, res) => {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        res.status(400).json({ error: 'Invalid slot ID.' });
+        return;
+      }
+
+      const parsed = EvangelismSlotPatchSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({
+          error: parsed.error.issues[0]?.message || 'Please check slot update details.',
+        });
+        return;
+      }
+
+      const slot = db.updateEvangelismSlot(id, parsed.data);
+      if (!slot) {
+        res.status(404).json({ error: 'Evangelism slot not found.' });
+        return;
+      }
+
+      await db.flushPersistence();
+      res.json({ slot, overview: db.getEvangelismAdminOverview() });
+    })
+  );
+
+  router.delete(
+    '/team/evangelism/slots/:id',
+    requireTeamAdmin,
+    asyncHandler(async (req, res) => {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        res.status(400).json({ error: 'Invalid slot ID.' });
+        return;
+      }
+
+      const deleted = db.deleteEvangelismSlot(id);
+      if (!deleted) {
+        res.status(404).json({ error: 'Evangelism slot not found.' });
+        return;
+      }
+
+      await db.flushPersistence();
+      res.json({ deleted: true, overview: db.getEvangelismAdminOverview() });
+    })
+  );
+
+  router.delete(
+    '/team/evangelism/signups/:id',
+    requireTeamAdmin,
+    asyncHandler(async (req, res) => {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        res.status(400).json({ error: 'Invalid sign-up ID.' });
+        return;
+      }
+
+      const deleted = db.deleteEvangelismSignup(id);
+      if (!deleted) {
+        res.status(404).json({ error: 'Volunteer sign-up not found.' });
+        return;
+      }
+
+      await db.flushPersistence();
+      res.json({ deleted: true, overview: db.getEvangelismAdminOverview() });
+    })
+  );
+
   return router;
 }

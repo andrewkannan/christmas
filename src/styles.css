@@ -15548,3 +15548,746 @@ body:has(.app-shell--invite) {
     filter: none !important;
   }
 }
+
+/* ==========================================================================
+   /evangelism — Christmas Evangelism Multi-Select Volunteer Sign-Up
+   ========================================================================== */
+
+body:has(.evang-page) {
+  background: #051f15;
+  margin: 0;
+}
+
+.app-shell:has(.evang-page) {
+  max-inline-size: 100%;
+  padding: 0;
+  margin: 0;
+  gap: 0;
+}
+
+.app-shell:has(.evang-page) .app-main {
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  max-inline-size: 100%;
+}
+
+.evang-page {
+  min-block-size: 100dvh;
+  padding: clamp(1rem, 3vw, 2.2rem) clamp(0.85rem, 3vw, 1.5rem) 5.5rem;
+  background:
+    radial-gradient(circle at 15% 8%, rgba(251, 191, 36, 0.16) 0%, transparent 48%),
+    radial-gradient(circle at 85% 18%, rgba(16, 185, 129, 0.18) 0%, transparent 48%),
+    linear-gradient(170deg, #062b1c 0%, #093a26 42%, #051f15 100%);
+  color: #1f2937;
+}
+
+.evang-shell {
+  max-inline-size: 46rem;
+  margin-inline: auto;
+  display: grid;
+  gap: 1.15rem;
+}
+
+.evang-hero {
+  border-radius: 1.35rem;
+  padding: clamp(1.25rem, 3.2vw, 2rem);
+  background:
+    radial-gradient(circle at 82% 10%, rgba(251, 191, 36, 0.22) 0%, transparent 55%),
+    linear-gradient(145deg, #0d4a30 0%, #083321 100%);
+  border: 1.5px solid rgba(251, 191, 36, 0.55);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.32);
+  color: #fffdf9;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.evang-hero__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.2rem;
+}
+
+.evang-hero__logo {
+  width: 3rem;
+  height: 3rem;
+  display: block;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.3));
+}
+
+.evang-lang-switch {
+  display: inline-flex;
+  padding: 0.2rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(253, 230, 138, 0.32);
+}
+
+.evang-lang-btn {
+  border: 0;
+  background: transparent;
+  color: rgba(255, 251, 235, 0.82);
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 0.3rem 0.78rem;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.evang-lang-btn--active {
+  background: linear-gradient(135deg, #fde68a 0%, #f59e0b 100%);
+  color: #2b1002;
+}
+
+.evang-hero__eyebrow {
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #fde68a;
+}
+
+.evang-hero__title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1.75rem, 4.4vw, 2.5rem);
+  font-weight: 800;
+  line-height: 1.08;
+  color: #fffdf9;
+}
+
+.evang-hero__sub {
+  margin: 0;
+  font-size: 0.98rem;
+  line-height: 1.48;
+  color: rgba(255, 251, 235, 0.88);
+}
+
+.evang-card {
+  border-radius: 1.25rem;
+  padding: clamp(1.1rem, 3vw, 1.65rem);
+  background: #fffdf9;
+  border: 1.5px solid rgba(217, 119, 6, 0.24);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.24);
+  display: grid;
+  gap: 1rem;
+}
+
+.evang-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.evang-section-title {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #0b3b26;
+}
+
+.evang-section-hint {
+  margin: 0.2rem 0 0;
+  font-size: 0.88rem;
+  color: #4b5563;
+}
+
+.evang-selected-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.evang-selected-pill {
+  padding: 0.3rem 0.78rem;
+  border-radius: 999px;
+  background: #065f46;
+  color: #fef3c7;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.evang-clear-btn {
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  color: #374151;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.evang-days-list {
+  display: grid;
+  gap: 1.15rem;
+}
+
+.evang-day-group {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.evang-day-heading {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #85151b;
+  padding-bottom: 0.32rem;
+  border-bottom: 1.5px solid rgba(133, 21, 27, 0.14);
+}
+
+.evang-slots-grid {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.evang-slot-btn {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.85rem 0.95rem;
+  border-radius: 0.95rem;
+  border: 1.5px solid #e5e7eb;
+  background: #ffffff;
+  color: #111827;
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease, transform 120ms ease;
+}
+
+.evang-slot-btn:hover {
+  border-color: #10b981;
+  background: #f0fdf4;
+}
+
+.evang-slot-btn--selected {
+  border-color: #059669;
+  background: linear-gradient(135deg, #ecfdf5 0%, #fefce8 100%);
+  box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.18), 0 8px 18px rgba(6, 78, 59, 0.1);
+}
+
+.evang-slot-check {
+  flex-shrink: 0;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 0.5rem;
+  border: 2px solid #cbd5e1;
+  background: #ffffff;
+  display: grid;
+  place-items: center;
+  font-size: 0.95rem;
+  font-weight: 900;
+  color: #ffffff;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+
+.evang-slot-btn--selected .evang-slot-check {
+  border-color: #059669;
+  background: #059669;
+}
+
+.evang-slot-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.evang-slot-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.evang-slot-location {
+  font-size: 1rem;
+  font-weight: 800;
+  color: #111827;
+}
+
+.evang-slot-time {
+  flex-shrink: 0;
+  padding: 0.18rem 0.6rem;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.evang-slot-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.evang-slot-leader {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #374151;
+}
+
+.evang-slot-leader--tbc {
+  color: #6b7280;
+  font-style: italic;
+}
+
+.evang-slot-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.evang-tbc-tag {
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  background: #f3f4f6;
+  color: #6b7280;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.evang-joined-tag {
+  padding: 0.14rem 0.54rem;
+  border-radius: 999px;
+  background: #d1fae5;
+  color: #065f46;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+/* ---- Details Form ---- */
+.evang-field {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.evang-label {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #1f2937;
+}
+
+.evang-req {
+  color: #b91c1c;
+}
+
+.evang-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.78rem 0.9rem;
+  border-radius: 0.78rem;
+  border: 1.5px solid #d1d5db;
+  background: #ffffff;
+  color: #111827;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.evang-input:focus {
+  outline: none;
+  border-color: #059669;
+  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.18);
+}
+
+.evang-autofill-note {
+  margin: 0.15rem 0 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #065f46;
+}
+
+.evang-error {
+  padding: 0.75rem 0.95rem;
+  border-radius: 0.75rem;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.evang-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  border: 0;
+  border-radius: 0.9rem;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0.82rem 1.25rem;
+  font-size: 0.96rem;
+  transition: transform 120ms ease, filter 140ms ease;
+}
+
+.evang-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.evang-btn--primary {
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  color: #ffffff;
+  box-shadow: 0 10px 24px rgba(5, 150, 105, 0.3);
+}
+
+.evang-btn--primary:not(:disabled):hover {
+  filter: brightness(1.06);
+}
+
+.evang-btn--lg {
+  width: 100%;
+  padding: 0.98rem 1.4rem;
+  font-size: 1.04rem;
+}
+
+.evang-btn--subtle {
+  background: #f3f4f6;
+  color: #1f2937;
+}
+
+.evang-link-secondary {
+  display: block;
+  text-align: center;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #065f46;
+  text-decoration: none;
+  margin-top: 0.25rem;
+}
+
+.evang-link-secondary:hover {
+  text-decoration: underline;
+}
+
+.evang-state-box {
+  padding: 1.5rem;
+  text-align: center;
+  border-radius: 0.9rem;
+  background: #f9fafb;
+  color: #4b5563;
+  font-weight: 600;
+}
+
+/* ---- Confirmation Screen ---- */
+.evang-done {
+  text-align: center;
+  align-items: center;
+}
+
+.evang-done__badge {
+  display: inline-flex;
+  padding: 0.32rem 0.95rem;
+  border-radius: 999px;
+  background: #d1fae5;
+  color: #065f46;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+.evang-done__title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  color: #064e3b;
+}
+
+.evang-done__sub {
+  margin: 0;
+  font-size: 0.95rem;
+  color: #374151;
+  max-width: 34rem;
+}
+
+.evang-done__list-wrap {
+  width: 100%;
+  text-align: left;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 1rem;
+  padding: 1rem;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.evang-done__list-heading {
+  margin: 0;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #065f46;
+}
+
+.evang-done__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.evang-done__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.72rem 0.85rem;
+  border-radius: 0.75rem;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  flex-wrap: wrap;
+}
+
+.evang-done__item-day,
+.evang-done__item-loc {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.evang-done__item-day strong {
+  color: #85151b;
+  font-size: 0.92rem;
+}
+
+.evang-done__item-day span {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #92400e;
+}
+
+.evang-done__item-loc {
+  text-align: right;
+}
+
+@media (max-width: 520px) {
+  .evang-done__item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35rem;
+  }
+
+  .evang-done__item-loc {
+    text-align: left;
+  }
+}
+
+.evang-done__item-loc strong {
+  color: #111827;
+  font-size: 0.94rem;
+}
+
+.evang-done__item-loc span {
+  font-size: 0.8rem;
+  color: #4b5563;
+}
+
+.evang-done__actions {
+  width: 100%;
+  display: grid;
+  gap: 0.65rem;
+}
+
+/* ---- Sticky Bottom Jump Bar ---- */
+.evang-sticky-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 0.85rem;
+  transform: translateX(-50%);
+  width: min(calc(100% - 1.5rem), 44rem);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 1rem;
+  background: rgba(6, 54, 34, 0.95);
+  border: 1.5px solid rgba(251, 191, 36, 0.65);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+  color: #fffbeb;
+  z-index: 40;
+  backdrop-filter: blur(10px);
+}
+
+.evang-sticky-bar__count {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.evang-sticky-bar__btn {
+  border: 0;
+  border-radius: 0.75rem;
+  padding: 0.55rem 0.95rem;
+  background: linear-gradient(135deg, #fde68a 0%, #f59e0b 100%);
+  color: #2b1002;
+  font-size: 0.86rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+/* ---- /admin Evangelism Manager Panel ---- */
+.admin-evang-panel {
+  display: grid;
+  gap: 1rem;
+}
+
+.admin-evang-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.admin-evang-stat-pill {
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.admin-evang-add-form,
+.admin-evang-edit-box {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.9rem;
+  border-radius: 0.85rem;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.admin-evang-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0.65rem;
+  align-items: end;
+}
+
+.admin-evang-active-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #1f2937;
+  padding-bottom: 0.45rem;
+}
+
+.admin-evang-slots-list {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.admin-evang-slot-card {
+  border: 1px solid #e5e7eb;
+  border-radius: 0.85rem;
+  padding: 0.8rem 0.95rem;
+  background: #ffffff;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.admin-evang-slot-card--hidden {
+  opacity: 0.65;
+  background: #f9fafb;
+}
+
+.admin-evang-slot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.admin-evang-day-tag {
+  display: inline-block;
+  margin-right: 0.5rem;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.admin-evang-loc {
+  font-size: 0.98rem;
+  margin-right: 0.45rem;
+  color: #111827;
+}
+
+.admin-evang-meta {
+  font-size: 0.85rem;
+  color: #4b5563;
+}
+
+.admin-evang-hidden-badge {
+  margin-left: 0.45rem;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  background: #e5e7eb;
+  color: #4b5563;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.admin-evang-count-badge {
+  padding: 0.22rem 0.65rem;
+  border-radius: 999px;
+  background: #d1fae5;
+  color: #065f46;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.admin-evang-slot-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.admin-evang-vol-list {
+  list-style: none;
+  margin: 0;
+  padding: 0.55rem 0 0;
+  border-top: 1px dashed #e5e7eb;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.admin-evang-vol-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-size: 0.88rem;
+}
+
+.admin-evang-vol-note {
+  color: #065f46;
+  font-size: 0.82rem;
+}
+
+.admin-evang-vol-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+

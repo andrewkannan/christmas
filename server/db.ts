@@ -27,6 +27,13 @@ import {
   type CrownStatusResponse,
   type CrownZoneStat,
   type DeletedRecordBackup,
+  type EvangelismAdminResponse,
+  type EvangelismSignupInput,
+  type EvangelismSignupRecord,
+  type EvangelismSignupResult,
+  type EvangelismSlotAdmin,
+  type EvangelismSlotMutationInput,
+  type EvangelismSlotPublic,
   type EventSettings,
   type FollowUpStatus,
   type FullGameLeaderboard,
@@ -104,6 +111,8 @@ import type {
   PersistedAnalyticsEventRow,
   PersistedBoothWinnerRow,
   PersistedDeletedRecordBackupRow,
+  PersistedEvangelismSignupRow,
+  PersistedEvangelismSlotRow,
   PersistedGameRunRow,
   PersistedLeadRow,
   PersistedMemberDirectoryRow,
@@ -271,6 +280,8 @@ export class ArcadeDatabase {
     const snapMemberDirectory = snap.memberDirectory ?? [];
     const snapPageVisits = snap.pageVisits ?? [];
     const snapDeletedBackups = snap.deletedBackups ?? [];
+    const snapEvangSlots = snap.evangelismSlots ?? [];
+    const snapEvangSignups = snap.evangelismSignups ?? [];
     const remoteHasData = Boolean(
       snap.settings ||
         snap.leads.length > 0 ||
@@ -281,7 +292,9 @@ export class ArcadeDatabase {
         snapSoulRegistrations.length > 0 ||
         snapMemberDirectory.length > 0 ||
         snapPageVisits.length > 0 ||
-        snapDeletedBackups.length > 0
+        snapDeletedBackups.length > 0 ||
+        snapEvangSlots.length > 0 ||
+        snapEvangSignups.length > 0
     );
 
     if (remoteHasData) {
@@ -297,8 +310,10 @@ export class ArcadeDatabase {
           DELETE FROM member_directory;
           DELETE FROM page_visits;
           DELETE FROM deleted_records_backup;
+          DELETE FROM evangelism_signups;
+          DELETE FROM evangelism_slots;
           DELETE FROM settings;
-          DELETE FROM sqlite_sequence WHERE name IN ('leads', 'analytics_events', 'team_users', 'booth_winners', 'soul_registrations', 'page_visits', 'deleted_records_backup');
+          DELETE FROM sqlite_sequence WHERE name IN ('leads', 'analytics_events', 'team_users', 'booth_winners', 'soul_registrations', 'page_visits', 'deleted_records_backup', 'evangelism_slots', 'evangelism_signups');
         `);
 
         if (snap.settings) {
@@ -515,10 +530,60 @@ export class ArcadeDatabase {
           );
         }
 
+        const insertEvangSlot = this.db.prepare(`
+          INSERT INTO evangelism_slots (
+            id, day_date, day_label, location, time_label, leader_name,
+            sort_order, is_active, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `);
+        for (const es of snapEvangSlots) {
+          insertEvangSlot.run(
+            es.id,
+            es.day_date,
+            es.day_label,
+            es.location,
+            es.time_label,
+            es.leader_name,
+            Number(es.sort_order) || 0,
+            es.is_active ? 1 : 0,
+            es.created_at || ''
+          );
+        }
+
+        const insertEvangSignup = this.db.prepare(`
+          INSERT INTO evangelism_signups (
+            id, slot_id, volunteer_name, phone, normalized_phone, notes, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        `);
+        for (const sg of snapEvangSignups) {
+          insertEvangSignup.run(
+            sg.id,
+            sg.slot_id,
+            sg.volunteer_name,
+            sg.phone,
+            sg.normalized_phone,
+            sg.notes || '',
+            sg.created_at || ''
+          );
+        }
+
         this.db.exec('COMMIT');
       } catch (err) {
         this.db.exec('ROLLBACK');
         throw err;
+      }
+
+      // If upgrading an existing Postgres DB that had no evangelism slots yet, seed defaults & sync up
+      if (snapEvangSlots.length === 0) {
+        this.seedDefaultEvangelismSlots();
+        if (adapter.upsertEvangelismSlot) {
+          const seeded = this.db
+            .prepare('SELECT * FROM evangelism_slots ORDER BY id ASC')
+            .all() as unknown as PersistedEvangelismSlotRow[];
+          for (const row of seeded) {
+            await adapter.upsertEvangelismSlot(row);
+          }
+        }
       }
     } else {
       // Brand-new empty PostgreSQL database: push existing initial settings & any local rows
@@ -590,6 +655,22 @@ export class ArcadeDatabase {
           .all() as unknown as PersistedDeletedRecordBackupRow[];
         for (const dbk of localBackups) {
           await adapter.upsertDeletedRecordBackup(dbk);
+        }
+      }
+      if (adapter.upsertEvangelismSlot) {
+        const localEvangSlots = this.db
+          .prepare('SELECT * FROM evangelism_slots ORDER BY id ASC')
+          .all() as unknown as PersistedEvangelismSlotRow[];
+        for (const es of localEvangSlots) {
+          await adapter.upsertEvangelismSlot(es);
+        }
+      }
+      if (adapter.upsertEvangelismSignup) {
+        const localEvangSignups = this.db
+          .prepare('SELECT * FROM evangelism_signups ORDER BY id ASC')
+          .all() as unknown as PersistedEvangelismSignupRow[];
+        for (const sg of localEvangSignups) {
+          await adapter.upsertEvangelismSignup(sg);
         }
       }
     }
@@ -741,6 +822,34 @@ export class ArcadeDatabase {
       this.enqueueRemote(async (remote) => {
         if (remote.upsertDeletedRecordBackup) {
           await remote.upsertDeletedRecordBackup(row);
+        }
+      });
+    }
+  }
+
+  private syncEvangelismSlotById(slotId: number): void {
+    if (!this.remote) return;
+    const row = this.db
+      .prepare('SELECT * FROM evangelism_slots WHERE id = ?')
+      .get(slotId) as unknown as PersistedEvangelismSlotRow | undefined;
+    if (row) {
+      this.enqueueRemote(async (remote) => {
+        if (remote.upsertEvangelismSlot) {
+          await remote.upsertEvangelismSlot(row);
+        }
+      });
+    }
+  }
+
+  private syncEvangelismSignupById(signupId: number): void {
+    if (!this.remote) return;
+    const row = this.db
+      .prepare('SELECT * FROM evangelism_signups WHERE id = ?')
+      .get(signupId) as unknown as PersistedEvangelismSignupRow | undefined;
+    if (row) {
+      this.enqueueRemote(async (remote) => {
+        if (remote.upsertEvangelismSignup) {
+          await remote.upsertEvangelismSignup(row);
         }
       });
     }
@@ -920,7 +1029,34 @@ export class ArcadeDatabase {
       );
 
       CREATE INDEX IF NOT EXISTS idx_deleted_backup_at ON deleted_records_backup(deleted_at DESC);
+
+      CREATE TABLE IF NOT EXISTS evangelism_slots (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        day_date TEXT NOT NULL,
+        day_label TEXT NOT NULL,
+        location TEXT NOT NULL,
+        time_label TEXT NOT NULL,
+        leader_name TEXT NOT NULL,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS evangelism_signups (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        slot_id INTEGER NOT NULL,
+        volunteer_name TEXT NOT NULL,
+        phone TEXT NOT NULL,
+        normalized_phone TEXT NOT NULL,
+        notes TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        UNIQUE(slot_id, normalized_phone)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_evang_signups_slot ON evangelism_signups(slot_id);
     `);
+
+    this.seedDefaultEvangelismSlots();
 
     const soulCols = this.db.prepare('PRAGMA table_info(soul_registrations)').all() as Array<{ name: string }>;
     if (!soulCols.some((c) => c.name === 'person_type')) {
@@ -4640,5 +4776,377 @@ export class ArcadeDatabase {
       gamesAfterInteraction,
       bestScores,
     };
+  }
+
+  // =========================================================================
+  // Christmas Evangelism (/evangelism) — Slots & Volunteer Multi-Select Sign-Up
+  // =========================================================================
+
+  private seedDefaultEvangelismSlots(): void {
+    const existingCount = (
+      this.db.prepare('SELECT COUNT(*) AS cnt FROM evangelism_slots').get() as { cnt: number }
+    ).cnt;
+    if (existingCount > 0) return;
+
+    const defaults: Array<{
+      dayDate: string;
+      dayLabel: string;
+      location: string;
+      timeLabel: string;
+      leaderName: string;
+      sortOrder: number;
+    }> = [
+      { dayDate: '2026-12-14', dayLabel: 'Monday · 14 Dec', location: 'Tampoi', timeLabel: '7:00 PM', leaderName: 'David Prakash', sortOrder: 1 },
+      { dayDate: '2026-12-14', dayLabel: 'Monday · 14 Dec', location: 'Location 2 (TBC)', timeLabel: '7:30 PM', leaderName: 'Leader TBC', sortOrder: 2 },
+      { dayDate: '2026-12-15', dayLabel: 'Tuesday · 15 Dec', location: 'Ebi Shop, Selesa Jaya', timeLabel: '7:30 PM', leaderName: 'Jesse', sortOrder: 1 },
+      { dayDate: '2026-12-15', dayLabel: 'Tuesday · 15 Dec', location: 'Location 2 (TBC)', timeLabel: '7:30 PM', leaderName: 'Leader TBC', sortOrder: 2 },
+      { dayDate: '2026-12-16', dayLabel: 'Wednesday · 16 Dec', location: 'Location 1 (TBC)', timeLabel: '7:30 PM', leaderName: 'Leader TBC', sortOrder: 1 },
+      { dayDate: '2026-12-16', dayLabel: 'Wednesday · 16 Dec', location: 'Location 2 (TBC)', timeLabel: '7:30 PM', leaderName: 'Leader TBC', sortOrder: 2 },
+      { dayDate: '2026-12-17', dayLabel: 'Thursday · 17 Dec', location: 'Tasek', timeLabel: '7:30 PM', leaderName: 'Andrew', sortOrder: 1 },
+      { dayDate: '2026-12-17', dayLabel: 'Thursday · 17 Dec', location: 'Location 2 (TBC)', timeLabel: '7:30 PM', leaderName: 'Leader TBC', sortOrder: 2 },
+      { dayDate: '2026-12-18', dayLabel: 'Friday · 18 Dec', location: 'Location 1 (TBC)', timeLabel: '7:30 PM', leaderName: 'Leader TBC', sortOrder: 1 },
+      { dayDate: '2026-12-18', dayLabel: 'Friday · 18 Dec', location: 'Location 2 (TBC)', timeLabel: '7:30 PM', leaderName: 'Leader TBC', sortOrder: 2 },
+      { dayDate: '2026-12-20', dayLabel: 'Sunday Night · 20 Dec', location: 'Location TBC', timeLabel: '7:30 PM', leaderName: 'Leader TBC', sortOrder: 1 },
+      { dayDate: '2026-12-21', dayLabel: 'Monday · 21 Dec', location: 'Location TBC', timeLabel: '7:30 PM', leaderName: 'Leader TBC', sortOrder: 1 },
+      { dayDate: '2026-12-22', dayLabel: 'Tuesday · 22 Dec', location: 'Location TBC', timeLabel: '7:30 PM', leaderName: 'Leader TBC', sortOrder: 1 },
+      { dayDate: '2026-12-23', dayLabel: 'Wednesday · 23 Dec', location: 'Location TBC', timeLabel: '7:30 PM', leaderName: 'Leader TBC', sortOrder: 1 },
+    ];
+
+    const createdAt = new Date(this.now()).toISOString();
+    const stmt = this.db.prepare(
+      `INSERT INTO evangelism_slots (
+         day_date, day_label, location, time_label, leader_name, sort_order, is_active, created_at
+       ) VALUES (?, ?, ?, ?, ?, ?, 1, ?)`
+    );
+    for (const d of defaults) {
+      stmt.run(d.dayDate, d.dayLabel, d.location, d.timeLabel, d.leaderName, d.sortOrder, createdAt);
+    }
+  }
+
+  listPublicEvangelismSlots(): EvangelismSlotPublic[] {
+    const rows = this.db
+      .prepare(
+        `SELECT s.*, COUNT(g.id) AS volunteer_count
+         FROM evangelism_slots s
+         LEFT JOIN evangelism_signups g ON g.slot_id = s.id
+         WHERE s.is_active = 1
+         GROUP BY s.id
+         ORDER BY s.day_date ASC, s.sort_order ASC, s.id ASC`
+      )
+      .all() as unknown as Array<PersistedEvangelismSlotRow & { volunteer_count: number }>;
+
+    return rows.map((r) => ({
+      id: r.id,
+      dayDate: r.day_date,
+      dayLabel: r.day_label,
+      location: r.location,
+      timeLabel: r.time_label,
+      leaderName: r.leader_name,
+      sortOrder: Number(r.sort_order) || 0,
+      isActive: Boolean(r.is_active),
+      volunteerCount: Number(r.volunteer_count) || 0,
+    }));
+  }
+
+  signupForEvangelism(
+    input: EvangelismSignupInput
+  ):
+    | { ok: true; result: EvangelismSignupResult }
+    | { ok: false; status: number; error: string } {
+    const name = (input.name || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+    if (name.length < 2) {
+      return { ok: false, status: 400, error: 'Please enter your full name (at least 2 characters).' };
+    }
+
+    const settings = this.getSettings();
+    const defaultCc = input.countryCode || settings.defaultCountryCode || '60';
+    const rawPhone = (input.phone || '').trim().slice(0, 30);
+    const phoneRes = normalizePhoneForWhatsApp(rawPhone, defaultCc);
+    if (!phoneRes.valid) {
+      return {
+        ok: false,
+        status: 400,
+        error: phoneRes.error || 'Please enter a valid mobile / WhatsApp number.',
+      };
+    }
+
+    const uniqueSlotIds = Array.from(
+      new Set(
+        (Array.isArray(input.slotIds) ? input.slotIds : [])
+          .map((id) => Number(id))
+          .filter((id) => Number.isInteger(id) && id > 0)
+      )
+    );
+    if (uniqueSlotIds.length === 0) {
+      return { ok: false, status: 400, error: 'Please select at least one evangelism slot.' };
+    }
+
+    const placeholders = uniqueSlotIds.map(() => '?').join(', ');
+    const validSlots = this.db
+      .prepare(
+        `SELECT * FROM evangelism_slots
+         WHERE is_active = 1 AND id IN (${placeholders})
+         ORDER BY day_date ASC, sort_order ASC, id ASC`
+      )
+      .all(...uniqueSlotIds) as unknown as PersistedEvangelismSlotRow[];
+
+    if (validSlots.length === 0) {
+      return {
+        ok: false,
+        status: 400,
+        error: 'The selected evangelism slots are no longer available. Please refresh and try again.',
+      };
+    }
+
+    const notes = (input.notes || '').trim().slice(0, 240);
+    const createdAt = new Date(this.now()).toISOString();
+    const insertedIds: number[] = [];
+    let alreadySignedUpCount = 0;
+
+    const findExisting = this.db.prepare(
+      'SELECT id FROM evangelism_signups WHERE slot_id = ? AND normalized_phone = ?'
+    );
+    const insertSignup = this.db.prepare(
+      `INSERT INTO evangelism_signups (
+         slot_id, volunteer_name, phone, normalized_phone, notes, created_at
+       ) VALUES (?, ?, ?, ?, ?, ?)`
+    );
+    const updateExisting = this.db.prepare(
+      'UPDATE evangelism_signups SET volunteer_name = ?, phone = ?, notes = CASE WHEN ? != \'\' THEN ? ELSE notes END WHERE id = ?'
+    );
+
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      for (const slot of validSlots) {
+        const existing = findExisting.get(slot.id, phoneRes.normalizedPhone) as
+          | { id: number }
+          | undefined;
+        if (existing) {
+          alreadySignedUpCount += 1;
+          updateExisting.run(name, rawPhone, notes, notes, existing.id);
+          insertedIds.push(existing.id);
+        } else {
+          const info = insertSignup.run(
+            slot.id,
+            name,
+            rawPhone,
+            phoneRes.normalizedPhone,
+            notes,
+            createdAt
+          );
+          insertedIds.push(Number(info.lastInsertRowid));
+        }
+      }
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+
+    for (const id of insertedIds) {
+      this.syncEvangelismSignupById(id);
+    }
+
+    const confirmedIds = new Set(validSlots.map((s) => s.id));
+    const confirmedSlots = this.listPublicEvangelismSlots().filter((s) => confirmedIds.has(s.id));
+
+    return {
+      ok: true,
+      result: {
+        volunteerName: name,
+        phone: rawPhone,
+        normalizedPhone: phoneRes.normalizedPhone,
+        addedCount: validSlots.length - alreadySignedUpCount,
+        alreadySignedUpCount,
+        confirmedSlots,
+      },
+    };
+  }
+
+  getEvangelismAdminOverview(): EvangelismAdminResponse {
+    const slotRows = this.db
+      .prepare('SELECT * FROM evangelism_slots ORDER BY day_date ASC, sort_order ASC, id ASC')
+      .all() as unknown as PersistedEvangelismSlotRow[];
+    const signupRows = this.db
+      .prepare('SELECT * FROM evangelism_signups ORDER BY created_at DESC, id DESC')
+      .all() as unknown as PersistedEvangelismSignupRow[];
+
+    const bySlot = new Map<number, EvangelismSignupRecord[]>();
+    const uniquePhones = new Set<string>();
+    const slotLookup = new Map<number, PersistedEvangelismSlotRow>();
+    for (const s of slotRows) {
+      slotLookup.set(s.id, s);
+    }
+
+    for (const sg of signupRows) {
+      uniquePhones.add(sg.normalized_phone);
+      const slot = slotLookup.get(sg.slot_id);
+      const msg = slot
+        ? `Hi ${sg.volunteer_name}! 🎄 Thank you for signing up for Christmas Evangelism on *${slot.day_label}* at *${slot.location}* (${slot.time_label}, led by ${slot.leader_name}). See you there!`
+        : `Hi ${sg.volunteer_name}! 🎄 Thank you for signing up for Christmas Evangelism!`;
+      const rec: EvangelismSignupRecord = {
+        id: sg.id,
+        slotId: sg.slot_id,
+        volunteerName: sg.volunteer_name,
+        phone: sg.phone,
+        normalizedPhone: sg.normalized_phone,
+        notes: sg.notes || '',
+        createdAt: sg.created_at,
+        whatsappUrl: `https://wa.me/${sg.normalized_phone}?text=${encodeURIComponent(msg)}`,
+      };
+      const arr = bySlot.get(sg.slot_id) ?? [];
+      arr.push(rec);
+      bySlot.set(sg.slot_id, arr);
+    }
+
+    const slots: EvangelismSlotAdmin[] = slotRows.map((r) => {
+      const volunteers = bySlot.get(r.id) ?? [];
+      return {
+        id: r.id,
+        dayDate: r.day_date,
+        dayLabel: r.day_label,
+        location: r.location,
+        timeLabel: r.time_label,
+        leaderName: r.leader_name,
+        sortOrder: Number(r.sort_order) || 0,
+        isActive: Boolean(r.is_active),
+        volunteerCount: volunteers.length,
+        volunteers,
+      };
+    });
+
+    return {
+      totalUniqueVolunteers: uniquePhones.size,
+      totalSlotSignups: signupRows.length,
+      activeSlotsCount: slots.filter((s) => s.isActive).length,
+      slots,
+    };
+  }
+
+  createEvangelismSlot(input: EvangelismSlotMutationInput): EvangelismSlotAdmin {
+    const dayDate = (input.dayDate || '').trim().slice(0, 20);
+    const dayLabel = (input.dayLabel || '').trim().slice(0, 60);
+    const location = (input.location || '').trim().slice(0, 100);
+    const timeLabel = (input.timeLabel || '').trim().slice(0, 40) || '7:30 PM';
+    const leaderName = (input.leaderName || '').trim().slice(0, 80) || 'Leader TBC';
+    const sortOrder = Number.isFinite(Number(input.sortOrder)) ? Math.round(Number(input.sortOrder)) : 1;
+    const isActive = input.isActive !== false ? 1 : 0;
+    const createdAt = new Date(this.now()).toISOString();
+
+    const info = this.db
+      .prepare(
+        `INSERT INTO evangelism_slots (
+           day_date, day_label, location, time_label, leader_name, sort_order, is_active, created_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(dayDate, dayLabel, location, timeLabel, leaderName, sortOrder, isActive, createdAt);
+    const id = Number(info.lastInsertRowid);
+    this.syncEvangelismSlotById(id);
+
+    return {
+      id,
+      dayDate,
+      dayLabel,
+      location,
+      timeLabel,
+      leaderName,
+      sortOrder,
+      isActive: Boolean(isActive),
+      volunteerCount: 0,
+      volunteers: [],
+    };
+  }
+
+  updateEvangelismSlot(
+    id: number,
+    patch: Partial<EvangelismSlotMutationInput>
+  ): EvangelismSlotAdmin | null {
+    const existing = this.db
+      .prepare('SELECT * FROM evangelism_slots WHERE id = ?')
+      .get(id) as unknown as PersistedEvangelismSlotRow | undefined;
+    if (!existing) return null;
+
+    const dayDate =
+      typeof patch.dayDate === 'string' && patch.dayDate.trim()
+        ? patch.dayDate.trim().slice(0, 20)
+        : existing.day_date;
+    const dayLabel =
+      typeof patch.dayLabel === 'string' && patch.dayLabel.trim()
+        ? patch.dayLabel.trim().slice(0, 60)
+        : existing.day_label;
+    const location =
+      typeof patch.location === 'string' && patch.location.trim()
+        ? patch.location.trim().slice(0, 100)
+        : existing.location;
+    const timeLabel =
+      typeof patch.timeLabel === 'string' && patch.timeLabel.trim()
+        ? patch.timeLabel.trim().slice(0, 40)
+        : existing.time_label;
+    const leaderName =
+      typeof patch.leaderName === 'string' && patch.leaderName.trim()
+        ? patch.leaderName.trim().slice(0, 80)
+        : existing.leader_name;
+    const sortOrder =
+      typeof patch.sortOrder === 'number' && Number.isFinite(patch.sortOrder)
+        ? Math.round(patch.sortOrder)
+        : existing.sort_order;
+    const isActive =
+      typeof patch.isActive === 'boolean' ? (patch.isActive ? 1 : 0) : existing.is_active;
+
+    this.db
+      .prepare(
+        `UPDATE evangelism_slots
+         SET day_date = ?, day_label = ?, location = ?, time_label = ?, leader_name = ?,
+             sort_order = ?, is_active = ?
+         WHERE id = ?`
+      )
+      .run(dayDate, dayLabel, location, timeLabel, leaderName, sortOrder, isActive, id);
+
+    this.syncEvangelismSlotById(id);
+    const overview = this.getEvangelismAdminOverview();
+    return overview.slots.find((s) => s.id === id) ?? null;
+  }
+
+  deleteEvangelismSlot(id: number): boolean {
+    const existing = this.db
+      .prepare('SELECT id FROM evangelism_slots WHERE id = ?')
+      .get(id) as { id: number } | undefined;
+    if (!existing) return false;
+
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      this.db.prepare('DELETE FROM evangelism_signups WHERE slot_id = ?').run(id);
+      this.db.prepare('DELETE FROM evangelism_slots WHERE id = ?').run(id);
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+
+    if (this.remote) {
+      this.enqueueRemote(async (remote) => {
+        if (remote.deleteEvangelismSlot) {
+          await remote.deleteEvangelismSlot(id);
+        }
+      });
+    }
+    return true;
+  }
+
+  deleteEvangelismSignup(id: number): boolean {
+    const existing = this.db
+      .prepare('SELECT id FROM evangelism_signups WHERE id = ?')
+      .get(id) as { id: number } | undefined;
+    if (!existing) return false;
+
+    this.db.prepare('DELETE FROM evangelism_signups WHERE id = ?').run(id);
+    if (this.remote) {
+      this.enqueueRemote(async (remote) => {
+        if (remote.deleteEvangelismSignup) {
+          await remote.deleteEvangelismSignup(id);
+        }
+      });
+    }
+    return true;
   }
 }
