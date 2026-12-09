@@ -1011,12 +1011,17 @@ export interface EvangelismSlotPublic {
   volunteerCount: number;
 }
 
+export type EvangelismTransportMode = 'own' | 'need_ride' | 'can_drive';
+
 export interface EvangelismSignupRecord {
   id: number;
   slotId: number;
   volunteerName: string;
   phone: string;
   normalizedPhone: string;
+  needsTransport: boolean;
+  transportMode: EvangelismTransportMode;
+  pickupArea: string;
   notes: string;
   createdAt: string;
   whatsappUrl: string;
@@ -1029,6 +1034,7 @@ export interface EvangelismSlotAdmin extends EvangelismSlotPublic {
 export interface EvangelismAdminResponse {
   totalUniqueVolunteers: number;
   totalSlotSignups: number;
+  totalNeedTransport: number;
   activeSlotsCount: number;
   slots: EvangelismSlotAdmin[];
 }
@@ -1037,6 +1043,9 @@ export interface EvangelismSignupInput {
   name: string;
   phone: string;
   slotIds: number[];
+  needsTransport?: boolean;
+  transportMode?: EvangelismTransportMode;
+  pickupArea?: string;
   notes?: string;
   countryCode?: string;
 }
@@ -1045,6 +1054,9 @@ export interface EvangelismSignupResult {
   volunteerName: string;
   phone: string;
   normalizedPhone: string;
+  needsTransport: boolean;
+  transportMode: EvangelismTransportMode;
+  pickupArea: string;
   addedCount: number;
   alreadySignedUpCount: number;
   confirmedSlots: EvangelismSlotPublic[];

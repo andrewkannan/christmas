@@ -34,6 +34,7 @@ import {
   type EvangelismSlotAdmin,
   type EvangelismSlotMutationInput,
   type EvangelismSlotPublic,
+  type EvangelismTransportMode,
   type EventSettings,
   type FollowUpStatus,
   type FullGameLeaderboard,
@@ -552,8 +553,9 @@ export class ArcadeDatabase {
 
         const insertEvangSignup = this.db.prepare(`
           INSERT INTO evangelism_signups (
-            id, slot_id, volunteer_name, phone, normalized_phone, notes, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            id, slot_id, volunteer_name, phone, normalized_phone,
+            needs_transport, transport_mode, pickup_area, notes, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
         for (const sg of snapEvangSignups) {
           insertEvangSignup.run(
@@ -562,6 +564,9 @@ export class ArcadeDatabase {
             sg.volunteer_name,
             sg.phone,
             sg.normalized_phone,
+            sg.needs_transport ? 1 : 0,
+            sg.transport_mode || (sg.needs_transport ? 'need_ride' : 'own'),
+            sg.pickup_area || '',
             sg.notes || '',
             sg.created_at || ''
           );
@@ -1048,6 +1053,9 @@ export class ArcadeDatabase {
         volunteer_name TEXT NOT NULL,
         phone TEXT NOT NULL,
         normalized_phone TEXT NOT NULL,
+        needs_transport INTEGER NOT NULL DEFAULT 0,
+        transport_mode TEXT NOT NULL DEFAULT 'own',
+        pickup_area TEXT NOT NULL DEFAULT '',
         notes TEXT NOT NULL DEFAULT '',
         created_at TEXT NOT NULL,
         UNIQUE(slot_id, normalized_phone)
@@ -1055,6 +1063,19 @@ export class ArcadeDatabase {
 
       CREATE INDEX IF NOT EXISTS idx_evang_signups_slot ON evangelism_signups(slot_id);
     `);
+
+    const evangCols = this.db.prepare('PRAGMA table_info(evangelism_signups)').all() as Array<{
+      name: string;
+    }>;
+    if (!evangCols.some((c) => c.name === 'needs_transport')) {
+      this.db.exec('ALTER TABLE evangelism_signups ADD COLUMN needs_transport INTEGER NOT NULL DEFAULT 0');
+    }
+    if (!evangCols.some((c) => c.name === 'transport_mode')) {
+      this.db.exec("ALTER TABLE evangelism_signups ADD COLUMN transport_mode TEXT NOT NULL DEFAULT 'own'");
+    }
+    if (!evangCols.some((c) => c.name === 'pickup_area')) {
+      this.db.exec("ALTER TABLE evangelism_signups ADD COLUMN pickup_area TEXT NOT NULL DEFAULT ''");
+    }
 
     this.seedDefaultEvangelismSlots();
 
@@ -4899,6 +4920,14 @@ export class ArcadeDatabase {
     }
 
     const notes = (input.notes || '').trim().slice(0, 240);
+    const transportMode: EvangelismTransportMode =
+      input.transportMode === 'need_ride' || input.transportMode === 'can_drive'
+        ? input.transportMode
+        : input.needsTransport
+          ? 'need_ride'
+          : 'own';
+    const needsTransport = transportMode === 'need_ride';
+    const pickupArea = (input.pickupArea || '').trim().slice(0, 120);
     const createdAt = new Date(this.now()).toISOString();
     const insertedIds: number[] = [];
     let alreadySignedUpCount = 0;
@@ -4908,11 +4937,19 @@ export class ArcadeDatabase {
     );
     const insertSignup = this.db.prepare(
       `INSERT INTO evangelism_signups (
-         slot_id, volunteer_name, phone, normalized_phone, notes, created_at
-       ) VALUES (?, ?, ?, ?, ?, ?)`
+         slot_id, volunteer_name, phone, normalized_phone,
+         needs_transport, transport_mode, pickup_area, notes, created_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
     const updateExisting = this.db.prepare(
-      'UPDATE evangelism_signups SET volunteer_name = ?, phone = ?, notes = CASE WHEN ? != \'\' THEN ? ELSE notes END WHERE id = ?'
+      `UPDATE evangelism_signups
+       SET volunteer_name = ?,
+           phone = ?,
+           needs_transport = ?,
+           transport_mode = ?,
+           pickup_area = CASE WHEN ? != '' THEN ? ELSE pickup_area END,
+           notes = CASE WHEN ? != '' THEN ? ELSE notes END
+       WHERE id = ?`
     );
 
     this.db.exec('BEGIN IMMEDIATE');
@@ -4923,7 +4960,17 @@ export class ArcadeDatabase {
           | undefined;
         if (existing) {
           alreadySignedUpCount += 1;
-          updateExisting.run(name, rawPhone, notes, notes, existing.id);
+          updateExisting.run(
+            name,
+            rawPhone,
+            needsTransport ? 1 : 0,
+            transportMode,
+            pickupArea,
+            pickupArea,
+            notes,
+            notes,
+            existing.id
+          );
           insertedIds.push(existing.id);
         } else {
           const info = insertSignup.run(
@@ -4931,6 +4978,9 @@ export class ArcadeDatabase {
             name,
             rawPhone,
             phoneRes.normalizedPhone,
+            needsTransport ? 1 : 0,
+            transportMode,
+            pickupArea,
             notes,
             createdAt
           );
@@ -4956,6 +5006,9 @@ export class ArcadeDatabase {
         volunteerName: name,
         phone: rawPhone,
         normalizedPhone: phoneRes.normalizedPhone,
+        needsTransport,
+        transportMode,
+        pickupArea,
         addedCount: validSlots.length - alreadySignedUpCount,
         alreadySignedUpCount,
         confirmedSlots,
@@ -4973,6 +5026,7 @@ export class ArcadeDatabase {
 
     const bySlot = new Map<number, EvangelismSignupRecord[]>();
     const uniquePhones = new Set<string>();
+    const transportPhones = new Set<string>();
     const slotLookup = new Map<number, PersistedEvangelismSlotRow>();
     for (const s of slotRows) {
       slotLookup.set(s.id, s);
@@ -4980,16 +5034,35 @@ export class ArcadeDatabase {
 
     for (const sg of signupRows) {
       uniquePhones.add(sg.normalized_phone);
+      const transportMode: EvangelismTransportMode =
+        sg.transport_mode === 'need_ride' || sg.transport_mode === 'can_drive'
+          ? sg.transport_mode
+          : sg.needs_transport
+            ? 'need_ride'
+            : 'own';
+      const needsTransport = transportMode === 'need_ride' || Boolean(sg.needs_transport);
+      if (needsTransport) {
+        transportPhones.add(sg.normalized_phone);
+      }
+      const pickupArea = sg.pickup_area || '';
       const slot = slotLookup.get(sg.slot_id);
+      const transportLine = needsTransport
+        ? `\n🚗 Noted that you need transport${pickupArea ? ` (Pickup: ${pickupArea})` : ''} — we will arrange a ride for you!`
+        : transportMode === 'can_drive'
+          ? '\n🚐 Thank you for offering carpool transport!'
+          : '';
       const msg = slot
-        ? `Hi ${sg.volunteer_name}! 🎄 Thank you for signing up for Christmas Evangelism on *${slot.day_label}* at *${slot.location}* (${slot.time_label}, led by ${slot.leader_name}). See you there!`
-        : `Hi ${sg.volunteer_name}! 🎄 Thank you for signing up for Christmas Evangelism!`;
+        ? `Hi ${sg.volunteer_name}! 🎄 Thank you for signing up for Christmas Evangelism on *${slot.day_label}* at *${slot.location}* (${slot.time_label}, led by ${slot.leader_name}).${transportLine} See you there!`
+        : `Hi ${sg.volunteer_name}! 🎄 Thank you for signing up for Christmas Evangelism!${transportLine}`;
       const rec: EvangelismSignupRecord = {
         id: sg.id,
         slotId: sg.slot_id,
         volunteerName: sg.volunteer_name,
         phone: sg.phone,
         normalizedPhone: sg.normalized_phone,
+        needsTransport,
+        transportMode,
+        pickupArea,
         notes: sg.notes || '',
         createdAt: sg.created_at,
         whatsappUrl: `https://wa.me/${sg.normalized_phone}?text=${encodeURIComponent(msg)}`,
@@ -5018,6 +5091,7 @@ export class ArcadeDatabase {
     return {
       totalUniqueVolunteers: uniquePhones.size,
       totalSlotSignups: signupRows.length,
+      totalNeedTransport: transportPhones.size,
       activeSlotsCount: slots.filter((s) => s.isActive).length,
       slots,
     };

@@ -161,6 +161,9 @@ export interface PersistedEvangelismSignupRow {
   volunteer_name: string;
   phone: string;
   normalized_phone: string;
+  needs_transport: number;
+  transport_mode: string;
+  pickup_area: string;
   notes: string;
   created_at: string;
 }
@@ -403,10 +406,17 @@ export const POSTGRES_SCHEMA_SQL = `
     volunteer_name TEXT NOT NULL,
     phone TEXT NOT NULL,
     normalized_phone TEXT NOT NULL,
+    needs_transport INTEGER NOT NULL DEFAULT 0,
+    transport_mode TEXT NOT NULL DEFAULT 'own',
+    pickup_area TEXT NOT NULL DEFAULT '',
     notes TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
     UNIQUE(slot_id, normalized_phone)
   );
+
+  ALTER TABLE evangelism_signups ADD COLUMN IF NOT EXISTS needs_transport INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE evangelism_signups ADD COLUMN IF NOT EXISTS transport_mode TEXT NOT NULL DEFAULT 'own';
+  ALTER TABLE evangelism_signups ADD COLUMN IF NOT EXISTS pickup_area TEXT NOT NULL DEFAULT '';
 
   CREATE INDEX IF NOT EXISTS idx_pg_evang_signups_slot ON evangelism_signups(slot_id);
 `;
@@ -683,6 +693,9 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
         volunteer_name: String(r.volunteer_name ?? ''),
         phone: String(r.phone ?? ''),
         normalized_phone: String(r.normalized_phone ?? ''),
+        needs_transport: r.needs_transport ? 1 : 0,
+        transport_mode: String(r.transport_mode || (r.needs_transport ? 'need_ride' : 'own')),
+        pickup_area: String(r.pickup_area ?? ''),
         notes: String(r.notes ?? ''),
         created_at: String(r.created_at ?? ''),
       })
@@ -1075,11 +1088,15 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
   async upsertEvangelismSignup(row: PersistedEvangelismSignupRow): Promise<void> {
     await this.pool.query(
       `INSERT INTO evangelism_signups (
-         id, slot_id, volunteer_name, phone, normalized_phone, notes, created_at
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+         id, slot_id, volunteer_name, phone, normalized_phone,
+         needs_transport, transport_mode, pickup_area, notes, created_at
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        ON CONFLICT (id) DO UPDATE SET
          volunteer_name = EXCLUDED.volunteer_name,
          phone = EXCLUDED.phone,
+         needs_transport = EXCLUDED.needs_transport,
+         transport_mode = EXCLUDED.transport_mode,
+         pickup_area = EXCLUDED.pickup_area,
          notes = EXCLUDED.notes`,
       [
         row.id,
@@ -1087,6 +1104,9 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
         row.volunteer_name,
         row.phone,
         row.normalized_phone,
+        row.needs_transport ? 1 : 0,
+        row.transport_mode || 'own',
+        row.pickup_area || '',
         row.notes,
         row.created_at,
       ]

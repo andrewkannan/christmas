@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { EvangelismSignupResult, EvangelismSlotPublic } from '../types.ts';
+import type {
+  EvangelismSignupResult,
+  EvangelismSlotPublic,
+  EvangelismTransportMode,
+} from '../types.ts';
 import {
   fetchEvangelismSlots,
   lookupMemberByPhone,
@@ -8,76 +12,143 @@ import {
 
 type Lang = 'en' | 'ta';
 
-const STORAGE_KEY = 'cccjb_evangelism_confirmation_v1';
+const STORAGE_KEY = 'cccjb_evangelism_confirmation_v2';
+
+const HERO_SNOW = [
+  { left: 6, size: 11, dur: 14, delay: -2 },
+  { left: 16, size: 7, dur: 19, delay: -8 },
+  { left: 28, size: 12, dur: 16, delay: -5 },
+  { left: 42, size: 8, dur: 21, delay: -12 },
+  { left: 56, size: 11, dur: 15, delay: -3 },
+  { left: 71, size: 9, dur: 18, delay: -9 },
+  { left: 84, size: 13, dur: 17, delay: -6 },
+  { left: 93, size: 8, dur: 20, delay: -11 },
+] as const;
+
+const FAIRY_DROPS = [
+  { left: 6, drop: 26, delay: 0.2 },
+  { left: 16, drop: 38, delay: 1.1 },
+  { left: 27, drop: 24, delay: 0.6 },
+  { left: 38, drop: 42, delay: 1.8 },
+  { left: 50, drop: 30, delay: 0.4 },
+  { left: 62, drop: 40, delay: 1.5 },
+  { left: 73, drop: 26, delay: 0.9 },
+  { left: 84, drop: 38, delay: 2.0 },
+  { left: 94, drop: 24, delay: 0.5 },
+] as const;
 
 const COPY = {
   en: {
-    eyebrow: 'CCCJB BILINGUAL · DECEMBER OUTREACH',
+    scriptAccent: 'Spread the Light',
     title: 'Christmas Evangelism',
     subtitle:
-      'Pick one or more outreach nights to join our teams across Johor Bahru and share the love of Jesus this Christmas!',
-    step1Title: '1. Choose Your Night(s)',
-    step1Hint: 'Tap to select as many nights as you can join.',
-    selectedLabel: (n: number) => (n === 1 ? '1 slot selected' : `${n} slots selected`),
+      'Step onto the streets of Johor Bahru together — share the joy, hope, and love of Jesus this December.',
+    statDates: 'Dec 14 – 23',
+    statSlots: (n: number) => `${n} Outreach Slots`,
+    statJoined: (n: number) => `${n} Sign-Ups`,
+    step1Badge: 'STEP 1',
+    step1Title: 'Choose Your Outreach Night(s)',
+    step1Hint: 'Tap as many nights and locations as you can join.',
+    selectedLabel: (n: number) => (n === 1 ? '1 night selected' : `${n} nights selected`),
     clearAll: 'Clear',
     ledBy: 'Led by',
     joinedCount: (n: number) => `${n} joined`,
     tbcBadge: 'Arranging',
-    step2Title: '2. Your Details',
+    step2Badge: 'STEP 2',
+    step2Title: 'Your Details & Transport',
     phoneLabel: 'Mobile / WhatsApp Number',
     phonePlaceholder: 'e.g. 012-345 6789',
-    autofillFound: (name: string) => `Revival Conference member found — auto-filled for ${name}!`,
+    autofillFound: (name: string) => `Revival Conference member — auto-filled for ${name}!`,
     nameLabel: 'Your Full Name',
-    namePlaceholder: 'Enter your name',
-    notesLabel: 'Optional Note (e.g. carpool, arrival time)',
-    notesPlaceholder: 'Optional — e.g. Can drive 3 pax / arriving 7:45 PM',
-    submitEmpty: 'Select at least 1 slot above',
+    namePlaceholder: 'Enter your full name',
+    transportLabel: 'Do you need transport?',
+    transportOwnTitle: 'Own Transport',
+    transportOwnSub: 'I can get there',
+    transportNeedTitle: 'Need Transport',
+    transportNeedSub: 'Arrange a ride',
+    transportDriveTitle: 'Can Offer Ride',
+    transportDriveSub: 'Happy to carpool',
+    pickupNeedLabel: 'Your Pickup Area / Landmark',
+    pickupNeedPlaceholder: 'e.g. Taman Universiti, Skudai, Mount Austin, or Church',
+    pickupDriveLabel: 'Area & Extra Seats You Can Offer',
+    pickupDrivePlaceholder: 'e.g. From Skudai — 3 extra seats',
+    notesLabel: 'Optional Note',
+    notesPlaceholder: 'e.g. Arriving slightly after 7:45 PM',
+    submitEmpty: 'Select at least 1 night above',
     submitReady: (n: number) =>
-      n === 1 ? 'Confirm 1 Evangelism Slot' : `Confirm ${n} Evangelism Slots`,
-    submitting: 'Saving your sign-up…',
-    jumpToForm: 'Enter Name & Phone ↓',
-    loading: 'Loading evangelism schedule…',
-    loadError: 'Unable to load evangelism slots right now. Please tap retry.',
+      n === 1 ? 'Confirm 1 Outreach Night →' : `Confirm ${n} Outreach Nights →`,
+    submitting: 'Confirming your spot…',
+    jumpToForm: 'Complete Sign-Up ↓',
+    loading: 'Loading Christmas Evangelism schedule…',
+    loadError: 'Unable to load the schedule right now. Please tap retry.',
     retry: 'Retry',
-    doneBadge: 'YOU’RE ON THE TEAM!',
+    doneBadge: 'OUTREACH TEAM PASS',
     doneTitle: (name: string) => `Thank you, ${name}!`,
-    doneSub: 'Your Christmas Evangelism slots are confirmed. Your team leader will reach out on WhatsApp with final meetup details!',
-    doneSlotsHeading: 'Your Confirmed Schedule',
-    addMoreBtn: 'Sign Up for More Nights',
-    backToReserve: 'Need to reserve seats for Christmas Celebration? → /reserve',
+    doneSub:
+      'You’re officially on the Christmas Evangelism team! Your location leader will message you on WhatsApp with final meetup instructions.',
+    doneSlotsHeading: 'Your Confirmed Nights',
+    doneTransportNeed: (area: string) =>
+      area ? `Transport Requested · Pickup: ${area}` : 'Transport Requested · Leader will arrange a ride',
+    doneTransportDrive: (area: string) =>
+      area ? `Offering Carpool · ${area}` : 'Offering Carpool Ride — Thank you!',
+    doneTransportOwn: 'Own Transport',
+    addMoreBtn: '+ Add More Outreach Nights',
+    backToReserve: 'Also reserve seats for Christmas Celebration → /reserve',
   },
   ta: {
-    eyebrow: 'CCCJB BILINGUAL · டிசம்பர் நற்செய்தி ஊழியம்',
+    scriptAccent: 'இயேசுவின் ஒளியைப் பகிர்வோம்',
     title: 'கிறிஸ்துமஸ் நற்செய்தி ஊழியம்',
     subtitle:
-      'ஜொகூர் பாரு முழுவதும் இயேசுவின் அன்பை பகிர ஒன்று அல்லது அதற்கு மேற்பட்ட நாட்களைத் தேர்ந்தெடுத்து இணையுங்கள்!',
-    step1Title: '1. நாட்களைத் தேர்ந்தெடுக்கவும்',
+      'ஜொகூர் பாரு முழுவதும் இயேசுவின் அன்பையும் மகிழ்ச்சியையும் பகிர நமது குழுவுடன் இணையுங்கள்!',
+    statDates: 'டிச 14 – 23',
+    statSlots: (n: number) => `${n} ஊழிய இடங்கள்`,
+    statJoined: (n: number) => `${n} பதிவுகள்`,
+    step1Badge: 'படி 1',
+    step1Title: 'உங்கள் நாட்களைத் தேர்ந்தெடுக்கவும்',
     step1Hint: 'நீங்கள் இணைய விரும்பும் அனைத்து நாட்களையும் தட்டவும்.',
-    selectedLabel: (n: number) => `${n} இடம் தேர்ந்தெடுக்கப்பட்டது`,
+    selectedLabel: (n: number) => `${n} இரவு தேர்ந்தெடுக்கப்பட்டது`,
     clearAll: 'அழி',
-    ledBy: 'வழிநடத்துபவர்:',
-    joinedCount: (n: number) => `${n} பேர் இணைந்தனர்`,
+    ledBy: 'தலைவர்:',
+    joinedCount: (n: number) => `${n} பேர்`,
     tbcBadge: 'ஏற்பாடு செய்யப்படுகிறது',
-    step2Title: '2. உங்கள் விவரங்கள்',
+    step2Badge: 'படி 2',
+    step2Title: 'உங்கள் விவரங்கள் & போக்குவரத்து',
     phoneLabel: 'கைபேசி / WhatsApp எண்',
     phonePlaceholder: 'எ.கா. 012-345 6789',
     autofillFound: (name: string) => `Revival Conference உறுப்பினர் — ${name} தானாக நிரப்பப்பட்டது!`,
     nameLabel: 'உங்கள் முழுப் பெயர்',
     namePlaceholder: 'உங்கள் பெயரை உள்ளிடவும்',
-    notesLabel: 'விருப்பக் குறிப்பு (எ.கா. கார் வசதி, வருகை நேரம்)',
-    notesPlaceholder: 'விருப்பம் — எ.கா. 3 பேரை அழைத்து வர முடியும்',
-    submitEmpty: 'மேலே குறைந்தது 1 இடத்தைத் தேர்ந்தெடுக்கவும்',
-    submitReady: (n: number) => `${n} நற்செய்தி இடங்களை உறுதி செய்`,
+    transportLabel: 'உங்களுக்கு போக்குவரத்து (Transport) தேவையா?',
+    transportOwnTitle: 'சொந்த வாகனம்',
+    transportOwnSub: 'நானே வருவேன்',
+    transportNeedTitle: 'போக்குவரத்து தேவை',
+    transportNeedSub: 'அழைத்துச் செல்ல ஏற்பாடு',
+    transportDriveTitle: 'கார் வசதி உண்டு',
+    transportDriveSub: 'மற்றவர்களை அழைத்து வரலாம்',
+    pickupNeedLabel: 'உங்களை அழைத்துச் செல்ல வேண்டிய பகுதி',
+    pickupNeedPlaceholder: 'எ.கா. Skudai, Taman Universiti, அல்லது Church',
+    pickupDriveLabel: 'பகுதி & காலியான இருக்கைகள்',
+    pickupDrivePlaceholder: 'எ.கா. Skudai — 3 இருக்கைகள் உள்ளன',
+    notesLabel: 'விருப்பக் குறிப்பு',
+    notesPlaceholder: 'எ.கா. இரவு 7:45 மணிக்கு வருவேன்',
+    submitEmpty: 'மேலே குறைந்தது 1 நாளைத் தேர்ந்தெடுக்கவும்',
+    submitReady: (n: number) => `${n} நற்செய்தி நாட்களை உறுதி செய் →`,
     submitting: 'பதிவு செய்யப்படுகிறது…',
-    jumpToForm: 'பெயர் & எண் உள்ளிடவும் ↓',
+    jumpToForm: 'விவரங்களை உள்ளிடவும் ↓',
     loading: 'நற்செய்தி அட்டவணை ஏற்றப்படுகிறது…',
     loadError: 'அட்டவணையை ஏற்ற முடியவில்லை. மீண்டும் முயற்சிக்கவும்.',
     retry: 'மீண்டும் முயற்சி',
-    doneBadge: 'நீங்கள் குழுவில் இணைந்தீர்கள்!',
+    doneBadge: 'நற்செய்தி குழு அனுமதி',
     doneTitle: (name: string) => `நன்றி, ${name}!`,
-    doneSub: 'உங்கள் கிறிஸ்துமஸ் நற்செய்தி ஊழிய நாட்கள் உறுதிசெய்யப்பட்டன. உங்கள் குழுத் தலைவர் WhatsApp மூலம் தொடர்பு கொள்வார்!',
+    doneSub:
+      'நீங்கள் கிறிஸ்துமஸ் நற்செய்தி குழுவில் இணைந்துவிட்டீர்கள்! உங்கள் குழுத் தலைவர் WhatsApp மூலம் தொடர்பு கொள்வார்.',
     doneSlotsHeading: 'உங்கள் உறுதிசெய்யப்பட்ட நாட்கள்',
-    addMoreBtn: 'மேலும் நாட்கள் சேர்க்கவும்',
+    doneTransportNeed: (area: string) =>
+      area ? `போக்குவரத்து தேவை · பகுதி: ${area}` : 'போக்குவரத்து தேவை · ஏற்பாடு செய்யப்படும்',
+    doneTransportDrive: (area: string) =>
+      area ? `கார் வசதி வழங்குகிறார் · ${area}` : 'கார் வசதி வழங்குகிறார் — நன்றி!',
+    doneTransportOwn: 'சொந்த வாகனம்',
+    addMoreBtn: '+ மேலும் நாட்கள் சேர்க்கவும்',
     backToReserve: 'கிறிஸ்துமஸ் கொண்டாட்ட இருக்கை முன்பதிவுக்கு → /reserve',
   },
 } as const;
@@ -87,12 +158,33 @@ function isPlaceholderText(text: string): boolean {
   return lower.includes('tbc') || lower.includes('another location') || lower.includes('another leader');
 }
 
+function getInitials(name: string): string {
+  const clean = name.trim();
+  if (!clean || isPlaceholderText(clean)) return '★';
+  const parts = clean.split(/\s+/).filter(Boolean);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+}
+
+function splitDayBadge(dayLabel: string): { weekday: string; dateText: string } {
+  const parts = dayLabel.split('·').map((p) => p.trim());
+  if (parts.length >= 2) {
+    return { weekday: parts[0], dateText: parts[1] };
+  }
+  return { weekday: dayLabel, dateText: '' };
+}
+
 function loadSavedConfirmation(): EvangelismSignupResult | null {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as EvangelismSignupResult;
-    if (parsed && parsed.volunteerName && Array.isArray(parsed.confirmedSlots) && parsed.confirmedSlots.length > 0) {
+    if (
+      parsed &&
+      parsed.volunteerName &&
+      Array.isArray(parsed.confirmedSlots) &&
+      parsed.confirmedSlots.length > 0
+    ) {
       return parsed;
     }
     return null;
@@ -118,6 +210,8 @@ export function EvangelismPage() {
 
   const [phone, setPhone] = useState('');
   const [name, setName] = useState('');
+  const [transportMode, setTransportMode] = useState<EvangelismTransportMode>('own');
+  const [pickupArea, setPickupArea] = useState('');
   const [notes, setNotes] = useState('');
   const [autofillName, setAutofillName] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -171,9 +265,11 @@ export function EvangelismPage() {
     return () => window.clearTimeout(timer);
   }, [phone]);
 
-  // Group slots cleanly by date
   const groupedDays = useMemo(() => {
-    const map = new Map<string, { dayDate: string; dayLabel: string; slots: EvangelismSlotPublic[] }>();
+    const map = new Map<
+      string,
+      { dayDate: string; dayLabel: string; slots: EvangelismSlotPublic[] }
+    >();
     for (const s of slots) {
       const existing = map.get(s.dayDate);
       if (existing) {
@@ -184,6 +280,11 @@ export function EvangelismPage() {
     }
     return Array.from(map.values());
   }, [slots]);
+
+  const totalSignupsCount = useMemo(
+    () => slots.reduce((sum, s) => sum + (s.volunteerCount || 0), 0),
+    [slots]
+  );
 
   const toggleSlot = (slotId: number) => {
     setFormError('');
@@ -215,12 +316,14 @@ export function EvangelismPage() {
         name: name.trim(),
         phone: phone.trim(),
         slotIds: selectedIds,
+        needsTransport: transportMode === 'need_ride',
+        transportMode,
+        pickupArea: transportMode === 'own' ? '' : pickupArea.trim(),
         notes: notes.trim(),
         countryCode: '60',
       });
       setSlots(res.slots);
 
-      // Merge with any previously saved slots for the same phone in local confirmation view
       const prev = confirmation;
       const mergedSlotsMap = new Map<number, EvangelismSlotPublic>();
       if (prev && prev.normalizedPhone === res.result.normalizedPhone) {
@@ -249,6 +352,8 @@ export function EvangelismPage() {
     if (confirmation) {
       setName(confirmation.volunteerName);
       setPhone(confirmation.phone);
+      setTransportMode(confirmation.transportMode || 'own');
+      setPickupArea(confirmation.pickupArea || '');
     }
     setConfirmation(null);
     void loadSlots();
@@ -256,11 +361,46 @@ export function EvangelismPage() {
 
   return (
     <div className="evang-page">
+      {/* Subtle luxury Christmas atmosphere: aurora, falling snow & warm fairy drops */}
+      <div className="evang-atmosphere" aria-hidden="true">
+        {HERO_SNOW.map((s, idx) => (
+          <span
+            key={idx}
+            className="evang-snow"
+            style={{
+              left: `${s.left}%`,
+              fontSize: `${s.size}px`,
+              animationDuration: `${s.dur}s`,
+              animationDelay: `${s.delay}s`,
+            }}
+          >
+            {idx % 2 === 0 ? '❄' : '✦'}
+          </span>
+        ))}
+        <div className="evang-fairy-canopy">
+          {FAIRY_DROPS.map((f, idx) => (
+            <span
+              key={idx}
+              className="evang-fairy-strand"
+              style={{ left: `${f.left}%`, height: `${f.drop}px` }}
+            >
+              <i style={{ animationDelay: `${f.delay}s` }} />
+            </span>
+          ))}
+        </div>
+      </div>
+
       <div className="evang-shell">
-        {/* Top Hero Banner */}
+        {/* Luxury Christmas Editorial Hero */}
         <header className="evang-hero">
           <div className="evang-hero__top">
-            <img src="/favicon.svg" alt="" className="evang-hero__logo" width="48" height="48" />
+            <div className="evang-hero__brand">
+              <span className="evang-hero__logo-ring">
+                <img src="/favicon.svg" alt="" className="evang-hero__logo" width="48" height="48" />
+              </span>
+              <span className="evang-hero__church">CCCJB BILINGUAL</span>
+            </div>
+
             <div className="evang-lang-switch" role="group" aria-label="Language">
               <button
                 type="button"
@@ -279,20 +419,59 @@ export function EvangelismPage() {
             </div>
           </div>
 
-          <div className="evang-hero__eyebrow">{t.eyebrow}</div>
-          <h1 className="evang-hero__title">{t.title}</h1>
-          <p className="evang-hero__sub">{t.subtitle}</p>
+          <div className="evang-hero__body">
+            <span className="evang-hero__script">{t.scriptAccent}</span>
+            <h1 className="evang-hero__title">{t.title}</h1>
+            <p className="evang-hero__sub">{t.subtitle}</p>
+          </div>
+
+          <div className="evang-hero__stats">
+            <span className="evang-hero-chip">
+              <span aria-hidden="true">📅</span> {t.statDates}
+            </span>
+            <span className="evang-hero-chip">
+              <span aria-hidden="true">📍</span> {t.statSlots(slots.length || 14)}
+            </span>
+            {totalSignupsCount > 0 && (
+              <span className="evang-hero-chip evang-hero-chip--gold">
+                <span aria-hidden="true">✨</span> {t.statJoined(totalSignupsCount)}
+              </span>
+            )}
+          </div>
         </header>
 
-        {/* Confirmation View */}
+        {/* Keepsake Outreach Team Confirmation Pass */}
         {confirmation ? (
-          <section className="evang-card evang-done" aria-live="polite">
-            <span className="evang-done__badge">✓ {t.doneBadge}</span>
-            <h2 className="evang-done__title">{t.doneTitle(confirmation.volunteerName)}</h2>
-            <p className="evang-done__sub">{t.doneSub}</p>
+          <section className="evang-pass" aria-live="polite">
+            <div className="evang-pass__crest">
+              <span className="evang-pass__badge">✦ {t.doneBadge} ✦</span>
+              <h2 className="evang-pass__title">{t.doneTitle(confirmation.volunteerName)}</h2>
+              <p className="evang-pass__sub">{t.doneSub}</p>
+            </div>
 
-            <div className="evang-done__list-wrap">
-              <h3 className="evang-done__list-heading">{t.doneSlotsHeading}</h3>
+            <div className="evang-pass__tear" aria-hidden="true" />
+
+            <div className="evang-pass__body">
+              <div
+                className={`evang-pass__transport evang-pass__transport--${confirmation.transportMode}`}
+              >
+                <span aria-hidden="true">
+                  {confirmation.transportMode === 'need_ride'
+                    ? '🙋'
+                    : confirmation.transportMode === 'can_drive'
+                      ? '🚐'
+                      : '🚗'}
+                </span>
+                <span>
+                  {confirmation.transportMode === 'need_ride'
+                    ? t.doneTransportNeed(confirmation.pickupArea)
+                    : confirmation.transportMode === 'can_drive'
+                      ? t.doneTransportDrive(confirmation.pickupArea)
+                      : t.doneTransportOwn}
+                </span>
+              </div>
+
+              <h3 className="evang-pass__heading">{t.doneSlotsHeading}</h3>
               <ul className="evang-done__list">
                 {confirmation.confirmedSlots.map((slot) => (
                   <li key={slot.id} className="evang-done__item">
@@ -309,29 +488,36 @@ export function EvangelismPage() {
                   </li>
                 ))}
               </ul>
-            </div>
 
-            <div className="evang-done__actions">
-              <button type="button" className="evang-btn evang-btn--primary" onClick={handleAddMore}>
-                {t.addMoreBtn}
-              </button>
-              <a href="/reserve" className="evang-link-secondary">
-                {t.backToReserve}
-              </a>
+              <div className="evang-done__actions">
+                <button
+                  type="button"
+                  className="evang-btn evang-btn--gold evang-btn--lg"
+                  onClick={handleAddMore}
+                >
+                  {t.addMoreBtn}
+                </button>
+                <a href="/reserve" className="evang-link-secondary">
+                  {t.backToReserve}
+                </a>
+              </div>
             </div>
           </section>
         ) : (
           <>
-            {/* Step 1: Multi-Select Outreach Schedule */}
-            <section className="evang-card" aria-label="Evangelism outreach schedule">
+            {/* Step 1: Warm Parchment Editorial Schedule Deck */}
+            <section className="evang-deck" aria-label="Evangelism outreach schedule">
               <div className="evang-section-head">
                 <div>
+                  <span className="evang-step-eyebrow">{t.step1Badge}</span>
                   <h2 className="evang-section-title">{t.step1Title}</h2>
                   <p className="evang-section-hint">{t.step1Hint}</p>
                 </div>
                 {selectedIds.length > 0 && (
                   <div className="evang-selected-bar">
-                    <span className="evang-selected-pill">{t.selectedLabel(selectedIds.length)}</span>
+                    <span className="evang-selected-pill">
+                      ✓ {t.selectedLabel(selectedIds.length)}
+                    </span>
                     <button
                       type="button"
                       className="evang-clear-btn"
@@ -354,106 +540,212 @@ export function EvangelismPage() {
                 </div>
               ) : (
                 <div className="evang-days-list">
-                  {groupedDays.map((group) => (
-                    <div key={group.dayDate} className="evang-day-group">
-                      <h3 className="evang-day-heading">{group.dayLabel}</h3>
-                      <div className="evang-slots-grid">
-                        {group.slots.map((slot) => {
-                          const selected = selectedIds.includes(slot.id);
-                          const locTbc = isPlaceholderText(slot.location);
-                          const leaderTbc = isPlaceholderText(slot.leaderName);
-                          return (
-                            <button
-                              key={slot.id}
-                              type="button"
-                              className={`evang-slot-btn${selected ? ' evang-slot-btn--selected' : ''}`}
-                              aria-pressed={selected}
-                              onClick={() => toggleSlot(slot.id)}
-                            >
-                              <span className="evang-slot-check" aria-hidden="true">
-                                {selected ? '✓' : ''}
-                              </span>
-                              <div className="evang-slot-body">
-                                <div className="evang-slot-top">
-                                  <strong className="evang-slot-location">
-                                    {slot.location}
-                                  </strong>
-                                  <span className="evang-slot-time">{slot.timeLabel}</span>
-                                </div>
-                                <div className="evang-slot-meta">
-                                  <span className={leaderTbc ? 'evang-slot-leader evang-slot-leader--tbc' : 'evang-slot-leader'}>
-                                    {t.ledBy} {slot.leaderName}
-                                  </span>
-                                  <div className="evang-slot-tags">
-                                    {locTbc && <span className="evang-tbc-tag">{t.tbcBadge}</span>}
-                                    {slot.volunteerCount > 0 && (
-                                      <span className="evang-joined-tag">
-                                        {t.joinedCount(slot.volunteerCount)}
+                  {groupedDays.map((group) => {
+                    const { weekday, dateText } = splitDayBadge(group.dayLabel);
+                    return (
+                      <div key={group.dayDate} className="evang-day-group">
+                        <div className="evang-day-banner">
+                          <span className="evang-day-pill">
+                            <strong>{dateText || weekday}</strong>
+                            {dateText && <span>{weekday}</span>}
+                          </span>
+                          <span className="evang-day-rule" aria-hidden="true" />
+                        </div>
+
+                        <div className="evang-slots-grid">
+                          {group.slots.map((slot) => {
+                            const selected = selectedIds.includes(slot.id);
+                            const locTbc = isPlaceholderText(slot.location);
+                            const leaderTbc = isPlaceholderText(slot.leaderName);
+                            return (
+                              <button
+                                key={slot.id}
+                                type="button"
+                                className={`evang-slot-btn${
+                                  selected ? ' evang-slot-btn--selected' : ''
+                                }${locTbc ? ' evang-slot-btn--tbc' : ''}`}
+                                aria-pressed={selected}
+                                onClick={() => toggleSlot(slot.id)}
+                              >
+                                <span className="evang-slot-check" aria-hidden="true">
+                                  {selected ? '✓' : ''}
+                                </span>
+
+                                <div className="evang-slot-body">
+                                  <div className="evang-slot-top">
+                                    <strong className="evang-slot-location">{slot.location}</strong>
+                                    <span className="evang-slot-time">{slot.timeLabel}</span>
+                                  </div>
+
+                                  <div className="evang-slot-meta">
+                                    <span
+                                      className={
+                                        leaderTbc
+                                          ? 'evang-slot-leader evang-slot-leader--tbc'
+                                          : 'evang-slot-leader'
+                                      }
+                                    >
+                                      <span className="evang-leader-avatar" aria-hidden="true">
+                                        {getInitials(slot.leaderName)}
                                       </span>
-                                    )}
+                                      <span>
+                                        {t.ledBy} <b>{slot.leaderName}</b>
+                                      </span>
+                                    </span>
+
+                                    <div className="evang-slot-tags">
+                                      {locTbc && (
+                                        <span className="evang-tbc-tag">{t.tbcBadge}</span>
+                                      )}
+                                      {slot.volunteerCount > 0 && (
+                                        <span className="evang-joined-tag">
+                                          {t.joinedCount(slot.volunteerCount)}
+                                        </span>
+                                      )}
+                                    </div>
                                   </div>
                                 </div>
-                              </div>
-                            </button>
-                          );
-                        })}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </section>
 
-            {/* Step 2: Member Details Form */}
+            {/* Step 2: Member Details + Transport Selector Card */}
             <form
               ref={formSectionRef}
-              className="evang-card evang-form"
+              className="evang-deck evang-form"
               onSubmit={handleSubmit}
               noValidate
             >
-              <h2 className="evang-section-title">{t.step2Title}</h2>
-
-              <div className="evang-field">
-                <label htmlFor="evang-phone" className="evang-label">
-                  {t.phoneLabel} <span className="evang-req">*</span>
-                </label>
-                <input
-                  id="evang-phone"
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  className="evang-input"
-                  placeholder={t.phonePlaceholder}
-                  value={phone}
-                  onChange={(e) => {
-                    setPhone(e.target.value);
-                    setFormError('');
-                  }}
-                  required
-                />
-                {autofillName && (
-                  <p className="evang-autofill-note">✨ {t.autofillFound(autofillName)}</p>
-                )}
+              <div>
+                <span className="evang-step-eyebrow">{t.step2Badge}</span>
+                <h2 className="evang-section-title">{t.step2Title}</h2>
               </div>
 
-              <div className="evang-field">
-                <label htmlFor="evang-name" className="evang-label">
-                  {t.nameLabel} <span className="evang-req">*</span>
-                </label>
-                <input
-                  id="evang-name"
-                  type="text"
-                  autoComplete="name"
-                  className="evang-input"
-                  placeholder={t.namePlaceholder}
-                  value={name}
-                  onChange={(e) => {
-                    setName(e.target.value);
-                    setFormError('');
-                  }}
-                  required
-                />
+              <div className="evang-form-row">
+                <div className="evang-field">
+                  <label htmlFor="evang-phone" className="evang-label">
+                    {t.phoneLabel} <span className="evang-req">*</span>
+                  </label>
+                  <input
+                    id="evang-phone"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    className="evang-input"
+                    placeholder={t.phonePlaceholder}
+                    value={phone}
+                    onChange={(e) => {
+                      setPhone(e.target.value);
+                      setFormError('');
+                    }}
+                    required
+                  />
+                  {autofillName && (
+                    <p className="evang-autofill-note">✨ {t.autofillFound(autofillName)}</p>
+                  )}
+                </div>
+
+                <div className="evang-field">
+                  <label htmlFor="evang-name" className="evang-label">
+                    {t.nameLabel} <span className="evang-req">*</span>
+                  </label>
+                  <input
+                    id="evang-name"
+                    type="text"
+                    autoComplete="name"
+                    className="evang-input"
+                    placeholder={t.namePlaceholder}
+                    value={name}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      setFormError('');
+                    }}
+                    required
+                  />
+                </div>
               </div>
+
+              {/* Transport Option Picker */}
+              <div className="evang-field">
+                <span className="evang-label" id="evang-transport-label">
+                  {t.transportLabel}
+                </span>
+                <div
+                  className="evang-transport-grid"
+                  role="radiogroup"
+                  aria-labelledby="evang-transport-label"
+                >
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={transportMode === 'own'}
+                    className={`evang-transport-opt${
+                      transportMode === 'own' ? ' evang-transport-opt--active' : ''
+                    }`}
+                    onClick={() => setTransportMode('own')}
+                  >
+                    <span className="evang-transport-opt__icon" aria-hidden="true">🚗</span>
+                    <strong>{t.transportOwnTitle}</strong>
+                    <small>{t.transportOwnSub}</small>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={transportMode === 'need_ride'}
+                    className={`evang-transport-opt evang-transport-opt--need${
+                      transportMode === 'need_ride' ? ' evang-transport-opt--active' : ''
+                    }`}
+                    onClick={() => setTransportMode('need_ride')}
+                  >
+                    <span className="evang-transport-opt__icon" aria-hidden="true">🙋</span>
+                    <strong>{t.transportNeedTitle}</strong>
+                    <small>{t.transportNeedSub}</small>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={transportMode === 'can_drive'}
+                    className={`evang-transport-opt${
+                      transportMode === 'can_drive' ? ' evang-transport-opt--active' : ''
+                    }`}
+                    onClick={() => setTransportMode('can_drive')}
+                  >
+                    <span className="evang-transport-opt__icon" aria-hidden="true">🚐</span>
+                    <strong>{t.transportDriveTitle}</strong>
+                    <small>{t.transportDriveSub}</small>
+                  </button>
+                </div>
+              </div>
+
+              {transportMode !== 'own' && (
+                <div className="evang-field evang-pickup-reveal">
+                  <label htmlFor="evang-pickup" className="evang-label">
+                    {transportMode === 'need_ride' ? t.pickupNeedLabel : t.pickupDriveLabel}
+                  </label>
+                  <input
+                    id="evang-pickup"
+                    type="text"
+                    className="evang-input"
+                    placeholder={
+                      transportMode === 'need_ride'
+                        ? t.pickupNeedPlaceholder
+                        : t.pickupDrivePlaceholder
+                    }
+                    value={pickupArea}
+                    onChange={(e) => setPickupArea(e.target.value)}
+                    maxLength={120}
+                  />
+                </div>
+              )}
 
               <div className="evang-field">
                 <label htmlFor="evang-notes" className="evang-label">
@@ -478,7 +770,7 @@ export function EvangelismPage() {
 
               <button
                 type="submit"
-                className="evang-btn evang-btn--primary evang-btn--lg"
+                className="evang-btn evang-btn--gold evang-btn--lg"
                 disabled={submitting || selectedIds.length === 0}
               >
                 {submitting
@@ -493,11 +785,11 @@ export function EvangelismPage() {
               </a>
             </form>
 
-            {/* Floating Mobile Quick-Jump Bar when slots are selected */}
+            {/* Floating Bottom Selection Bar */}
             {selectedIds.length > 0 && (
               <div className="evang-sticky-bar">
                 <span className="evang-sticky-bar__count">
-                  ✓ {t.selectedLabel(selectedIds.length)}
+                  ✦ {t.selectedLabel(selectedIds.length)}
                 </span>
                 <button
                   type="button"

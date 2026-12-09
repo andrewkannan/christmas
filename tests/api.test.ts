@@ -1860,20 +1860,25 @@ describe('Christmas Pocket Arcade API & Security', () => {
       .send({ name: 'Esther Tan', phone: '012-777 8899', slotIds: [] })
       .expect(400);
 
-    // 3. Multi-select sign-up across 2 nights (Tampoi + Tasek)
+    // 3. Multi-select sign-up across 2 nights (Tampoi + Tasek) with transport requested
     const signupRes = await request(app)
       .post('/api/public/evangelism/signup')
       .send({
         name: 'Esther Tan',
         phone: '012-777 8899',
         slotIds: [tampoi.id, tasek.id],
-        notes: 'Can carpool 3 pax',
+        transportMode: 'need_ride',
+        pickupArea: 'Taman Universiti',
+        notes: 'Ready by 6:45 PM',
       })
       .expect(201);
 
     expect(signupRes.body.result).toMatchObject({
       volunteerName: 'Esther Tan',
       normalizedPhone: '60127778899',
+      needsTransport: true,
+      transportMode: 'need_ride',
+      pickupArea: 'Taman Universiti',
       addedCount: 2,
       alreadySignedUpCount: 0,
     });
@@ -1886,11 +1891,14 @@ describe('Christmas Pocket Arcade API & Security', () => {
         name: 'Esther Tan',
         phone: '012-777 8899',
         slotIds: [tampoi.id, ebi.id],
+        transportMode: 'need_ride',
+        pickupArea: 'Taman Universiti',
       })
       .expect(201);
     expect(signupRes2.body.result).toMatchObject({
       addedCount: 1,
       alreadySignedUpCount: 1,
+      needsTransport: true,
     });
 
     // Public slots endpoint leaks zero volunteer phone numbers
@@ -1903,7 +1911,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
     // 5. Unauthenticated admin access rejected
     await request(app).get('/api/team/evangelism').expect(401);
 
-    // 6. Authenticated admin views volunteers, edits a TBC slot, creates & deletes a slot
+    // 6. Authenticated admin views volunteers, transport count, edits a TBC slot, creates & deletes a slot
     const adminAgent = request.agent(app);
     await adminAgent
       .post('/api/team/login')
@@ -1915,6 +1923,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
     expect(adminOverview.body).toMatchObject({
       totalUniqueVolunteers: 1,
       totalSlotSignups: 3,
+      totalNeedTransport: 1,
       activeSlotsCount: 14,
     });
 

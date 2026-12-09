@@ -1680,6 +1680,9 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
       .array(z.coerce.number().int().positive())
       .min(1, 'Please select at least one evangelism slot.')
       .max(30, 'Too many slots selected.'),
+    needsTransport: z.boolean().optional(),
+    transportMode: z.enum(['own', 'need_ride', 'can_drive']).optional(),
+    pickupArea: z.string().trim().max(120).optional().default(''),
     notes: z.string().trim().max(240).optional().default(''),
     countryCode: z.string().trim().max(6).optional(),
   });

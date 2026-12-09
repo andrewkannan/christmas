@@ -172,6 +172,9 @@ export function AdminEvangelismPanel({ isAdminUser }: AdminEvangelismPanelProps)
           <span className="admin-evang-stat-pill">
             <strong>{data.totalSlotSignups}</strong> Total Slot Sign-Ups
           </span>
+          <span className="admin-evang-stat-pill admin-evang-stat-pill--transport">
+            <strong>{data.totalNeedTransport}</strong> Need Transport
+          </span>
           <span className="admin-evang-stat-pill">
             <strong>{data.activeSlotsCount}</strong> Active Slots
           </span>
@@ -370,9 +373,19 @@ export function AdminEvangelismPanel({ isAdminUser }: AdminEvangelismPanelProps)
                       <ul className="admin-evang-vol-list">
                         {slot.volunteers.map((vol) => (
                           <li key={vol.id} className="admin-evang-vol-row">
-                            <div>
+                            <div className="admin-evang-vol-info">
                               <strong>{vol.volunteerName}</strong>{' '}
                               <span className="muted-text">({vol.phone})</span>
+                              {vol.transportMode === 'need_ride' && (
+                                <span className="admin-evang-ride-badge admin-evang-ride-badge--need">
+                                  🙋 Needs Ride{vol.pickupArea ? ` · ${vol.pickupArea}` : ''}
+                                </span>
+                              )}
+                              {vol.transportMode === 'can_drive' && (
+                                <span className="admin-evang-ride-badge admin-evang-ride-badge--drive">
+                                  🚐 Can Drive{vol.pickupArea ? ` · ${vol.pickupArea}` : ''}
+                                </span>
+                              )}
                               {vol.notes && (
                                 <span className="admin-evang-vol-note"> · {vol.notes}</span>
                               )}
