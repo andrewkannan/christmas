@@ -11,6 +11,7 @@ import { isSoundMuted, playArcadeTone } from '../lib/sound.ts';
 import { SparkleIcon } from '../components/Icons.tsx';
 
 const RESERVE_PUBLIC_URL = 'https://christmas.thisiscccbilingual.com/reserve';
+const EVANGELISM_PUBLIC_URL = 'https://christmas.thisiscccbilingual.com/evangelism';
 const EVENT_TARGET_ISO = '2026-12-24T19:30:00+08:00';
 
 // Fixed-row single-line pill grid packs way more names cleanly without ever squishing
@@ -59,32 +60,30 @@ const MAGIC_STARDUST = [
   { left: 80, top: 84, size: 11, delay: 2.0, dur: 3.6 },
 ] as const;
 
-// Cascading warm champagne-gold curtain fairy lights (draping deepest in open center gap, never crossing logo or countdown digits)
+// Cascading warm champagne-gold curtain fairy lights (deepest in open center gap, never crossing title or HUD pill)
 const CURTAIN_STRANDS = [
   { left: 1.0, drop: 24, bulbs: 2, delay: 0.1 },
   { left: 8.5, drop: 18, bulbs: 1, delay: 1.3 },
-  { left: 17.5, drop: 20, bulbs: 1, delay: 0.6 },
-  { left: 26.5, drop: 22, bulbs: 2, delay: 2.1 },
-  { left: 35.5, drop: 44, bulbs: 3, delay: 0.9 },
-  { left: 41.5, drop: 58, bulbs: 3, delay: 1.7 },
-  { left: 47.0, drop: 46, bulbs: 3, delay: 0.4 },
-  { left: 52.5, drop: 62, bulbs: 3, delay: 2.4 },
-  { left: 58.0, drop: 48, bulbs: 3, delay: 1.1 },
-  { left: 63.5, drop: 56, bulbs: 3, delay: 0.2 },
-  { left: 69.0, drop: 40, bulbs: 2, delay: 1.9 },
-  { left: 77.5, drop: 18, bulbs: 1, delay: 0.8 },
-  { left: 86.5, drop: 18, bulbs: 1, delay: 2.2 },
-  { left: 95.5, drop: 20, bulbs: 1, delay: 0.5 },
+  { left: 17.5, drop: 18, bulbs: 1, delay: 0.6 },
+  { left: 26.5, drop: 20, bulbs: 1, delay: 2.1 },
+  { left: 36.5, drop: 40, bulbs: 3, delay: 0.9 },
+  { left: 41.5, drop: 54, bulbs: 3, delay: 1.7 },
+  { left: 46.5, drop: 44, bulbs: 3, delay: 0.4 },
+  { left: 51.5, drop: 58, bulbs: 3, delay: 2.4 },
+  { left: 56.5, drop: 42, bulbs: 2, delay: 1.1 },
+  { left: 64.5, drop: 18, bulbs: 1, delay: 0.2 },
+  { left: 73.5, drop: 18, bulbs: 1, delay: 1.9 },
+  { left: 82.5, drop: 18, bulbs: 1, delay: 0.8 },
+  { left: 91.5, drop: 18, bulbs: 1, delay: 2.2 },
   { left: 99.0, drop: 26, bulbs: 2, delay: 1.5 },
 ] as const;
 
-// Gently swaying luxury 3D glass ornaments placed cleanly in open header sky (zero overlap with logo or countdown)
+// Gently swaying luxury 3D glass ornaments placed cleanly in open header sky (zero overlap on 720p & 1080p)
 const LUXURY_ORNAMENTS = [
-  { left: 38.2, cord: 18, size: 24, tone: 'champagne', swayDur: 6.4, delay: -0.4 },
-  { left: 44.5, cord: 32, size: 20, tone: 'ruby', swayDur: 7.4, delay: -2.1 },
-  { left: 50.0, cord: 22, size: 28, tone: 'champagne', swayDur: 6.0, delay: -1.2 },
-  { left: 55.6, cord: 34, size: 20, tone: 'ruby', swayDur: 7.2, delay: -3.0 },
-  { left: 61.2, cord: 20, size: 24, tone: 'champagne', swayDur: 6.6, delay: -1.6 },
+  { left: 40.2, cord: 18, size: 22, tone: 'champagne', swayDur: 6.4, delay: -0.4 },
+  { left: 45.2, cord: 30, size: 19, tone: 'ruby', swayDur: 7.4, delay: -2.1 },
+  { left: 50.2, cord: 20, size: 26, tone: 'champagne', swayDur: 6.0, delay: -1.2 },
+  { left: 55.2, cord: 30, size: 19, tone: 'ruby', swayDur: 7.2, delay: -3.0 },
 ] as const;
 
 interface PresentCrownPageProps {
@@ -117,8 +116,14 @@ interface UnifiedWallEntry {
   hasGuests: boolean;
 }
 
-/** Exact poster QR design (Error Correction H, rounded crimson modules & Manger + Crown center medallion). */
-function PosterStyleQrSvg({ url }: { url: string }) {
+/** Exact poster QR design (Error Correction H, rounded modules & Manger + Crown center medallion). */
+function PosterStyleQrSvg({
+  url,
+  tone = 'crimson',
+}: {
+  url: string;
+  tone?: 'crimson' | 'emerald';
+}) {
   const qrData = useMemo(() => {
     const qr = QRCode.create(url, { errorCorrectionLevel: 'H' });
     const size = qr.modules.size;
@@ -142,7 +147,7 @@ function PosterStyleQrSvg({ url }: { url: string }) {
     return { size, dots };
   }, [url]);
 
-  const quiet = 2.4;
+  const quiet = 2.2;
   const total = qrData.size + quiet * 2;
   const finders: Array<[number, number]> = [
     [0, 0],
@@ -151,6 +156,8 @@ function PosterStyleQrSvg({ url }: { url: string }) {
   ];
   const mid = total / 2;
   const medallionR = qrData.size * 0.185;
+  const eyeColor = tone === 'emerald' ? '#0f4c2e' : '#7f1318';
+  const dotColor = tone === 'emerald' ? '#135836' : '#85151b';
 
   return (
     <svg
@@ -171,10 +178,10 @@ function PosterStyleQrSvg({ url }: { url: string }) {
               height={6.1}
               rx={1.5}
               fill="none"
-              stroke="#7f1318"
+              stroke={eyeColor}
               strokeWidth={0.92}
             />
-            <rect x={1.95} y={1.95} width={3.1} height={3.1} rx={0.85} fill="#7f1318" />
+            <rect x={1.95} y={1.95} width={3.1} height={3.1} rx={0.85} fill={eyeColor} />
           </g>
         ))}
 
@@ -186,12 +193,12 @@ function PosterStyleQrSvg({ url }: { url: string }) {
             width={0.84}
             height={0.84}
             rx={0.22}
-            fill="#85151b"
+            fill={dotColor}
           />
         ))}
       </g>
 
-      {/* Center Circular Medallion with Manger & 24k Gold Crown (exact A4 poster emblem) */}
+      {/* Center Circular Medallion with Manger & 24k Gold Crown */}
       <circle cx={mid} cy={mid} r={medallionR} fill="#ffffff" />
       <g
         transform={`translate(${mid - medallionR * 0.68}, ${mid - medallionR * 0.54}) scale(${
@@ -209,7 +216,7 @@ function PosterStyleQrSvg({ url }: { url: string }) {
           fill="#d99728"
           d="M18 46 L24 36 L28 44 L34 33 L40 43 L46 34 L52 43 L58 33 L64 43 L70 34 L76 43 L82 33 L88 44 L94 36 L100 46 Z"
         />
-        <g fill="#8a1014">
+        <g fill={eyeColor}>
           <path d="M14 45 H106 L96 66 H24 Z" />
           <path d="M30 64 L44 64 L30 90 L20 90 Z" />
           <path d="M76 64 L90 64 L100 90 L90 90 Z" />
@@ -219,10 +226,16 @@ function PosterStyleQrSvg({ url }: { url: string }) {
   );
 }
 
-function PosterStarburst({ className }: { className: string }) {
+function PosterStarburst({
+  className,
+  color = '#135836',
+}: {
+  className: string;
+  color?: string;
+}) {
   return (
     <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
-      <g stroke="#135836" strokeWidth="4.4" strokeLinecap="round">
+      <g stroke={color} strokeWidth="4.4" strokeLinecap="round">
         <line x1="24" y1="6" x2="24" y2="42" />
         <line x1="6" y1="24" x2="42" y2="24" />
         <line x1="11.5" y1="11.5" x2="36.5" y2="36.5" />
@@ -381,57 +394,23 @@ function ChristmasMagicLayer() {
   );
 }
 
-/** Luxury mechanical 3D split-flap countdown unit with physical flip motion whenever value changes. */
-function SplitFlapUnit({
+/** Sleek editorial countdown digit with subtle vertical glide on change. */
+function SleekDigit({
   value,
-  label,
-  highlight = false,
+  unit,
+  accent = false,
 }: {
   value: string;
-  label: string;
-  highlight?: boolean;
+  unit: string;
+  accent?: boolean;
 }) {
-  const prevRef = useRef(value);
-  const [prevVal, setPrevVal] = useState(value);
-  const [flipKey, setFlipKey] = useState(0);
-
-  useEffect(() => {
-    if (prevRef.current !== value) {
-      setPrevVal(prevRef.current);
-      prevRef.current = value;
-      setFlipKey((k) => k + 1);
-    }
-  }, [value]);
-
   return (
-    <div className={`tv-flap-group${highlight ? ' tv-flap-group--accent' : ''}`}>
-      <div className="tv-flap-tile">
-        {/* Static top half (shows next/current value) */}
-        <div className="tv-flap-half tv-flap-half--top">
-          <span>{value}</span>
-        </div>
-        {/* Static bottom half */}
-        <div className="tv-flap-half tv-flap-half--bottom">
-          <span>{value}</span>
-        </div>
-
-        {/* Mechanical animated folding flaps triggered on each change */}
-        {flipKey > 0 && (
-          <>
-            <div key={`top-${flipKey}`} className="tv-flap-leaf tv-flap-leaf--top">
-              <span>{prevVal}</span>
-            </div>
-            <div key={`bot-${flipKey}`} className="tv-flap-leaf tv-flap-leaf--bottom">
-              <span>{value}</span>
-            </div>
-          </>
-        )}
-
-        {/* Center mechanical hinge seam & side pins */}
-        <span className="tv-flap-hinge" aria-hidden="true" />
-      </div>
-      <span className="tv-flap-label">{label}</span>
-    </div>
+    <span className={`tv-hud-time__part${accent ? ' tv-hud-time__part--sec' : ''}`}>
+      <strong key={value} className="tv-hud-time__num">
+        {value}
+      </strong>
+      <small>{unit}</small>
+    </span>
   );
 }
 
@@ -673,8 +652,6 @@ export function PresentCrownPage({ settings }: PresentCrownPageProps) {
     }
   };
 
-  const invitingFamiliesCount = board.goldMembers.length;
-
   return (
     <section className="tv-board" aria-label="Fellowship Hall Christmas Live Reservation Board">
       {/* Luxury Christmas atmosphere: aurora, falling snow, stardust + ballroom canopy & swaying ornaments */}
@@ -700,7 +677,7 @@ export function PresentCrownPage({ settings }: PresentCrownPageProps) {
         </div>
       )}
 
-      {/* TOP BROADCAST HEADER: Church Logo + Title + Luxury 3D Split-Flap Countdown */}
+      {/* TOP BROADCAST HEADER: Church Logo + Title + Merged Total Seats & Sleek Countdown HUD */}
       <header className="tv-header" onDoubleClick={handleToggleFullscreen}>
         <div className="tv-header__brand">
           <span className="tv-header__logo-wrap">
@@ -717,34 +694,35 @@ export function PresentCrownPage({ settings }: PresentCrownPageProps) {
         </div>
 
         <div className="tv-header__right">
-          {countdown.isLiveNow ? (
-            <div className="tv-countdown-live">
-              <SparkleIcon size={18} />
-              <span>Celebrating Today!</span>
+          {/* Merged sleek glass HUD panel: Total Seats + Live Countdown */}
+          <div className="tv-hud-pill" aria-label="Total reserved seats and live countdown">
+            <div className="tv-hud-seats">
+              <strong className="tv-hud-seats__num">{board.totalSeatsReserved}</strong>
+              <span className="tv-hud-seats__label">Seats Reserved</span>
             </div>
-          ) : (
-            <div
-              className="tv-flap-chassis"
-              aria-label={`Countdown: ${countdown.days} days, ${countdown.hours} hours, ${countdown.minutes} minutes, ${countdown.seconds} seconds`}
-            >
-              <SplitFlapUnit value={pad2(countdown.days)} label="Days" />
-              <span className="tv-flap-sep" aria-hidden="true">
-                <i />
-                <i />
-              </span>
-              <SplitFlapUnit value={pad2(countdown.hours)} label="Hrs" />
-              <span className="tv-flap-sep" aria-hidden="true">
-                <i />
-                <i />
-              </span>
-              <SplitFlapUnit value={pad2(countdown.minutes)} label="Min" />
-              <span className="tv-flap-sep" aria-hidden="true">
-                <i />
-                <i />
-              </span>
-              <SplitFlapUnit value={pad2(countdown.seconds)} label="Sec" highlight />
-            </div>
-          )}
+
+            <span className="tv-hud-divider" aria-hidden="true" />
+
+            {countdown.isLiveNow ? (
+              <div className="tv-hud-live-now">
+                <SparkleIcon size={16} />
+                <span>Celebrating Today!</span>
+              </div>
+            ) : (
+              <div
+                className="tv-hud-time"
+                aria-label={`Countdown: ${countdown.days} days, ${countdown.hours} hours, ${countdown.minutes} minutes, ${countdown.seconds} seconds`}
+              >
+                <SleekDigit value={pad2(countdown.days)} unit="d" />
+                <span className="tv-hud-time__dot" aria-hidden="true">·</span>
+                <SleekDigit value={pad2(countdown.hours)} unit="h" />
+                <span className="tv-hud-time__dot" aria-hidden="true">·</span>
+                <SleekDigit value={pad2(countdown.minutes)} unit="m" />
+                <span className="tv-hud-time__dot" aria-hidden="true">·</span>
+                <SleekDigit value={pad2(countdown.seconds)} unit="s" accent />
+              </div>
+            )}
+          </div>
 
           <button
             type="button"
@@ -776,10 +754,10 @@ export function PresentCrownPage({ settings }: PresentCrownPageProps) {
 
       {/* MAIN 16:9 TV STAGE */}
       <div className="tv-stage">
-        {/* LEFT COLUMN: GIANT POSTER QR CARD ON TOP + LIVE SCOREBOARD BELOW */}
-        <aside className="tv-left-col">
-          {/* Poster-Styled Giant Scannable QR Card -> /reserve */}
-          <div className="tv-poster-qr">
+        {/* LEFT COLUMN: DUAL POSTER QR CARDS (TOP: RESERVE SEATS · BOTTOM: JOIN EVANGELISM) */}
+        <aside className="tv-left-col tv-left-col--dual-qr">
+          {/* Top QR Card: Reserve Seats (/reserve) */}
+          <div className="tv-poster-qr tv-poster-qr--crimson">
             <HollySprig className="tv-poster-holly" />
             <div className="tv-poster-qr__inner">
               <PosterStarburst className="tv-poster-star tv-poster-star--tl" />
@@ -792,44 +770,27 @@ export function PresentCrownPage({ settings }: PresentCrownPageProps) {
               </div>
 
               <div className="tv-poster-qr__frame">
-                <PosterStyleQrSvg url={RESERVE_PUBLIC_URL} />
+                <PosterStyleQrSvg url={RESERVE_PUBLIC_URL} tone="crimson" />
               </div>
             </div>
           </div>
 
-          {/* Live Scoreboard Below QR */}
-          <div className="tv-scoreboard" aria-label="Live Christmas reservation totals">
-            <div className="tv-kpi tv-kpi--hero">
-              <div className="tv-kpi__label">Total Seats Reserved</div>
-              <div className="tv-kpi__value tv-kpi__value--hero">
-                {board.totalSeatsReserved}
-              </div>
-              <div className="tv-kpi__sub">
-                Church Family + Invited &amp; New Guests
-              </div>
-            </div>
+          {/* Bottom QR Card: Join Evangelism (/evangelism) */}
+          <div className="tv-poster-qr tv-poster-qr--emerald">
+            <div className="tv-poster-qr__inner tv-poster-qr__inner--emerald">
+              <PosterStarburst className="tv-poster-star tv-poster-star--tl" color="#93171d" />
+              <PosterStarburst className="tv-poster-star tv-poster-star--tr" color="#93171d" />
+              <PosterStarburst className="tv-poster-star tv-poster-star--bl" color="#93171d" />
+              <PosterStarburst className="tv-poster-star tv-poster-star--br" color="#93171d" />
 
-            <div className="tv-kpi-row">
-              <div className="tv-kpi tv-kpi--crimson">
-                <div className="tv-kpi__label">Church Family</div>
-                <div className="tv-kpi__value">{board.churchMemberSeats}</div>
-                <div className="tv-kpi__sub">
-                  {board.churchMemberCount}{' '}
-                  {board.churchMemberCount === 1 ? 'family' : 'families'}
-                </div>
+              <div className="tv-poster-qr__heading">
+                <span className="tv-poster-qr__script tv-poster-qr__script--emerald">
+                  Join Evangelism
+                </span>
               </div>
 
-              <div className="tv-kpi tv-kpi--warm">
-                <div className="tv-kpi__label">Invited &amp; New Guests</div>
-                <div className="tv-kpi__value tv-kpi__value--warm">
-                  {board.totalGuestsCount}
-                </div>
-                <div className="tv-kpi__sub">
-                  {invitingFamiliesCount}{' '}
-                  {invitingFamiliesCount === 1
-                    ? 'family bringing guests'
-                    : 'families bringing guests'}
-                </div>
+              <div className="tv-poster-qr__frame">
+                <PosterStyleQrSvg url={EVANGELISM_PUBLIC_URL} tone="emerald" />
               </div>
             </div>
           </div>
