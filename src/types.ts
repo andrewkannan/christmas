@@ -786,6 +786,9 @@ export interface GuestSignupResult {
   createdAt: string;
 }
 
+export type SoulPersonType = 'church_member' | 'invited_guest' | 'direct_guest';
+export type AdminPersonType = SoulPersonType | 'arcade_guest';
+
 export interface SoulRegistrationPatchInput {
   attended?: boolean;
   whatsappSent?: boolean;
@@ -793,11 +796,13 @@ export interface SoulRegistrationPatchInput {
   memberCount?: number;
   churchZone?: string;
   address?: string;
+  personType?: SoulPersonType;
 }
 
 export interface SoulRegistrationRecord {
   id: number;
   confirmationCode: string;
+  personType: SoulPersonType;
   memberName: string;
   memberPhone: string;
   memberNormalizedPhone: string;
@@ -857,6 +862,7 @@ export interface CrownSettingsPatchInput {
 export interface AdminUnifiedRecord {
   uid: string;
   source: 'register' | 'arcade';
+  personType: AdminPersonType;
   recordId: number;
   code: string;
   soulName: string;
@@ -889,6 +895,14 @@ export interface AdminOverviewStats {
   totalCombinedHeadcount: number;
   registerRecordsCount: number;
   registerHeadcount: number;
+  churchMemberRecordsCount: number;
+  churchMemberHeadcount: number;
+  invitedGuestRecordsCount: number;
+  invitedGuestHeadcount: number;
+  directGuestRecordsCount: number;
+  directGuestHeadcount: number;
+  newGuestsTotalRecordsCount: number;
+  newGuestsTotalHeadcount: number;
   arcadeRecordsCount: number;
   attendedRecordsCount: number;
   attendedHeadcount: number;

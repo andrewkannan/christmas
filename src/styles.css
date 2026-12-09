@@ -13104,6 +13104,293 @@ body:has(.app-shell--invite) {
   white-space: nowrap;
 }
 
+.admin-kpi-card--member {
+  background: linear-gradient(135deg, #eff6ff, #dbeafe);
+  border-color: rgba(37, 99, 235, 0.35);
+}
+.admin-kpi-card--guest {
+  background: linear-gradient(135deg, #fff1f2, #ffe4e6);
+  border-color: rgba(190, 18, 60, 0.32);
+}
+
+.admin-directory-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.85rem;
+}
+.admin-arrangement-switch {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.25rem;
+  border-radius: 0.75rem;
+  background: var(--bg-tinted);
+  border: 1px solid var(--border-subtle);
+}
+
+.admin-split-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.admin-split-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.36rem 0.72rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  border: 1px solid var(--border-subtle);
+  background: #ffffff;
+  color: var(--ink-secondary);
+}
+.admin-split-pill strong {
+  color: var(--ink-primary);
+  font-variant-numeric: tabular-nums;
+}
+.admin-split-pill--member {
+  background: #eff6ff;
+  border-color: rgba(37, 99, 235, 0.35);
+}
+.admin-split-pill--invited {
+  background: #fef3c7;
+  border-color: rgba(217, 119, 6, 0.4);
+}
+.admin-split-pill--direct {
+  background: #fff1f2;
+  border-color: rgba(190, 18, 60, 0.3);
+}
+.admin-split-pill--arcade {
+  background: #ecfdf5;
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+.admin-role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.admin-role-badge--member {
+  background: #1d4ed8;
+  color: #ffffff;
+}
+.admin-role-badge--invited {
+  background: #d97706;
+  color: #ffffff;
+}
+.admin-role-badge--direct {
+  background: #be123c;
+  color: #ffffff;
+}
+.admin-role-badge--arcade {
+  background: #047857;
+  color: #ffffff;
+}
+
+.admin-group-banner td {
+  padding: 0.65rem 0.9rem !important;
+  border-top: 2px solid var(--border-subtle);
+}
+.admin-group-banner--member td {
+  background: linear-gradient(90deg, #eff6ff 0%, #fffbeb 100%);
+}
+.admin-group-banner--direct td {
+  background: linear-gradient(90deg, #fff1f2 0%, #fffdf9 100%);
+}
+.admin-group-banner--arcade td {
+  background: linear-gradient(90deg, #ecfdf5 0%, #fffdf9 100%);
+}
+.admin-group-banner__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.9rem;
+  font-size: 0.85rem;
+}
+.admin-group-banner__inner strong {
+  color: var(--ink-primary);
+}
+.admin-group-banner__inner span {
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+}
+
+.admin-inviter-banner td {
+  padding: 0.48rem 0.9rem !important;
+  background: #f8fafc;
+}
+.admin-inviter-banner__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+}
+
+.admin-row--member {
+  background: #f8fbff;
+}
+.admin-row--grouped-child {
+  background: #fffdf7;
+}
+.admin-soul-identity--child {
+  padding-inline-start: 1.1rem;
+  border-inline-start: 3px solid #f59e0b;
+}
+.admin-child-arrow {
+  font-weight: 900;
+  color: #d97706;
+}
+
+.admin-pax-pill--member {
+  background: #dbeafe;
+  color: #1e40af;
+  border-color: rgba(37, 99, 235, 0.3);
+}
+.admin-pax-pill--guest {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: rgba(217, 119, 6, 0.35);
+}
+
+.admin-bringing-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.52rem;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.73rem;
+  font-weight: 700;
+  inline-size: fit-content;
+}
+.admin-invited-by-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #b45309;
+}
+
+.admin-promote-btn {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1.5px solid rgba(37, 99, 235, 0.38);
+  font-weight: 700;
+}
+.admin-promote-btn:hover:not(:disabled) {
+  background: #dbeafe;
+  border-color: #1d4ed8;
+}
+
+.admin-delete-btn {
+  background: #fff1f2;
+  color: #be123c;
+  border: 1.5px solid rgba(190, 18, 60, 0.35);
+  font-weight: 700;
+}
+.admin-delete-btn:hover:not(:disabled) {
+  background: #ffe4e6;
+  border-color: #be123c;
+}
+
+.admin-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(15, 23, 42, 0.62);
+  backdrop-filter: blur(4px);
+}
+.admin-modal {
+  inline-size: 100%;
+  max-inline-size: 28rem;
+  padding: 1.35rem;
+  border-radius: 1.15rem;
+  background: #ffffff;
+  border: 1.5px solid rgba(190, 18, 60, 0.25);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35);
+  display: grid;
+  gap: 0.9rem;
+}
+.admin-modal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.admin-modal__title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.admin-modal__lock {
+  display: grid;
+  place-items: center;
+  inline-size: 2.15rem;
+  block-size: 2.15rem;
+  border-radius: 0.65rem;
+  background: #ffe4e6;
+  color: #be123c;
+}
+.admin-modal__title {
+  margin: 0;
+  font-size: 1.12rem;
+  color: var(--ink-primary);
+}
+.admin-modal__desc {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.48;
+  color: var(--ink-secondary);
+}
+.admin-modal__target {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.85rem;
+  background: #fffaf5;
+  border: 1px solid var(--border-subtle);
+  font-size: 0.84rem;
+}
+.admin-modal__target-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+.admin-modal__form {
+  display: grid;
+  gap: 0.8rem;
+}
+.admin-modal__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.55rem;
+}
+.admin-delete-confirm-btn {
+  background: #be123c;
+  color: #ffffff;
+  border: 1.5px solid #9f1239;
+  font-weight: 800;
+}
+.admin-delete-confirm-btn:hover:not(:disabled) {
+  background: #9f1239;
+}
+
 .mr-self-box {
   padding: 0.9rem 1rem;
   border-radius: 1rem;

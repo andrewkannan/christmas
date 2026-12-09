@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import QRCode from 'qrcode';
@@ -434,6 +435,7 @@ const SoulRegistrationPatchSchema = z.object({
   memberCount: z.number().int().min(1).max(50).optional(),
   churchZone: z.string().trim().min(1).max(80).optional(),
   address: z.string().trim().max(400).optional(),
+  personType: z.enum(['church_member', 'invited_guest', 'direct_guest']).optional(),
 });
 
 const CrownSettingsPatchSchema = z.object({
@@ -1319,6 +1321,100 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
         registration: updated,
         crownStatus: db.getCrownStatus(),
       });
+    })
+  );
+
+  const verifyAdminDeletePassword = (req: Request, res: Response): boolean => {
+    const ip = getClientIp(req);
+    if (!pinLimiter.isAllowed(ip)) {
+      res.status(429).json({
+        error: 'Too many incorrect delete password attempts. Please wait 15 minutes before retrying.',
+      });
+      return false;
+    }
+
+    const rawCode =
+      typeof req.body?.passcode === 'string' && req.body.passcode.trim()
+        ? req.body.passcode.trim()
+        : typeof req.body?.password === 'string' && req.body.password.trim()
+          ? req.body.password.trim()
+          : '';
+
+    if (!rawCode) {
+      res.status(403).json({
+        error: 'Please enter the admin password / PIN to confirm permanent deletion.',
+      });
+      return false;
+    }
+
+    const envDeleteCode = (process.env.ADMIN_DELETE_PASSCODE || '').trim();
+    if (envDeleteCode) {
+      const a = Buffer.from(rawCode, 'utf8');
+      const b = Buffer.from(envDeleteCode, 'utf8');
+      if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+        pinLimiter.reset(ip);
+        return true;
+      }
+    }
+
+    if (verifyTeamPin(rawCode)) {
+      pinLimiter.reset(ip);
+      return true;
+    }
+
+    const adminMatch = db.authenticateTeamUserByPasscode(rawCode);
+    if (adminMatch && adminMatch.role === 'admin') {
+      pinLimiter.reset(ip);
+      return true;
+    }
+
+    res.status(403).json({
+      error: 'Incorrect admin password / PIN. Entry was not deleted.',
+    });
+    return false;
+  };
+
+  router.delete(
+    '/team/soul-registrations/:id',
+    requireTeamAdmin,
+    asyncHandler(async (req, res) => {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        res.status(400).json({ error: 'Invalid registration ID.' });
+        return;
+      }
+      if (!verifyAdminDeletePassword(req, res)) {
+        return;
+      }
+      const deleted = db.deleteSoulRegistrationById(id);
+      if (!deleted) {
+        res.status(404).json({ error: 'Registration record not found.' });
+        return;
+      }
+      await db.flushPersistence();
+      res.json({ deleted: true, id, crownStatus: db.getCrownStatus() });
+    })
+  );
+
+  router.delete(
+    '/team/leads/:id',
+    requireTeamAdmin,
+    asyncHandler(async (req, res) => {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        res.status(400).json({ error: 'Invalid guest record ID.' });
+        return;
+      }
+      if (!verifyAdminDeletePassword(req, res)) {
+        return;
+      }
+      const deleted = db.deleteLeadById(id);
+      if (!deleted) {
+        res.status(404).json({ error: 'Guest record not found.' });
+        return;
+      }
+      await db.flushPersistence();
+      res.json({ deleted: true, id, crownStatus: db.getCrownStatus() });
     })
   );
 

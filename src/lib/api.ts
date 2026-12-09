@@ -481,6 +481,32 @@ export async function patchSoulRegistration(
   return parseJsonOrThrow(res);
 }
 
+export async function deleteSoulRegistration(
+  id: number,
+  passcode: string
+): Promise<{ deleted: true; id: number; crownStatus: CrownStatusResponse }> {
+  const res = await fetch(`/api/team/soul-registrations/${id}`, {
+    method: 'DELETE',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ passcode }),
+  });
+  return parseJsonOrThrow(res);
+}
+
+export async function deleteTeamLead(
+  id: number,
+  passcode: string
+): Promise<{ deleted: true; id: number; crownStatus: CrownStatusResponse }> {
+  const res = await fetch(`/api/team/leads/${id}`, {
+    method: 'DELETE',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ passcode }),
+  });
+  return parseJsonOrThrow(res);
+}
+
 export async function patchCrownSettings(
   patch: CrownSettingsPatchInput
 ): Promise<{ settings: EventSettings; crownStatus: CrownStatusResponse }> {

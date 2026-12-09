@@ -1,15 +1,22 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   DEFAULT_CHURCH_ZONES,
   GAME_LABELS_MAP,
+  GUEST_SIGNUP_DEFAULT_INVITER,
+  MEMBER_SELF_NOTE,
+  MEMBER_SOUL_NOTE,
   type AdminOverviewResponse,
+  type AdminPersonType,
   type AdminUnifiedRecord,
   type EventSettings,
   type MemberDirectoryStatus,
+  type SoulPersonType,
   type TeamSessionUser,
 } from '../types.ts';
 import {
   clearMemberDirectory,
+  deleteSoulRegistration,
+  deleteTeamLead,
   fetchAdminOverview,
   fetchMemberDirectoryStatus,
   importMemberDirectoryCsv,
@@ -21,8 +28,10 @@ import {
 import { ChristmasCrownArt } from '../crown/ChristmasCrownArt.tsx';
 import {
   CheckCircleIcon,
+  CloseIcon,
   CrownIcon,
   DownloadIcon,
+  LockIcon,
   RefreshIcon,
   SparkleIcon,
   WhatsAppIcon,
@@ -38,8 +47,33 @@ interface AdminConsolePageProps {
   onLoggedOut: () => void;
 }
 
-type SourceFilter = 'all' | 'register' | 'arcade';
+type RoleFilter = 'all' | 'church_member' | 'invited_guest' | 'direct_guest' | 'new_guests' | 'arcade_guest';
 type AttendanceFilter = 'all' | 'attended' | 'pending';
+type ListArrangement = 'grouped' | 'flat';
+
+function getMemberGroupKey(rec: AdminUnifiedRecord): string {
+  if (rec.personType === 'church_member') {
+    return (
+      rec.soulNormalizedPhone ||
+      rec.memberNormalizedPhone ||
+      rec.soulName.trim().toLowerCase()
+    );
+  }
+  return rec.memberNormalizedPhone || rec.memberName.trim().toLowerCase();
+}
+
+function getRoleBadgeMeta(personType: AdminPersonType): { label: string; className: string } {
+  switch (personType) {
+    case 'church_member':
+      return { label: '⛪ Church Member', className: 'admin-role-badge admin-role-badge--member' };
+    case 'invited_guest':
+      return { label: '✨ Invited Guest', className: 'admin-role-badge admin-role-badge--invited' };
+    case 'direct_guest':
+      return { label: '🎟️ New Guest (/register)', className: 'admin-role-badge admin-role-badge--direct' };
+    case 'arcade_guest':
+      return { label: '🕹️ Arcade Guest', className: 'admin-role-badge admin-role-badge--arcade' };
+  }
+}
 
 export function AdminConsolePage({
   currentUser,
@@ -71,16 +105,23 @@ export function AdminConsolePage({
   const [savingCrown, setSavingCrown] = useState(false);
   const [crownSaveMsg, setCrownSaveMsg] = useState('');
 
-  // Filters
-  const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
+  // Filters & Arrangement
+  const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
+  const [arrangement, setArrangement] = useState<ListArrangement>('grouped');
   const [attendanceFilter, setAttendanceFilter] = useState<AttendanceFilter>('all');
   const [zoneFilter, setZoneFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  // Row mutation & notes state
+  // Row mutation, role switch, notes & password-protected delete modal state
   const [busyUid, setBusyUid] = useState<string | null>(null);
   const [editingNoteUid, setEditingNoteUid] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState<string>('');
+  const [actionToast, setActionToast] = useState<string>('');
+  const [deleteTarget, setDeleteTarget] = useState<AdminUnifiedRecord | null>(null);
+  const [deletePassword, setDeletePassword] = useState<string>('');
+  const [deleteError, setDeleteError] = useState<string>('');
+  const [deleteBusy, setDeleteBusy] = useState<boolean>(false);
+  const deleteInputRef = useRef<HTMLInputElement | null>(null);
 
   // Private Past JB Member Autofill Directory (Admin-only)
   const isAdminUser = currentUser?.role === 'admin';
@@ -277,6 +318,85 @@ export function AdminConsolePage({
     }
   };
 
+  const handleSwitchPersonType = async (rec: AdminUnifiedRecord, nextType: SoulPersonType) => {
+    if (rec.source !== 'register') return;
+    setBusyUid(rec.uid);
+    setActionToast('');
+    try {
+      await patchSoulRegistration(rec.recordId, { personType: nextType });
+      await loadOverview();
+      setActionToast(
+        nextType === 'church_member'
+          ? `Moved "${rec.soulName}" to Church Members.`
+          : `Moved "${rec.soulName}" to New Guests (/register).`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update person type.');
+    } finally {
+      setBusyUid(null);
+    }
+  };
+
+  const openDeleteModal = (rec: AdminUnifiedRecord) => {
+    setDeleteTarget(rec);
+    setDeletePassword('');
+    setDeleteError('');
+    window.setTimeout(() => deleteInputRef.current?.focus(), 40);
+  };
+
+  const closeDeleteModal = () => {
+    if (deleteBusy) return;
+    setDeleteTarget(null);
+    setDeletePassword('');
+    setDeleteError('');
+  };
+
+  useEffect(() => {
+    if (!deleteTarget) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !deleteBusy) {
+        setDeleteTarget(null);
+        setDeletePassword('');
+        setDeleteError('');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [deleteTarget, deleteBusy]);
+
+  const handleConfirmDelete = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!deleteTarget || deleteBusy) return;
+    const code = deletePassword.trim();
+    if (!code) {
+      setDeleteError('Please enter your admin password / PIN.');
+      deleteInputRef.current?.focus();
+      return;
+    }
+
+    setDeleteBusy(true);
+    setDeleteError('');
+    try {
+      if (deleteTarget.source === 'register') {
+        await deleteSoulRegistration(deleteTarget.recordId, code);
+      } else {
+        await deleteTeamLead(deleteTarget.recordId, code);
+      }
+      const deletedName = deleteTarget.soulName;
+      setDeleteTarget(null);
+      setDeletePassword('');
+      await loadOverview();
+      setActionToast(`Permanently deleted "${deletedName}" from the database.`);
+    } catch (err) {
+      setDeleteError(
+        err instanceof Error ? err.message : 'Incorrect admin password / PIN. Entry was not deleted.'
+      );
+      deleteInputRef.current?.select();
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
+
   const availableZones = useMemo(() => {
     const set = new Set<string>();
     for (const r of data?.records ?? []) {
@@ -285,12 +405,32 @@ export function AdminConsolePage({
     return Array.from(set).sort();
   }, [data?.records]);
 
+  /** Map from Church Member key → how many invited friends & seats they are bringing. */
+  const memberGuestTotals = useMemo(() => {
+    const map = new Map<string, { guestEntries: number; guestSeats: number }>();
+    for (const r of data?.records ?? []) {
+      if (r.personType !== 'invited_guest') continue;
+      const key = getMemberGroupKey(r);
+      if (!key) continue;
+      const cur = map.get(key) ?? { guestEntries: 0, guestSeats: 0 };
+      cur.guestEntries += 1;
+      cur.guestSeats += r.memberCount;
+      map.set(key, cur);
+    }
+    return map;
+  }, [data?.records]);
+
   const filteredRecords = useMemo(() => {
     const records = data?.records ?? [];
     const q = searchQuery.trim().toLowerCase();
 
     return records.filter((r) => {
-      if (sourceFilter !== 'all' && r.source !== sourceFilter) return false;
+      if (roleFilter === 'church_member' && r.personType !== 'church_member') return false;
+      if (roleFilter === 'invited_guest' && r.personType !== 'invited_guest') return false;
+      if (roleFilter === 'direct_guest' && r.personType !== 'direct_guest') return false;
+      if (roleFilter === 'arcade_guest' && r.personType !== 'arcade_guest') return false;
+      if (roleFilter === 'new_guests' && r.personType === 'church_member') return false;
+
       if (attendanceFilter === 'attended' && !r.attended) return false;
       if (attendanceFilter === 'pending' && r.attended) return false;
       if (zoneFilter !== 'ALL' && r.churchZone !== zoneFilter) return false;
@@ -313,7 +453,106 @@ export function AdminConsolePage({
       }
       return true;
     });
-  }, [data?.records, sourceFilter, attendanceFilter, zoneFilter, searchQuery]);
+  }, [data?.records, roleFilter, attendanceFilter, zoneFilter, searchQuery]);
+
+  type DisplayTableItem =
+    | { kind: 'section'; key: string; title: string; subtitle: string; tone: 'member' | 'guest' | 'direct' | 'arcade' }
+    | { kind: 'inviter-header'; key: string; memberName: string; memberPhone: string; guestEntries: number; guestSeats: number }
+    | { kind: 'record'; rec: AdminUnifiedRecord; isGroupedChild: boolean };
+
+  const displayItems = useMemo<DisplayTableItem[]>(() => {
+    if (arrangement === 'flat') {
+      return filteredRecords.map((rec) => ({ kind: 'record', rec, isGroupedChild: false }));
+    }
+
+    const churchMembers = filteredRecords.filter((r) => r.personType === 'church_member');
+    const invitedGuests = filteredRecords.filter((r) => r.personType === 'invited_guest');
+    const directGuests = filteredRecords.filter((r) => r.personType === 'direct_guest');
+    const arcadeGuests = filteredRecords.filter((r) => r.personType === 'arcade_guest');
+
+    const guestsByInviterKey = new Map<string, AdminUnifiedRecord[]>();
+    for (const g of invitedGuests) {
+      const k = getMemberGroupKey(g);
+      const list = guestsByInviterKey.get(k) ?? [];
+      list.push(g);
+      guestsByInviterKey.set(k, list);
+    }
+
+    const items: DisplayTableItem[] = [];
+    const consumedInviterKeys = new Set<string>();
+
+    if (churchMembers.length > 0 || invitedGuests.length > 0) {
+      const cmSeats = churchMembers.reduce((s, r) => s + r.memberCount, 0);
+      const igSeats = invitedGuests.reduce((s, r) => s + r.memberCount, 0);
+      items.push({
+        kind: 'section',
+        key: 'sec-members-and-invited',
+        title: '⛪ Church Members & the People They Are Bringing (/reserve)',
+        subtitle: `${churchMembers.length} church member entries (${cmSeats} seats) · ${invitedGuests.length} invited guests (${igSeats} seats)`,
+        tone: 'member',
+      });
+
+      for (const cm of churchMembers) {
+        items.push({ kind: 'record', rec: cm, isGroupedChild: false });
+        const key = getMemberGroupKey(cm);
+        if (key && !consumedInviterKeys.has(key)) {
+          consumedInviterKeys.add(key);
+          const attachedGuests = guestsByInviterKey.get(key) ?? [];
+          for (const g of attachedGuests) {
+            items.push({ kind: 'record', rec: g, isGroupedChild: true });
+          }
+        }
+      }
+
+      // Invited guests whose church member did not reserve a self-seat row
+      for (const [key, list] of guestsByInviterKey.entries()) {
+        if (consumedInviterKeys.has(key)) continue;
+        consumedInviterKeys.add(key);
+        const first = list[0];
+        const seats = list.reduce((s, r) => s + r.memberCount, 0);
+        items.push({
+          kind: 'inviter-header',
+          key: `inviter-${key}`,
+          memberName: first.memberName,
+          memberPhone: first.memberPhone,
+          guestEntries: list.length,
+          guestSeats: seats,
+        });
+        for (const g of list) {
+          items.push({ kind: 'record', rec: g, isGroupedChild: true });
+        }
+      }
+    }
+
+    if (directGuests.length > 0) {
+      const dgSeats = directGuests.reduce((s, r) => s + r.memberCount, 0);
+      items.push({
+        kind: 'section',
+        key: 'sec-direct-guests',
+        title: '🎟️ Direct New Guests from Invitation Card (/register)',
+        subtitle: `${directGuests.length} registrations (${dgSeats} seats) — click “Make Church Member” if a church member registered here by mistake`,
+        tone: 'direct',
+      });
+      for (const dg of directGuests) {
+        items.push({ kind: 'record', rec: dg, isGroupedChild: false });
+      }
+    }
+
+    if (arcadeGuests.length > 0) {
+      items.push({
+        kind: 'section',
+        key: 'sec-arcade-guests',
+        title: '🕹️ Street Arcade Game Guests (/)',
+        subtitle: `${arcadeGuests.length} guests from QR Street Arcade`,
+        tone: 'arcade',
+      });
+      for (const ag of arcadeGuests) {
+        items.push({ kind: 'record', rec: ag, isGroupedChild: false });
+      }
+    }
+
+    return items;
+  }, [filteredRecords, arrangement]);
 
   const stats = data?.stats;
   const crownStatus = data?.crownStatus;
@@ -414,23 +653,26 @@ export function AdminConsolePage({
             </span>
           </div>
 
-          <div className="admin-kpi-card">
-            <span className="admin-kpi-card__label">🎄 Church Member /register</span>
+          <div className="admin-kpi-card admin-kpi-card--member">
+            <span className="admin-kpi-card__label">⛪ Church Members &amp; Family</span>
             <strong className="admin-kpi-card__value">
-              {(stats?.registerHeadcount ?? 0).toLocaleString()} Souls
+              {(stats?.churchMemberHeadcount ?? 0).toLocaleString()} Seats
             </strong>
             <span className="admin-kpi-card__sub">
-              Across {stats?.registerRecordsCount ?? 0} member submissions
+              Across {stats?.churchMemberRecordsCount ?? 0} church member{' '}
+              {(stats?.churchMemberRecordsCount ?? 0) === 1 ? 'entry' : 'entries'}
             </span>
           </div>
 
-          <div className="admin-kpi-card">
-            <span className="admin-kpi-card__label">🕹️ Street Arcade Game Players</span>
+          <div className="admin-kpi-card admin-kpi-card--guest">
+            <span className="admin-kpi-card__label">✨ New Guests &amp; Invited Friends</span>
             <strong className="admin-kpi-card__value">
-              {(stats?.arcadeRecordsCount ?? 0).toLocaleString()} Guests
+              {(stats?.newGuestsTotalHeadcount ?? 0).toLocaleString()} Guests
             </strong>
             <span className="admin-kpi-card__sub">
-              Registered via QR &amp; Christmas Arcade
+              {stats?.invitedGuestHeadcount ?? 0} brought by members ·{' '}
+              {stats?.directGuestHeadcount ?? 0} via /register ·{' '}
+              {stats?.arcadeRecordsCount ?? 0} Arcade
             </span>
           </div>
 
@@ -779,41 +1021,107 @@ export function AdminConsolePage({
         <div className="admin-directory-header">
           <div>
             <h2 id="admin-directory-heading" className="section-title">
-              Unified Soul Registrations &amp; Arcade Guest List ({filteredRecords.length})
+              Registered List — Church Members &amp; Guests ({filteredRecords.length})
             </h2>
             <p className="muted-text">
-              View all registrations from Church Members (<code>/register</code>) and the Arcade
-              Game (<code>/</code>), check guests in when they attend on Christmas, and message
-              them on WhatsApp.
+              Clearly separated into <strong>Church Members &amp; Family</strong> (<code>/reserve</code>),{' '}
+              <strong>People Brought by Church Members</strong>, <strong>Direct New Guests</strong> (<code>/register</code>),
+              and <strong>Arcade Guests</strong>. You can switch mistakenly registered guests into Church Members
+              or permanently delete entries with admin password protection.
             </p>
+          </div>
+
+          <div className="admin-arrangement-switch" role="group" aria-label="List arrangement mode">
+            <button
+              type="button"
+              className={`btn btn--sm ${arrangement === 'grouped' ? 'btn--primary' : 'btn--ghost'}`}
+              onClick={() => setArrangement('grouped')}
+            >
+              Grouped (Member → Guests)
+            </button>
+            <button
+              type="button"
+              className={`btn btn--sm ${arrangement === 'flat' ? 'btn--primary' : 'btn--ghost'}`}
+              onClick={() => setArrangement('flat')}
+            >
+              Newest First
+            </button>
+          </div>
+        </div>
+
+        {/* Separated Headcount Summary Strip */}
+        <div className="admin-split-counts" aria-label="Headcount breakdown">
+          <div className="admin-split-pill admin-split-pill--member">
+            <span>⛪ Church Members:</span>
+            <strong>
+              {(stats?.churchMemberHeadcount ?? 0).toLocaleString()} seats ({stats?.churchMemberRecordsCount ?? 0}{' '}
+              {(stats?.churchMemberRecordsCount ?? 0) === 1 ? 'entry' : 'entries'})
+            </strong>
+          </div>
+          <div className="admin-split-pill admin-split-pill--invited">
+            <span>✨ Brought by Members:</span>
+            <strong>
+              {(stats?.invitedGuestHeadcount ?? 0).toLocaleString()} guests ({stats?.invitedGuestRecordsCount ?? 0}{' '}
+              {(stats?.invitedGuestRecordsCount ?? 0) === 1 ? 'entry' : 'entries'})
+            </strong>
+          </div>
+          <div className="admin-split-pill admin-split-pill--direct">
+            <span>🎟️ Direct /register:</span>
+            <strong>
+              {(stats?.directGuestHeadcount ?? 0).toLocaleString()} guests ({stats?.directGuestRecordsCount ?? 0}{' '}
+              {(stats?.directGuestRecordsCount ?? 0) === 1 ? 'entry' : 'entries'})
+            </strong>
+          </div>
+          <div className="admin-split-pill admin-split-pill--arcade">
+            <span>🕹️ Arcade:</span>
+            <strong>{(stats?.arcadeRecordsCount ?? 0).toLocaleString()} guests</strong>
           </div>
         </div>
 
         {/* Search & Filter Controls wrapped in <search> landmark */}
         <search className="admin-filter-bar" aria-label="Filter registrations and guests">
-          <div className="admin-source-tabs" role="group" aria-label="Filter by registration source">
+          <div className="admin-source-tabs" role="group" aria-label="Filter by attendee role">
             <button
               type="button"
-              className={`btn btn--sm ${sourceFilter === 'all' ? 'btn--primary' : 'btn--ghost'}`}
-              onClick={() => setSourceFilter('all')}
+              className={`btn btn--sm ${roleFilter === 'all' ? 'btn--primary' : 'btn--ghost'}`}
+              onClick={() => setRoleFilter('all')}
             >
-              All Combined ({stats?.totalUnifiedRecords ?? 0})
+              All ({stats?.totalUnifiedRecords ?? 0} · {stats?.totalCombinedHeadcount ?? 0} pax)
             </button>
             <button
               type="button"
-              className={`btn btn--sm ${
-                sourceFilter === 'register' ? 'btn--primary' : 'btn--ghost'
-              }`}
-              onClick={() => setSourceFilter('register')}
+              className={`btn btn--sm ${roleFilter === 'church_member' ? 'btn--primary' : 'btn--ghost'}`}
+              onClick={() => setRoleFilter('church_member')}
             >
-              👑 Church Member /register ({stats?.registerRecordsCount ?? 0})
+              ⛪ Church Members ({stats?.churchMemberRecordsCount ?? 0} · {stats?.churchMemberHeadcount ?? 0} seats)
             </button>
             <button
               type="button"
-              className={`btn btn--sm ${sourceFilter === 'arcade' ? 'btn--primary' : 'btn--ghost'}`}
-              onClick={() => setSourceFilter('arcade')}
+              className={`btn btn--sm ${roleFilter === 'invited_guest' ? 'btn--primary' : 'btn--ghost'}`}
+              onClick={() => setRoleFilter('invited_guest')}
             >
-              🕹️ Arcade Game ({stats?.arcadeRecordsCount ?? 0})
+              ✨ Invited by Members ({stats?.invitedGuestRecordsCount ?? 0} · {stats?.invitedGuestHeadcount ?? 0} guests)
+            </button>
+            <button
+              type="button"
+              className={`btn btn--sm ${roleFilter === 'direct_guest' ? 'btn--primary' : 'btn--ghost'}`}
+              onClick={() => setRoleFilter('direct_guest')}
+            >
+              🎟️ Direct /register ({stats?.directGuestRecordsCount ?? 0} · {stats?.directGuestHeadcount ?? 0} guests)
+            </button>
+            <button
+              type="button"
+              className={`btn btn--sm ${roleFilter === 'new_guests' ? 'btn--primary' : 'btn--ghost'}`}
+              onClick={() => setRoleFilter('new_guests')}
+            >
+              All New Guests ({stats?.newGuestsTotalRecordsCount ?? 0} · {stats?.newGuestsTotalHeadcount ?? 0} guests)
+            </button>
+            <button
+              type="button"
+              className={`btn btn--sm ${roleFilter === 'arcade_guest' ? 'btn--primary' : 'btn--ghost'}`}
+              onClick={() => setRoleFilter('arcade_guest')}
+            >
+              🕹️ Arcade ({stats?.arcadeRecordsCount ?? 0})
             </button>
           </div>
 
@@ -825,7 +1133,7 @@ export function AdminConsolePage({
               <input
                 id="admin-search-input"
                 type="search"
-                placeholder="Search New Soul name, phone, Church Member, zone, address, code…"
+                placeholder="Search attendee, phone, inviting Church Member, notes, or code…"
                 className="form-input"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -850,7 +1158,7 @@ export function AdminConsolePage({
 
             <div className="form-field">
               <label htmlFor="admin-zone-filter" className="visually-hidden">
-                Filter by Home Church Zone
+                Filter by Category / Zone
               </label>
               <select
                 id="admin-zone-filter"
@@ -858,7 +1166,7 @@ export function AdminConsolePage({
                 value={zoneFilter}
                 onChange={(e) => setZoneFilter(e.target.value)}
               >
-                <option value="ALL">All Home Church Zones</option>
+                <option value="ALL">All Zones / Sources</option>
                 {availableZones.map((z) => (
                   <option key={z} value={z}>
                     {z}
@@ -868,6 +1176,12 @@ export function AdminConsolePage({
             </div>
           </div>
         </search>
+
+        {actionToast && (
+          <div className="admin-save-feedback" role="status" aria-live="polite">
+            {actionToast}
+          </div>
+        )}
 
         {error && (
           <div className="alert-error" role="alert">
@@ -883,7 +1197,8 @@ export function AdminConsolePage({
           <div className="admin-empty-state" role="status">
             <strong>No matching registrations found.</strong>
             <span>
-              Share <code>/register</code> with church members or clear your active filters.
+              Share <code>/reserve</code> with church members or <code>/register</code> with guests, or clear your
+              active filters.
             </span>
           </div>
         ) : (
@@ -895,41 +1210,81 @@ export function AdminConsolePage({
           >
             <table className="admin-unified-table">
               <caption id="admin-unified-table-caption" className="visually-hidden">
-                Unified Christmas Soul Registrations and Arcade Guests with Attendance Check-In and
-                WhatsApp Actions
+                Church Members, Invited Friends, Direct Guests, and Arcade Guests with Role Switch,
+                Attendance Check-In, WhatsApp, and Protected Delete Actions
               </caption>
               <thead>
                 <tr>
-                  <th scope="col">New Soul / Guest</th>
-                  <th scope="col">No. of Members</th>
-                  <th scope="col">Church Member &amp; Home Zone</th>
+                  <th scope="col">Role &amp; Attendee</th>
+                  <th scope="col">Seats / Pax</th>
+                  <th scope="col">Invited By / Group</th>
                   <th scope="col">Christmas Attendance</th>
-                  <th scope="col">WhatsApp &amp; Remarks</th>
+                  <th scope="col">Actions &amp; Manage</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredRecords.map((rec) => {
+                {displayItems.map((item) => {
+                  if (item.kind === 'section') {
+                    return (
+                      <tr key={item.key} className={`admin-group-banner admin-group-banner--${item.tone}`}>
+                        <td colSpan={5}>
+                          <div className="admin-group-banner__inner">
+                            <strong>{item.title}</strong>
+                            <span>{item.subtitle}</span>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  }
+
+                  if (item.kind === 'inviter-header') {
+                    return (
+                      <tr key={item.key} className="admin-inviter-banner">
+                        <td colSpan={5}>
+                          <div className="admin-inviter-banner__inner">
+                            <span>
+                              ⛪ Guests brought by <strong>{item.memberName}</strong>
+                              {item.memberPhone ? ` (${item.memberPhone})` : ''}
+                            </span>
+                            <span className="admin-bringing-chip">
+                              Bringing {item.guestEntries} {item.guestEntries === 1 ? 'guest' : 'guests'} ({item.guestSeats}{' '}
+                              {item.guestSeats === 1 ? 'seat' : 'seats'})
+                            </span>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  }
+
+                  const { rec, isGroupedChild } = item;
                   const isBusy = busyUid === rec.uid;
                   const isEditingNote = editingNoteUid === rec.uid;
+                  const roleMeta = getRoleBadgeMeta(rec.personType);
+                  const bringingSummary =
+                    rec.personType === 'church_member'
+                      ? memberGuestTotals.get(getMemberGroupKey(rec))
+                      : undefined;
+                  const isChurchMember = rec.personType === 'church_member';
+                  const rowClasses = [
+                    rec.attended ? 'admin-row--attended' : '',
+                    isChurchMember ? 'admin-row--member' : '',
+                    isGroupedChild ? 'admin-row--grouped-child' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ');
 
                   return (
-                    <tr
-                      key={rec.uid}
-                      className={rec.attended ? 'admin-row--attended' : undefined}
-                    >
+                    <tr key={rec.uid} className={rowClasses || undefined}>
                       <th scope="row" className="admin-cell-soul">
-                        <div className="admin-soul-identity">
+                        <div className={`admin-soul-identity${isGroupedChild ? ' admin-soul-identity--child' : ''}`}>
                           <div className="admin-soul-identity__head">
+                            {isGroupedChild && (
+                              <span className="admin-child-arrow" aria-hidden="true">
+                                ↳
+                              </span>
+                            )}
+                            <span className={roleMeta.className}>{roleMeta.label}</span>
                             <strong className="admin-soul-name">{rec.soulName}</strong>
-                            <span
-                              className={`badge ${
-                                rec.source === 'register' ? 'badge--gold' : 'badge--pine'
-                              }`}
-                            >
-                              {rec.source === 'register'
-                                ? '👑 Member /register'
-                                : '🕹️ Arcade Game'}
-                            </span>
                             <code className="admin-code-chip">{rec.code}</code>
                           </div>
                           <div className="admin-soul-meta">
@@ -947,28 +1302,75 @@ export function AdminConsolePage({
                           {rec.address && (
                             <div className="admin-soul-address">📍 {rec.address}</div>
                           )}
-                          {rec.notes && !isEditingNote && (
-                            <div className="admin-soul-note">📝 {rec.notes}</div>
-                          )}
+                          {rec.notes &&
+                            rec.notes !== MEMBER_SELF_NOTE &&
+                            rec.notes !== MEMBER_SOUL_NOTE &&
+                            !isEditingNote && (
+                              <div className="admin-soul-note">📝 {rec.notes}</div>
+                            )}
                         </div>
                       </th>
 
                       <td className="admin-cell-count">
-                        <span className="admin-pax-pill">
+                        <span
+                          className={`admin-pax-pill ${
+                            isChurchMember ? 'admin-pax-pill--member' : 'admin-pax-pill--guest'
+                          }`}
+                        >
                           {rec.memberCount}{' '}
-                          {rec.memberCount === 1 ? 'Member' : 'Members'}
+                          {isChurchMember
+                            ? rec.memberCount === 1
+                              ? 'Seat'
+                              : 'Seats'
+                            : rec.memberCount === 1
+                              ? 'Guest'
+                              : 'Guests'}
                         </span>
                       </td>
 
                       <td className="admin-cell-member">
                         <div className="admin-member-info">
-                          <strong>{rec.memberName}</strong>
-                          {rec.memberPhone && <span>📱 {rec.memberPhone}</span>}
-                          <span className="admin-zone-tag">{rec.churchZone}</span>
-                          {rec.source === 'arcade' && rec.gamePlayed && (
-                            <span className="admin-game-tag">
-                              {GAME_LABELS_MAP[rec.gamePlayed] || rec.gamePlayed} · {rec.score} pts
-                            </span>
+                          {isChurchMember ? (
+                            <>
+                              <strong>Church Member &amp; Family</strong>
+                              <span className="admin-zone-tag">Registered on /reserve</span>
+                              {bringingSummary && bringingSummary.guestEntries > 0 ? (
+                                <span className="admin-bringing-chip">
+                                  ✨ Bringing {bringingSummary.guestEntries}{' '}
+                                  {bringingSummary.guestEntries === 1 ? 'guest' : 'guests'} (
+                                  {bringingSummary.guestSeats}{' '}
+                                  {bringingSummary.guestSeats === 1 ? 'seat' : 'seats'})
+                                </span>
+                              ) : (
+                                <span className="muted-text" style={{ fontSize: '0.76rem' }}>
+                                  Family seats only
+                                </span>
+                              )}
+                            </>
+                          ) : rec.personType === 'invited_guest' ? (
+                            <>
+                              <span className="admin-invited-by-label">Invited by Church Member</span>
+                              <strong>⛪ {rec.memberName}</strong>
+                              {rec.memberPhone && <span>📱 {rec.memberPhone}</span>}
+                            </>
+                          ) : rec.personType === 'direct_guest' ? (
+                            <>
+                              <strong>Direct QR Sign-Up</strong>
+                              <span className="admin-zone-tag">/register Invitation Card</span>
+                              {rec.memberName && rec.memberName !== GUEST_SIGNUP_DEFAULT_INVITER && (
+                                <span>Invited by: {rec.memberName}</span>
+                              )}
+                            </>
+                          ) : (
+                            <>
+                              <strong>{rec.memberName}</strong>
+                              <span className="admin-zone-tag">Arcade Outreach</span>
+                              {rec.gamePlayed && (
+                                <span className="admin-game-tag">
+                                  {GAME_LABELS_MAP[rec.gamePlayed] || rec.gamePlayed} · {rec.score} pts
+                                </span>
+                              )}
+                            </>
                           )}
                         </div>
                       </td>
@@ -1011,16 +1413,20 @@ export function AdminConsolePage({
                             target="_blank"
                             rel="noopener noreferrer"
                             className="btn btn--whatsapp btn--sm"
-                            aria-label={`WhatsApp New Soul ${rec.soulName}`}
+                            aria-label={`WhatsApp ${rec.soulName}`}
                             onClick={() => void handleMarkWhatsappSent(rec)}
                           >
                             <WhatsAppIcon size={15} />
                             <span>
-                              {rec.whatsappSent ? 'WhatsApp Again' : 'WhatsApp Soul'}
+                              {rec.whatsappSent
+                                ? 'WA Again'
+                                : isChurchMember
+                                  ? 'WA Member'
+                                  : 'WA Guest'}
                             </span>
                           </a>
 
-                          {rec.memberWhatsappUrl && (
+                          {rec.memberWhatsappUrl && !isChurchMember && (
                             <a
                               href={rec.memberWhatsappUrl}
                               target="_blank"
@@ -1029,8 +1435,33 @@ export function AdminConsolePage({
                               aria-label={`WhatsApp Inviting Member ${rec.memberName}`}
                             >
                               <WhatsAppIcon size={14} />
-                              <span>WA Member</span>
+                              <span>WA Inviter</span>
                             </a>
+                          )}
+
+                          {rec.source === 'register' && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              className={`btn btn--sm ${
+                                isChurchMember ? 'btn--ghost' : 'admin-promote-btn'
+                              }`}
+                              title={
+                                isChurchMember
+                                  ? 'Switch back to New Guest (/register)'
+                                  : 'Move this person to Church Members (if they registered on /register by mistake)'
+                              }
+                              onClick={() =>
+                                void handleSwitchPersonType(
+                                  rec,
+                                  isChurchMember ? 'direct_guest' : 'church_member'
+                                )
+                              }
+                            >
+                              <span>
+                                {isChurchMember ? '🎟️ Switch to Guest' : '⛪ Make Church Member'}
+                              </span>
+                            </button>
                           )}
 
                           <button
@@ -1047,6 +1478,19 @@ export function AdminConsolePage({
                           >
                             <span>{rec.notes ? 'Edit Note' : '+ Note'}</span>
                           </button>
+
+                          {isAdminUser && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              className="btn btn--sm admin-delete-btn"
+                              aria-label={`Delete ${rec.soulName} (password protected)`}
+                              onClick={() => openDeleteModal(rec)}
+                            >
+                              <LockIcon size={13} />
+                              <span>Delete</span>
+                            </button>
+                          )}
                         </div>
 
                         {isEditingNote && (
@@ -1093,6 +1537,109 @@ export function AdminConsolePage({
           </div>
         )}
       </section>
+
+      {/* Password-Protected Delete Confirmation Modal */}
+      {deleteTarget && (
+        <div
+          className="admin-modal-backdrop"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeDeleteModal();
+          }}
+        >
+          <div
+            className="admin-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="admin-delete-modal-title"
+          >
+            <div className="admin-modal__head">
+              <div className="admin-modal__title-wrap">
+                <span className="admin-modal__lock" aria-hidden="true">
+                  <LockIcon size={18} />
+                </span>
+                <h2 id="admin-delete-modal-title" className="admin-modal__title">
+                  Confirm Permanent Delete
+                </h2>
+              </div>
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                aria-label="Close delete confirmation"
+                disabled={deleteBusy}
+                onClick={closeDeleteModal}
+              >
+                <CloseIcon size={16} />
+              </button>
+            </div>
+
+            <p className="admin-modal__desc">
+              This will permanently remove this entry from the database and update the live headcount.
+              This action cannot be undone.
+            </p>
+
+            <div className="admin-modal__target">
+              <div className="admin-modal__target-head">
+                <span className={getRoleBadgeMeta(deleteTarget.personType).className}>
+                  {getRoleBadgeMeta(deleteTarget.personType).label}
+                </span>
+                <strong>{deleteTarget.soulName}</strong>
+              </div>
+              <span className="muted-text">
+                {deleteTarget.memberCount} {deleteTarget.memberCount === 1 ? 'seat' : 'seats'} ·{' '}
+                {deleteTarget.soulPhone || 'No phone'} · Code {deleteTarget.code}
+              </span>
+            </div>
+
+            <form onSubmit={handleConfirmDelete} className="admin-modal__form">
+              <div className="form-field">
+                <label htmlFor="admin-delete-passcode" className="form-label">
+                  Admin Password / PIN
+                </label>
+                <input
+                  ref={deleteInputRef}
+                  id="admin-delete-passcode"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  className="form-input"
+                  placeholder="Enter your Admin PIN or personal Admin Passcode"
+                  value={deletePassword}
+                  onChange={(e) => {
+                    setDeletePassword(e.target.value);
+                    if (deleteError) setDeleteError('');
+                  }}
+                />
+              </div>
+
+              {deleteError && (
+                <div className="alert-error" role="alert">
+                  {deleteError}
+                </div>
+              )}
+
+              <div className="admin-modal__actions">
+                <button
+                  type="button"
+                  className="btn btn--ghost"
+                  disabled={deleteBusy}
+                  onClick={closeDeleteModal}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn admin-delete-confirm-btn"
+                  disabled={deleteBusy}
+                >
+                  <LockIcon size={15} />
+                  <span>{deleteBusy ? 'Deleting…' : 'Verify & Delete Permanently'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

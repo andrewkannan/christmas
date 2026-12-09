@@ -47,6 +47,7 @@ import {
   type PublicClaimResult,
   type RecentActivityItem,
   type RunFinishResult,
+  type SoulPersonType,
   type SoulRegistrationInput,
   type SoulRegistrationPatchInput,
   type SoulRegistrationRecord,
@@ -427,17 +428,18 @@ export class ArcadeDatabase {
 
         const insertSoulReg = this.db.prepare(`
           INSERT INTO soul_registrations (
-            id, client_request_id, confirmation_code, member_name, member_phone,
+            id, client_request_id, confirmation_code, person_type, member_name, member_phone,
             member_normalized_phone, church_zone, soul_name, member_count,
             soul_phone, soul_normalized_phone, address, attended,
             attended_at, whatsapp_sent, notes, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
         for (const sr of snapSoulRegistrations) {
           insertSoulReg.run(
             sr.id,
             sr.client_request_id,
             sr.confirmation_code,
+            sr.person_type || '',
             sr.member_name,
             sr.member_phone,
             sr.member_normalized_phone,
@@ -654,6 +656,24 @@ export class ArcadeDatabase {
     }
   }
 
+  private syncDeleteSoulRegistration(regId: number): void {
+    if (!this.remote) return;
+    this.enqueueRemote(async (remote) => {
+      if (remote.deleteSoulRegistration) {
+        await remote.deleteSoulRegistration(regId);
+      }
+    });
+  }
+
+  private syncDeleteLead(leadId: number): void {
+    if (!this.remote) return;
+    this.enqueueRemote(async (remote) => {
+      if (remote.deleteLead) {
+        await remote.deleteLead(leadId);
+      }
+    });
+  }
+
   private syncPageVisitById(visitId: number): void {
     if (!this.remote) return;
     const row = this.db
@@ -785,6 +805,7 @@ export class ArcadeDatabase {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         client_request_id TEXT NOT NULL UNIQUE,
         confirmation_code TEXT NOT NULL UNIQUE,
+        person_type TEXT NOT NULL DEFAULT '',
         member_name TEXT NOT NULL,
         member_phone TEXT NOT NULL,
         member_normalized_phone TEXT NOT NULL,
@@ -822,6 +843,11 @@ export class ArcadeDatabase {
       CREATE INDEX IF NOT EXISTS idx_page_visits_path ON page_visits(page_path);
       CREATE INDEX IF NOT EXISTS idx_page_visits_created_at ON page_visits(created_at DESC);
     `);
+
+    const soulCols = this.db.prepare('PRAGMA table_info(soul_registrations)').all() as Array<{ name: string }>;
+    if (!soulCols.some((c) => c.name === 'person_type')) {
+      this.db.exec("ALTER TABLE soul_registrations ADD COLUMN person_type TEXT NOT NULL DEFAULT ''");
+    }
 
     const dirCols = this.db.prepare('PRAGMA table_info(member_directory)').all() as Array<{ name: string }>;
     if (!dirCols.some((c) => c.name === 'default_seats')) {
@@ -2901,6 +2927,32 @@ export class ArcadeDatabase {
     return `${prefix}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
   }
 
+  private resolveSoulPersonType(row: PersistedSoulRegistrationRow): SoulPersonType {
+    if (
+      row.person_type === 'church_member' ||
+      row.person_type === 'invited_guest' ||
+      row.person_type === 'direct_guest'
+    ) {
+      return row.person_type;
+    }
+    const isGuestZone = row.church_zone === GUEST_SIGNUP_ZONE;
+    if (row.notes === MEMBER_SELF_NOTE) {
+      return 'church_member';
+    }
+    if (
+      !isGuestZone &&
+      row.member_normalized_phone &&
+      row.member_normalized_phone === row.soul_normalized_phone &&
+      row.member_name.trim().toLowerCase() === row.soul_name.trim().toLowerCase()
+    ) {
+      return 'church_member';
+    }
+    if (isGuestZone) {
+      return 'direct_guest';
+    }
+    return 'invited_guest';
+  }
+
   private toSoulRegistrationRecord(
     row: PersistedSoulRegistrationRow,
     settings: EventSettings,
@@ -2911,8 +2963,9 @@ export class ArcadeDatabase {
     const guestInviteLink = `${cleanBase}/?invitedBy=${encodeURIComponent(row.member_name)}&vip=${encodeURIComponent(row.soul_name)}`;
     const seatsLabel =
       row.member_count > 1 ? `${row.member_count} reserved VIP seats` : '1 reserved VIP seat';
-    const isGuestSignup = row.church_zone === GUEST_SIGNUP_ZONE;
-    const isMemberSelfSeat = row.notes === MEMBER_SELF_NOTE;
+    const personType = this.resolveSoulPersonType(row);
+    const isGuestSignup = personType === 'direct_guest';
+    const isMemberSelfSeat = personType === 'church_member';
 
     const soulMessage = isGuestSignup
       ? buildGuestConfirmationMessage({
@@ -2944,6 +2997,7 @@ export class ArcadeDatabase {
     return {
       id: row.id,
       confirmationCode: row.confirmation_code,
+      personType,
       memberName: row.member_name,
       memberPhone: row.member_phone,
       memberNormalizedPhone: row.member_normalized_phone,
@@ -3028,6 +3082,7 @@ export class ArcadeDatabase {
 
     interface PlannedRow {
       clientRequestId: string;
+      personType: SoulPersonType;
       soulName: string;
       soulPhoneRaw: string;
       soulNormalizedPhone: string;
@@ -3042,6 +3097,7 @@ export class ArcadeDatabase {
     if (includeSelf) {
       plannedRows.push({
         clientRequestId: `${batchId}-self`,
+        personType: 'church_member',
         soulName: memberName,
         soulPhoneRaw: memberPhoneRaw,
         soulNormalizedPhone: memberPhoneRes.normalizedPhone,
@@ -3079,6 +3135,7 @@ export class ArcadeDatabase {
       }
       plannedRows.push({
         clientRequestId: `${batchId}-soul-${i}`,
+        personType: 'invited_guest',
         soulName: name,
         soulPhoneRaw: phoneRaw,
         soulNormalizedPhone: phoneRes.normalizedPhone,
@@ -3097,7 +3154,7 @@ export class ArcadeDatabase {
 
     const buildResult = (rows: PersistedSoulRegistrationRow[]): MemberReserveResult => {
       const entries: MemberReservedEntry[] = rows.map((row) => {
-        const isSelf = row.notes === MEMBER_SELF_NOTE;
+        const isSelf = this.resolveSoulPersonType(row) === 'church_member';
         const seats = Math.max(1, Number(row.member_count) || 1);
         return {
           id: row.id,
@@ -3155,11 +3212,11 @@ export class ArcadeDatabase {
     try {
       const insertStmt = this.db.prepare(
         `INSERT INTO soul_registrations (
-           client_request_id, confirmation_code, member_name, member_phone,
+           client_request_id, confirmation_code, person_type, member_name, member_phone,
            member_normalized_phone, church_zone, soul_name, member_count,
            soul_phone, soul_normalized_phone, address, attended,
            attended_at, whatsapp_sent, notes, created_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 0, '', 0, ?, ?)`
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 0, '', 0, ?, ?)`
       );
 
       for (const row of plannedRows) {
@@ -3167,6 +3224,7 @@ export class ArcadeDatabase {
         const info = insertStmt.run(
           row.clientRequestId,
           confirmationCode,
+          row.personType,
           memberName,
           memberPhoneRaw,
           memberPhoneRes.normalizedPhone,
@@ -3373,11 +3431,11 @@ export class ArcadeDatabase {
     const info = this.db
       .prepare(
         `INSERT INTO soul_registrations (
-           client_request_id, confirmation_code, member_name, member_phone,
+           client_request_id, confirmation_code, person_type, member_name, member_phone,
            member_normalized_phone, church_zone, soul_name, member_count,
            soul_phone, soul_normalized_phone, address, attended,
            attended_at, whatsapp_sent, notes, created_at
-         ) VALUES (?, ?, ?, '', '', ?, ?, ?, ?, ?, '', 0, '', 0, '', ?)`
+         ) VALUES (?, ?, 'direct_guest', ?, '', '', ?, ?, ?, ?, ?, '', 0, '', 0, '', ?)`
       )
       .run(
         clientRequestId,
@@ -3535,6 +3593,10 @@ export class ArcadeDatabase {
       .get(id) as unknown as PersistedSoulRegistrationRow | undefined;
     if (!existing) return null;
 
+    const currentPersonType = this.resolveSoulPersonType(existing);
+    const nextPersonType: SoulPersonType =
+      patch.personType !== undefined ? patch.personType : currentPersonType;
+
     const nextAttended =
       patch.attended !== undefined ? (patch.attended ? 1 : 0) : existing.attended;
     const nextAttendedAt =
@@ -3545,27 +3607,78 @@ export class ArcadeDatabase {
         : existing.attended_at;
     const nextWa =
       patch.whatsappSent !== undefined ? (patch.whatsappSent ? 1 : 0) : existing.whatsapp_sent;
-    const nextNotes =
+    let nextNotes =
       patch.notes !== undefined ? patch.notes.trim().slice(0, 1000) : existing.notes;
     const nextCount =
       patch.memberCount !== undefined
         ? Math.min(50, Math.max(1, Math.round(patch.memberCount)))
         : existing.member_count;
-    const nextZone =
+    let nextZone =
       patch.churchZone !== undefined && patch.churchZone.trim().length > 0
         ? patch.churchZone.trim().slice(0, 80)
         : existing.church_zone;
     const nextAddress =
       patch.address !== undefined ? patch.address.trim().slice(0, 400) : existing.address;
 
+    let nextMemberName = existing.member_name;
+    let nextMemberPhone = existing.member_phone;
+    let nextMemberNormPhone = existing.member_normalized_phone;
+
+    if (patch.personType !== undefined && patch.personType !== currentPersonType) {
+      if (patch.personType === 'church_member') {
+        if (nextZone === GUEST_SIGNUP_ZONE) {
+          nextZone = MEMBER_RESERVE_DEFAULT_ZONE;
+        }
+        if (!nextMemberNormPhone || nextMemberName === GUEST_SIGNUP_DEFAULT_INVITER) {
+          nextMemberName = existing.soul_name;
+          nextMemberPhone = existing.soul_phone;
+          nextMemberNormPhone = existing.soul_normalized_phone;
+        }
+        if (patch.notes === undefined && (!nextNotes || nextNotes === MEMBER_SOUL_NOTE)) {
+          nextNotes = MEMBER_SELF_NOTE;
+        }
+      } else if (patch.personType === 'direct_guest') {
+        nextZone = GUEST_SIGNUP_ZONE;
+        if (nextMemberNormPhone === existing.soul_normalized_phone) {
+          nextMemberName = GUEST_SIGNUP_DEFAULT_INVITER;
+          nextMemberPhone = '';
+          nextMemberNormPhone = '';
+        }
+        if (patch.notes === undefined && nextNotes === MEMBER_SELF_NOTE) {
+          nextNotes = '';
+        }
+      } else if (patch.personType === 'invited_guest') {
+        if (nextZone === GUEST_SIGNUP_ZONE) {
+          nextZone = MEMBER_RESERVE_DEFAULT_ZONE;
+        }
+        if (patch.notes === undefined && nextNotes === MEMBER_SELF_NOTE) {
+          nextNotes = MEMBER_SOUL_NOTE;
+        }
+      }
+    }
+
     this.db
       .prepare(
         `UPDATE soul_registrations
-         SET attended = ?, attended_at = ?, whatsapp_sent = ?, notes = ?,
+         SET person_type = ?, member_name = ?, member_phone = ?, member_normalized_phone = ?,
+             attended = ?, attended_at = ?, whatsapp_sent = ?, notes = ?,
              member_count = ?, church_zone = ?, address = ?
          WHERE id = ?`
       )
-      .run(nextAttended, nextAttendedAt, nextWa, nextNotes, nextCount, nextZone, nextAddress, id);
+      .run(
+        nextPersonType,
+        nextMemberName,
+        nextMemberPhone,
+        nextMemberNormPhone,
+        nextAttended,
+        nextAttendedAt,
+        nextWa,
+        nextNotes,
+        nextCount,
+        nextZone,
+        nextAddress,
+        id
+      );
 
     this.syncSoulRegistrationById(id);
 
@@ -3573,6 +3686,35 @@ export class ArcadeDatabase {
       .prepare('SELECT * FROM soul_registrations WHERE id = ?')
       .get(id) as unknown as PersistedSoulRegistrationRow;
     return this.toSoulRegistrationRecord(updated, this.getSettings(), publicBaseUrl);
+  }
+
+  deleteSoulRegistrationById(id: number): boolean {
+    const existing = this.db
+      .prepare('SELECT id FROM soul_registrations WHERE id = ?')
+      .get(id) as { id: number } | undefined;
+    if (!existing) return false;
+    this.db.prepare('DELETE FROM soul_registrations WHERE id = ?').run(id);
+    this.syncDeleteSoulRegistration(id);
+    return true;
+  }
+
+  deleteLeadById(id: number): boolean {
+    const existing = this.db
+      .prepare('SELECT id FROM leads WHERE id = ?')
+      .get(id) as { id: number } | undefined;
+    if (!existing) return false;
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      this.db.prepare('UPDATE analytics_events SET lead_id = NULL WHERE lead_id = ?').run(id);
+      this.db.prepare('UPDATE game_runs SET lead_id = NULL WHERE lead_id = ?').run(id);
+      this.db.prepare('DELETE FROM leads WHERE id = ?').run(id);
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+    this.syncDeleteLead(id);
+    return true;
   }
 
   getCrownStatus(): CrownStatusResponse {
@@ -3750,6 +3892,12 @@ export class ArcadeDatabase {
 
     const unified: AdminUnifiedRecord[] = [];
     let registerHeadcount = 0;
+    let churchMemberRecordsCount = 0;
+    let churchMemberHeadcount = 0;
+    let invitedGuestRecordsCount = 0;
+    let invitedGuestHeadcount = 0;
+    let directGuestRecordsCount = 0;
+    let directGuestHeadcount = 0;
     let attendedRecordsCount = 0;
     let attendedHeadcount = 0;
     let whatsappSentCount = 0;
@@ -3757,6 +3905,16 @@ export class ArcadeDatabase {
     for (const sr of soulRows) {
       const rec = this.toSoulRegistrationRecord(sr, settings, publicBaseUrl);
       registerHeadcount += rec.memberCount;
+      if (rec.personType === 'church_member') {
+        churchMemberRecordsCount += 1;
+        churchMemberHeadcount += rec.memberCount;
+      } else if (rec.personType === 'direct_guest') {
+        directGuestRecordsCount += 1;
+        directGuestHeadcount += rec.memberCount;
+      } else {
+        invitedGuestRecordsCount += 1;
+        invitedGuestHeadcount += rec.memberCount;
+      }
       if (rec.attended) {
         attendedRecordsCount += 1;
         attendedHeadcount += rec.memberCount;
@@ -3767,6 +3925,7 @@ export class ArcadeDatabase {
       unified.push({
         uid: `register-${rec.id}`,
         source: 'register',
+        personType: rec.personType,
         recordId: rec.id,
         code: rec.confirmationCode,
         soulName: rec.soulName,
@@ -3812,6 +3971,7 @@ export class ArcadeDatabase {
       unified.push({
         uid: `arcade-${l.id}`,
         source: 'arcade',
+        personType: 'arcade_guest',
         recordId: l.id,
         code: l.redemption_code,
         soulName: l.name,
@@ -3838,6 +3998,11 @@ export class ArcadeDatabase {
 
     unified.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
+    const newGuestsTotalRecordsCount =
+      invitedGuestRecordsCount + directGuestRecordsCount + leadRows.length;
+    const newGuestsTotalHeadcount =
+      invitedGuestHeadcount + directGuestHeadcount + leadRows.length;
+
     return {
       stats: {
         crownTargetSouls: crownStatus.targetSouls,
@@ -3848,6 +4013,14 @@ export class ArcadeDatabase {
         totalCombinedHeadcount: registerHeadcount + leadRows.length,
         registerRecordsCount: soulRows.length,
         registerHeadcount,
+        churchMemberRecordsCount,
+        churchMemberHeadcount,
+        invitedGuestRecordsCount,
+        invitedGuestHeadcount,
+        directGuestRecordsCount,
+        directGuestHeadcount,
+        newGuestsTotalRecordsCount,
+        newGuestsTotalHeadcount,
         arcadeRecordsCount: leadRows.length,
         attendedRecordsCount,
         attendedHeadcount,
@@ -3985,8 +4158,16 @@ export class ArcadeDatabase {
 
     const lines = [headers.join(',')];
     for (const r of overview.records) {
+      const roleLabel =
+        r.personType === 'church_member'
+          ? 'Church Member (/reserve)'
+          : r.personType === 'invited_guest'
+            ? 'Invited Guest (Brought by Member)'
+            : r.personType === 'direct_guest'
+              ? 'New Guest (/register)'
+              : 'Arcade Guest (/)';
       const cols = [
-        r.source === 'register' ? 'Church Member (/register)' : 'Arcade Game (/)',
+        roleLabel,
         r.code,
         r.soulName,
         String(r.memberCount),

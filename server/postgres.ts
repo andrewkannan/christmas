@@ -93,6 +93,7 @@ export interface PersistedSoulRegistrationRow {
   id: number;
   client_request_id: string;
   confirmation_code: string;
+  person_type?: string;
   member_name: string;
   member_phone: string;
   member_normalized_phone: string;
@@ -147,6 +148,8 @@ export interface RemotePersistenceAdapter {
   deleteTeamUser(id: number): Promise<void>;
   upsertBoothWinner?(row: PersistedBoothWinnerRow): Promise<void>;
   upsertSoulRegistration?(row: PersistedSoulRegistrationRow): Promise<void>;
+  deleteSoulRegistration?(id: number): Promise<void>;
+  deleteLead?(id: number): Promise<void>;
   replaceMemberDirectory?(rows: PersistedMemberDirectoryRow[]): Promise<void>;
   clearMemberDirectory?(): Promise<void>;
   upsertPageVisit?(row: PersistedPageVisitRow): Promise<void>;
@@ -271,6 +274,7 @@ export const POSTGRES_SCHEMA_SQL = `
     id INTEGER PRIMARY KEY,
     client_request_id TEXT NOT NULL UNIQUE,
     confirmation_code TEXT NOT NULL UNIQUE,
+    person_type TEXT NOT NULL DEFAULT '',
     member_name TEXT NOT NULL,
     member_phone TEXT NOT NULL,
     member_normalized_phone TEXT NOT NULL,
@@ -286,6 +290,8 @@ export const POSTGRES_SCHEMA_SQL = `
     notes TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL
   );
+
+  ALTER TABLE soul_registrations ADD COLUMN IF NOT EXISTS person_type TEXT NOT NULL DEFAULT '';
 
   CREATE INDEX IF NOT EXISTS idx_pg_soul_registrations_created_at ON soul_registrations(created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_pg_soul_registrations_zone ON soul_registrations(church_zone);
@@ -504,6 +510,7 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       id: Number(r.id),
       client_request_id: String(r.client_request_id),
       confirmation_code: String(r.confirmation_code),
+      person_type: String(r.person_type ?? ''),
       member_name: String(r.member_name),
       member_phone: String(r.member_phone),
       member_normalized_phone: String(r.member_normalized_phone),
@@ -746,17 +753,18 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
   async upsertSoulRegistration(row: PersistedSoulRegistrationRow): Promise<void> {
     await this.pool.query(
       `INSERT INTO soul_registrations (
-         id, client_request_id, confirmation_code, member_name, member_phone,
+         id, client_request_id, confirmation_code, person_type, member_name, member_phone,
          member_normalized_phone, church_zone, soul_name, member_count,
          soul_phone, soul_normalized_phone, address, attended,
          attended_at, whatsapp_sent, notes, created_at
        ) VALUES (
-         $1, $2, $3, $4, $5,
-         $6, $7, $8, $9,
-         $10, $11, $12, $13,
-         $14, $15, $16, $17
+         $1, $2, $3, $4, $5, $6,
+         $7, $8, $9, $10,
+         $11, $12, $13, $14,
+         $15, $16, $17, $18
        )
        ON CONFLICT (id) DO UPDATE SET
+         person_type = EXCLUDED.person_type,
          member_name = EXCLUDED.member_name,
          member_phone = EXCLUDED.member_phone,
          member_normalized_phone = EXCLUDED.member_normalized_phone,
@@ -774,6 +782,7 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
         row.id,
         row.client_request_id,
         row.confirmation_code,
+        row.person_type || '',
         row.member_name,
         row.member_phone,
         row.member_normalized_phone,
@@ -790,6 +799,18 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
         row.created_at,
       ]
     );
+  }
+
+  async deleteSoulRegistration(id: number): Promise<void> {
+    await this.pool.query('DELETE FROM soul_registrations WHERE id = $1', [id]);
+  }
+
+  async deleteLead(id: number): Promise<void> {
+    await Promise.all([
+      this.pool.query('UPDATE analytics_events SET lead_id = NULL WHERE lead_id = $1', [id]),
+      this.pool.query('UPDATE game_runs SET lead_id = NULL WHERE lead_id = $1', [id]),
+    ]);
+    await this.pool.query('DELETE FROM leads WHERE id = $1', [id]);
   }
 
   async replaceMemberDirectory(rows: PersistedMemberDirectoryRow[]): Promise<void> {

@@ -1166,6 +1166,14 @@ describe('Christmas Pocket Arcade API & Security', () => {
       totalCombinedHeadcount: 5,
       registerRecordsCount: 1,
       registerHeadcount: 4,
+      churchMemberRecordsCount: 0,
+      churchMemberHeadcount: 0,
+      invitedGuestRecordsCount: 1,
+      invitedGuestHeadcount: 4,
+      directGuestRecordsCount: 0,
+      directGuestHeadcount: 0,
+      newGuestsTotalRecordsCount: 2,
+      newGuestsTotalHeadcount: 5,
       arcadeRecordsCount: 1,
       attendedRecordsCount: 2,
       attendedHeadcount: 5,
@@ -1544,6 +1552,118 @@ describe('Christmas Pocket Arcade API & Security', () => {
     expect(homeRow).toMatchObject({ totalVisits: 1, uniqueVisitors: 1, visitsToday: 1 });
     expect(adminRow).toMatchObject({ totalVisits: 1, uniqueVisitors: 1, visitsToday: 1, category: 'staff' });
     expect(regRow.lastVisitedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  });
+
+  it('separates Church Members vs Invited/New Guests counts, supports reclassifying /register guests to Church Member, and enforces password-protected deletion', async () => {
+    // 1. Church member reserves 3 family seats + brings 2 invited friends (1 seat + 2 seats = 3 invited seats)
+    await request(app)
+      .post('/api/public/member-reserve')
+      .send({
+        memberName: 'Samuel Tan',
+        memberPhone: '012-555 1001',
+        includeSelf: true,
+        memberSeats: 3,
+        souls: [
+          { name: 'Jason Lim', phone: '016-555 2001', seats: 1 },
+          { name: 'Priya Devi', phone: '017-555 2002', seats: 2 },
+        ],
+        clientRequestId: 'mres-split-test-1',
+      })
+      .expect(201);
+
+    // 2. A church member accidentally signs up on /register (2 seats)
+    await request(app)
+      .post('/api/public/guest-signup')
+      .send({
+        guestName: 'Auntie Esther',
+        guestPhone: '019-555 3001',
+        seats: 2,
+        invitedBy: '',
+        clientRequestId: 'guest-mistake-1',
+      })
+      .expect(201);
+
+    // 3. Sign in as Admin and verify separated counts
+    const adminAgent = request.agent(app);
+    await adminAgent.post('/api/team/login').send({ pin: '7788' }).expect(200);
+
+    const before = await adminAgent.get('/api/team/admin-overview').expect(200);
+    expect(before.body.stats).toMatchObject({
+      churchMemberRecordsCount: 1,
+      churchMemberHeadcount: 3,
+      invitedGuestRecordsCount: 2,
+      invitedGuestHeadcount: 3,
+      directGuestRecordsCount: 1,
+      directGuestHeadcount: 2,
+      newGuestsTotalRecordsCount: 3,
+      newGuestsTotalHeadcount: 5,
+    });
+
+    const estherRec = before.body.records.find(
+      (r: { soulName: string }) => r.soulName === 'Auntie Esther'
+    );
+    expect(estherRec.personType).toBe('direct_guest');
+
+    // 4. Switch Auntie Esther from Direct New Guest -> Church Member
+    await adminAgent
+      .patch(`/api/team/soul-registrations/${estherRec.recordId}`)
+      .send({ personType: 'church_member' })
+      .expect(200);
+
+    const afterSwitch = await adminAgent.get('/api/team/admin-overview').expect(200);
+    expect(afterSwitch.body.stats).toMatchObject({
+      churchMemberRecordsCount: 2,
+      churchMemberHeadcount: 5,
+      directGuestRecordsCount: 0,
+      directGuestHeadcount: 0,
+      invitedGuestRecordsCount: 2,
+      invitedGuestHeadcount: 3,
+      newGuestsTotalRecordsCount: 2,
+      newGuestsTotalHeadcount: 3,
+    });
+    const estherAfter = afterSwitch.body.records.find(
+      (r: { soulName: string }) => r.soulName === 'Auntie Esther'
+    );
+    expect(estherAfter.personType).toBe('church_member');
+
+    // 5. Password-protected delete: rejects missing/wrong password, succeeds with valid admin PIN
+    const jasonRec = afterSwitch.body.records.find(
+      (r: { soulName: string }) => r.soulName === 'Jason Lim'
+    );
+    await adminAgent
+      .delete(`/api/team/soul-registrations/${jasonRec.recordId}`)
+      .set('X-Forwarded-For', '198.51.100.77')
+      .send({ passcode: '' })
+      .expect(403);
+    await adminAgent
+      .delete(`/api/team/soul-registrations/${jasonRec.recordId}`)
+      .set('X-Forwarded-For', '198.51.100.77')
+      .send({ passcode: 'WRONG999' })
+      .expect(403);
+
+    // Verify Jason was NOT deleted after failed password attempts
+    const stillThere = await adminAgent.get('/api/team/admin-overview').expect(200);
+    expect(
+      stillThere.body.records.some((r: { soulName: string }) => r.soulName === 'Jason Lim')
+    ).toBe(true);
+
+    // Delete with valid Master Admin PIN
+    await adminAgent
+      .delete(`/api/team/soul-registrations/${jasonRec.recordId}`)
+      .set('X-Forwarded-For', '198.51.100.77')
+      .send({ passcode: '7788' })
+      .expect(200);
+
+    const afterDelete = await adminAgent.get('/api/team/admin-overview').expect(200);
+    expect(
+      afterDelete.body.records.some((r: { soulName: string }) => r.soulName === 'Jason Lim')
+    ).toBe(false);
+    expect(afterDelete.body.stats).toMatchObject({
+      churchMemberRecordsCount: 2,
+      churchMemberHeadcount: 5,
+      invitedGuestRecordsCount: 1,
+      invitedGuestHeadcount: 2,
+    });
   });
 });
 
