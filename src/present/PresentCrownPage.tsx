@@ -11,7 +11,6 @@ import { isSoundMuted, playArcadeTone } from '../lib/sound.ts';
 import { SparkleIcon } from '../components/Icons.tsx';
 
 const RESERVE_PUBLIC_URL = 'https://christmas.thisiscccbilingual.com/reserve';
-const RESERVE_DISPLAY_URL = 'christmas.thisiscccbilingual.com/reserve';
 const EVENT_TARGET_ISO = '2026-12-24T19:30:00+08:00';
 
 const BOARD_PAGE_SIZE_DESKTOP = 24;
@@ -691,13 +690,6 @@ export function PresentCrownPage({ settings }: PresentCrownPageProps) {
 
               <div className="tv-poster-qr__frame">
                 <PosterStyleQrSvg url={RESERVE_PUBLIC_URL} />
-              </div>
-
-              <div className="tv-poster-qr__footer">
-                <div className="tv-poster-qr__url">{RESERVE_DISPLAY_URL}</div>
-                <p className="tv-poster-qr__tagline">
-                  Reserve seats for your family &amp; invite someone special · English &amp; தமிழ்
-                </p>
               </div>
             </div>
           </div>
