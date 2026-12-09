@@ -1499,8 +1499,31 @@ describe('Christmas Pocket Arcade API & Security', () => {
     expect(afterPurge.body).toEqual({ matched: false });
   });
 
-  it('records per-page visits and reports totals, unique visitors, and today counts on /api/team/admin-overview', async () => {
-    // Valid tracked pages normalize query strings & trailing slashes
+  it('tracks visits only for /, /register, and /reserve, and supports password-protected reset of visits and arcade counts while preserving registrations', async () => {
+    // Seed a real registration to ensure reset NEVER deletes registrations
+    await request(app)
+      .post('/api/public/guest-signup')
+      .send({
+        guestName: 'Keep Me Safe',
+        guestPhone: '012-888 7766',
+        seats: 2,
+        invitedBy: '',
+        clientRequestId: 'guest-keep-on-reset-1',
+      })
+      .expect(201);
+
+    // Seed an arcade game run & analytics event
+    await request(app)
+      .post('/api/events')
+      .send({ visitorId: 'vis-pv-3', eventType: 'page_view' })
+      .expect(201);
+    const runStart = await request(app)
+      .post('/api/runs')
+      .send({ visitorId: 'vis-pv-3', gameId: 'santa-dash' })
+      .expect(201);
+    expect(runStart.body.runId).toBeTruthy();
+
+    // Valid tracked campaign pages normalize query strings & trailing slashes
     await request(app)
       .post('/api/public/page-visit')
       .send({ path: '/register', visitorId: 'vis-pv-1' })
@@ -1517,41 +1540,62 @@ describe('Christmas Pocket Arcade API & Security', () => {
       .post('/api/public/page-visit')
       .send({ path: '/', visitorId: 'vis-pv-3' })
       .expect(201);
-    await request(app)
-      .post('/api/public/page-visit')
-      .send({ path: '/admin', visitorId: 'vis-pv-admin' })
-      .expect(201);
 
-    // Reject unknown / arbitrary paths so attackers cannot pollute the table
-    await request(app)
-      .post('/api/public/page-visit')
-      .send({ path: '/api/secret', visitorId: 'vis-bad' })
-      .expect(400);
-    await request(app)
-      .post('/api/public/page-visit')
-      .send({ path: '/not-a-real-route', visitorId: 'vis-bad' })
-      .expect(400);
+    // Internal/non-campaign pages & arbitrary paths are NOT tracked
+    for (const ignored of ['/admin', '/team', '/present', '/opening', '/winners', '/storyboard', '/poster', '/api/secret', '/not-a-real-route']) {
+      await request(app)
+        .post('/api/public/page-visit')
+        .send({ path: ignored, visitorId: 'vis-ignored' })
+        .expect(400);
+    }
 
     const agent = request.agent(app);
     await agent.post('/api/team/login').send({ pin: '7788' }).expect(200);
 
     const overview = await agent.get('/api/team/admin-overview').expect(200);
     const pv = overview.body.pageVisits;
-    expect(pv.totalVisits).toBe(5);
+    expect(pv.pages.map((p: { pagePath: string }) => p.pagePath)).toEqual(['/', '/register', '/reserve']);
+    expect(pv.totalVisits).toBe(4);
     expect(pv.publicTotalVisits).toBe(4);
-    expect(pv.uniqueVisitors).toBe(4);
-    expect(pv.visitsToday).toBe(5);
+    expect(pv.uniqueVisitors).toBe(3);
+    expect(pv.visitsToday).toBe(4);
 
     const regRow = pv.pages.find((p: { pagePath: string }) => p.pagePath === '/register');
     const resRow = pv.pages.find((p: { pagePath: string }) => p.pagePath === '/reserve');
     const homeRow = pv.pages.find((p: { pagePath: string }) => p.pagePath === '/');
-    const adminRow = pv.pages.find((p: { pagePath: string }) => p.pagePath === '/admin');
-
     expect(regRow).toMatchObject({ totalVisits: 2, uniqueVisitors: 1, visitsToday: 2 });
     expect(resRow).toMatchObject({ totalVisits: 1, uniqueVisitors: 1, visitsToday: 1 });
     expect(homeRow).toMatchObject({ totalVisits: 1, uniqueVisitors: 1, visitsToday: 1 });
-    expect(adminRow).toMatchObject({ totalVisits: 1, uniqueVisitors: 1, visitsToday: 1, category: 'staff' });
     expect(regRow.lastVisitedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+
+    // Password-protected reset rejects wrong password
+    await agent
+      .post('/api/team/reset-visits-and-arcade')
+      .set('X-Forwarded-For', '198.51.100.88')
+      .send({ passcode: 'BADPIN' })
+      .expect(403);
+
+    // Valid Admin PIN resets visits, game runs & analytics events to 0 while keeping registrations
+    const resetRes = await agent
+      .post('/api/team/reset-visits-and-arcade')
+      .set('X-Forwarded-For', '198.51.100.88')
+      .send({ passcode: '7788' })
+      .expect(200);
+    expect(resetRes.body).toMatchObject({
+      ok: true,
+      clearedVisits: 4,
+      clearedGameRuns: 1,
+      clearedAnalyticsEvents: 2,
+    });
+
+    const afterReset = await agent.get('/api/team/admin-overview').expect(200);
+    expect(afterReset.body.pageVisits.totalVisits).toBe(0);
+    expect(afterReset.body.pageVisits.uniqueVisitors).toBe(0);
+    expect(afterReset.body.pageVisits.visitsToday).toBe(0);
+    // Registration was NOT touched!
+    expect(
+      afterReset.body.records.some((r: { soulName: string }) => r.soulName === 'Keep Me Safe')
+    ).toBe(true);
   });
 
   it('separates Church Members vs Invited/New Guests counts, supports reclassifying /register guests to Church Member, and enforces password-protected deletion', async () => {

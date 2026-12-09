@@ -507,6 +507,21 @@ export async function deleteTeamLead(
   return parseJsonOrThrow(res);
 }
 
+export async function resetVisitsAndArcadeCounts(passcode: string): Promise<{
+  ok: true;
+  clearedVisits: number;
+  clearedGameRuns: number;
+  clearedAnalyticsEvents: number;
+}> {
+  const res = await fetch('/api/team/reset-visits-and-arcade', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ passcode }),
+  });
+  return parseJsonOrThrow(res);
+}
+
 export async function patchCrownSettings(
   patch: CrownSettingsPatchInput
 ): Promise<{ settings: EventSettings; crownStatus: CrownStatusResponse }> {

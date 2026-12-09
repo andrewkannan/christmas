@@ -4209,16 +4209,52 @@ export class ArcadeDatabase {
       .toLowerCase();
     if (!cleaned || cleaned === '/') return '/';
     if (!cleaned.startsWith('/') || cleaned.startsWith('/api')) return null;
-    if (cleaned === '/team' || cleaned.startsWith('/team/')) return '/team';
-    if (cleaned === '/storyboard' || cleaned.startsWith('/storyboard/')) return '/storyboard';
-    if (cleaned === '/winners' || cleaned.startsWith('/winners/')) return '/winners';
     if (cleaned === '/register' || cleaned.startsWith('/register/')) return '/register';
     if (cleaned === '/reserve' || cleaned.startsWith('/reserve/')) return '/reserve';
-    if (cleaned === '/opening' || cleaned.startsWith('/opening/')) return '/opening';
-    if (cleaned === '/present' || cleaned.startsWith('/present/')) return '/present';
-    if (cleaned === '/poster' || cleaned.startsWith('/poster/')) return '/poster';
-    if (cleaned === '/admin' || cleaned.startsWith('/admin/')) return '/admin';
     return null;
+  }
+
+  resetVisitsAndArcadeCounts(): {
+    clearedVisits: number;
+    clearedGameRuns: number;
+    clearedAnalyticsEvents: number;
+  } {
+    const visitsCount = Number(
+      (this.db.prepare('SELECT COUNT(*) AS c FROM page_visits').get() as { c: number })?.c ?? 0
+    );
+    const runsCount = Number(
+      (this.db.prepare('SELECT COUNT(*) AS c FROM game_runs').get() as { c: number })?.c ?? 0
+    );
+    const eventsCount = Number(
+      (this.db.prepare('SELECT COUNT(*) AS c FROM analytics_events').get() as { c: number })?.c ?? 0
+    );
+
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      this.db.exec(`
+        DELETE FROM page_visits;
+        DELETE FROM game_runs;
+        DELETE FROM analytics_events;
+      `);
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+
+    if (this.remote) {
+      this.enqueueRemote(async (remote) => {
+        if (remote.clearVisitsAndArcadeMetrics) {
+          await remote.clearVisitsAndArcadeMetrics();
+        }
+      });
+    }
+
+    return {
+      clearedVisits: visitsCount,
+      clearedGameRuns: runsCount,
+      clearedAnalyticsEvents: eventsCount,
+    };
   }
 
   recordPageVisit(
@@ -4245,6 +4281,9 @@ export class ArcadeDatabase {
       Date.UTC(mytNow.getUTCFullYear(), mytNow.getUTCMonth(), mytNow.getUTCDate()) - MYT_OFFSET_MS;
     const todayStartIso = new Date(mytMidnightUtcMs).toISOString();
 
+    const trackedPaths = TRACKED_PAGES.map((p) => p.path);
+    const placeholders = trackedPaths.map(() => '?').join(', ');
+
     const grouped = this.db
       .prepare(
         `SELECT
@@ -4254,9 +4293,10 @@ export class ArcadeDatabase {
           SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS visits_today,
           MAX(created_at) AS last_visited_at
          FROM page_visits
+         WHERE page_path IN (${placeholders})
          GROUP BY page_path`
       )
-      .all(todayStartIso) as Array<{
+      .all(todayStartIso, ...trackedPaths) as Array<{
       page_path: string;
       total_visits: number;
       unique_visitors: number;
@@ -4284,9 +4324,10 @@ export class ArcadeDatabase {
           COUNT(*) AS total_visits,
           COUNT(DISTINCT CASE WHEN visitor_id != '' THEN visitor_id END) AS unique_visitors,
           SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS visits_today
-         FROM page_visits`
+         FROM page_visits
+         WHERE page_path IN (${placeholders})`
       )
-      .get(todayStartIso) as {
+      .get(todayStartIso, ...trackedPaths) as {
       total_visits: number | null;
       unique_visitors: number | null;
       visits_today: number | null;

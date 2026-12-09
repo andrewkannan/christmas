@@ -79,17 +79,10 @@ function resolveRouteMode(pathname: string): RouteMode {
   return 'player';
 }
 
-const ROUTE_TO_PATH: Record<RouteMode, TrackedPagePath> = {
+const ROUTE_TO_TRACKED_PATH: Partial<Record<RouteMode, TrackedPagePath>> = {
   player: '/',
-  team: '/team',
-  storyboard: '/storyboard',
-  winners: '/winners',
   register: '/register',
   reserve: '/reserve',
-  opening: '/opening',
-  present: '/present',
-  poster: '/poster',
-  admin: '/admin',
 };
 
 const PLAYFIELDS: Record<ActiveGameId, ComponentType<PlayfieldProps>> = {
@@ -153,7 +146,8 @@ export function App() {
   const lastTrackedVisitRef = useRef<{ path: string; ts: number }>({ path: '', ts: 0 });
 
   useEffect(() => {
-    const canonicalPath = ROUTE_TO_PATH[routeMode];
+    const canonicalPath = ROUTE_TO_TRACKED_PATH[routeMode];
+    if (!canonicalPath) return;
     const now = Date.now();
     if (
       lastTrackedVisitRef.current.path === canonicalPath &&

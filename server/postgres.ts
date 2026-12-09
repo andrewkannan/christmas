@@ -173,6 +173,7 @@ export interface RemotePersistenceAdapter {
   clearMemberDirectory?(): Promise<void>;
   upsertPageVisit?(row: PersistedPageVisitRow): Promise<void>;
   upsertDeletedRecordBackup?(row: PersistedDeletedRecordBackupRow): Promise<void>;
+  clearVisitsAndArcadeMetrics?(): Promise<void>;
   linkVisitorToLead(leadId: number, visitorId: string): Promise<void>;
   close(): Promise<void>;
 }
@@ -943,6 +944,14 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
         row.deleted_at,
       ]
     );
+  }
+
+  async clearVisitsAndArcadeMetrics(): Promise<void> {
+    await Promise.all([
+      this.pool.query('DELETE FROM page_visits'),
+      this.pool.query('DELETE FROM game_runs'),
+      this.pool.query('DELETE FROM analytics_events'),
+    ]);
   }
 
   async linkVisitorToLead(leadId: number, visitorId: string): Promise<void> {

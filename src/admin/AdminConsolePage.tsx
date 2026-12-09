@@ -24,6 +24,7 @@ import {
   patchCrownSettings,
   patchSoulRegistration,
   patchTeamLead,
+  resetVisitsAndArcadeCounts,
 } from '../lib/api.ts';
 import { ChristmasCrownArt } from '../crown/ChristmasCrownArt.tsx';
 import {
@@ -122,6 +123,14 @@ export function AdminConsolePage({
   const [deleteError, setDeleteError] = useState<string>('');
   const [deleteBusy, setDeleteBusy] = useState<boolean>(false);
   const deleteInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Pre-launch Reset Visits & Arcade Counts modal state
+  const [showResetModal, setShowResetModal] = useState(false);
+  const [resetPassword, setResetPassword] = useState('');
+  const [resetError, setResetError] = useState('');
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetFeedback, setResetFeedback] = useState('');
+  const resetInputRef = useRef<HTMLInputElement | null>(null);
 
   // Private Past JB Member Autofill Directory (hidden by default to keep /admin tidy)
   const isAdminUser = currentUser?.role === 'admin';
@@ -396,6 +405,63 @@ export function AdminConsolePage({
       deleteInputRef.current?.select();
     } finally {
       setDeleteBusy(false);
+    }
+  };
+
+  const openResetModal = () => {
+    setShowResetModal(true);
+    setResetPassword('');
+    setResetError('');
+    window.setTimeout(() => resetInputRef.current?.focus(), 40);
+  };
+
+  const closeResetModal = () => {
+    if (resetBusy) return;
+    setShowResetModal(false);
+    setResetPassword('');
+    setResetError('');
+  };
+
+  useEffect(() => {
+    if (!showResetModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !resetBusy) {
+        setShowResetModal(false);
+        setResetPassword('');
+        setResetError('');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showResetModal, resetBusy]);
+
+  const handleConfirmResetMetrics = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (resetBusy) return;
+    const code = resetPassword.trim();
+    if (!code) {
+      setResetError('Please enter your admin password / PIN.');
+      resetInputRef.current?.focus();
+      return;
+    }
+
+    setResetBusy(true);
+    setResetError('');
+    try {
+      const res = await resetVisitsAndArcadeCounts(code);
+      setShowResetModal(false);
+      setResetPassword('');
+      await loadOverview();
+      setResetFeedback(
+        `Reset complete! Cleared ${res.clearedVisits} page visits, ${res.clearedGameRuns} arcade game plays, and ${res.clearedAnalyticsEvents} analytics events. All registrations were preserved.`
+      );
+    } catch (err) {
+      setResetError(
+        err instanceof Error ? err.message : 'Incorrect admin password / PIN. Nothing was reset.'
+      );
+      resetInputRef.current?.select();
+    } finally {
+      setResetBusy(false);
     }
   };
 
@@ -726,7 +792,7 @@ export function AdminConsolePage({
           </div>
           <div className="admin-visits-panel__summary">
             <span className="admin-visits-pill">
-              Public visits: <strong>{(pageVisits?.publicTotalVisits ?? 0).toLocaleString()}</strong>
+              Total visits: <strong>{(pageVisits?.totalVisits ?? 0).toLocaleString()}</strong>
             </span>
             <span className="admin-visits-pill">
               Unique visitors: <strong>{(pageVisits?.uniqueVisitors ?? 0).toLocaleString()}</strong>
@@ -734,8 +800,24 @@ export function AdminConsolePage({
             <span className="admin-visits-pill admin-visits-pill--gold">
               Today: <strong>{(pageVisits?.visitsToday ?? 0).toLocaleString()}</strong>
             </span>
+            {isAdminUser && (
+              <button
+                type="button"
+                className="btn btn--sm admin-delete-btn"
+                onClick={openResetModal}
+              >
+                <LockIcon size={13} />
+                <span>Reset Visits &amp; Arcade Counts</span>
+              </button>
+            )}
           </div>
         </div>
+
+        {resetFeedback && (
+          <div className="admin-save-feedback" role="status" aria-live="polite">
+            {resetFeedback}
+          </div>
+        )}
 
         <div className="admin-visits-table-wrap">
           <table className="admin-visits-table" aria-label="Page visits recorded per route">
@@ -1729,6 +1811,112 @@ export function AdminConsolePage({
                 >
                   <LockIcon size={15} />
                   <span>{deleteBusy ? 'Deleting…' : 'Verify & Delete Permanently'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Password-Protected Reset Visits & Arcade Counts Modal */}
+      {showResetModal && (
+        <div
+          className="admin-modal-backdrop"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeResetModal();
+          }}
+        >
+          <div
+            className="admin-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="admin-reset-modal-title"
+          >
+            <div className="admin-modal__head">
+              <div className="admin-modal__title-wrap">
+                <span className="admin-modal__lock" aria-hidden="true">
+                  <LockIcon size={18} />
+                </span>
+                <h2 id="admin-reset-modal-title" className="admin-modal__title">
+                  Reset Visits &amp; Arcade Counts
+                </h2>
+              </div>
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                aria-label="Close reset confirmation"
+                disabled={resetBusy}
+                onClick={closeResetModal}
+              >
+                <CloseIcon size={16} />
+              </button>
+            </div>
+
+            <p className="admin-modal__desc">
+              Use this before launching evangelism to clear all testing stats back to{' '}
+              <strong>0</strong>:
+            </p>
+
+            <div className="admin-modal__target">
+              <strong>Will be reset to 0:</strong>
+              <span className="muted-text">
+                • Page visits (<code>/</code>, <code>/register</code>, <code>/reserve</code>)
+                <br />• Arcade game play counts &amp; high-score leaderboards
+                <br />• Street arcade click &amp; view analytics
+              </span>
+              <strong style={{ color: '#15803d', marginTop: '0.35rem' }}>
+                Safe &amp; kept untouched:
+              </strong>
+              <span className="muted-text">
+                All Church Member &amp; Guest registrations, attendance check-ins, and settings stay
+                intact.
+              </span>
+            </div>
+
+            <form onSubmit={handleConfirmResetMetrics} className="admin-modal__form">
+              <div className="form-field">
+                <label htmlFor="admin-reset-passcode" className="form-label">
+                  Admin Password / PIN
+                </label>
+                <input
+                  ref={resetInputRef}
+                  id="admin-reset-passcode"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  className="form-input"
+                  placeholder="Enter your Admin PIN or personal Admin Passcode"
+                  value={resetPassword}
+                  onChange={(e) => {
+                    setResetPassword(e.target.value);
+                    if (resetError) setResetError('');
+                  }}
+                />
+              </div>
+
+              {resetError && (
+                <div className="alert-error" role="alert">
+                  {resetError}
+                </div>
+              )}
+
+              <div className="admin-modal__actions">
+                <button
+                  type="button"
+                  className="btn btn--ghost"
+                  disabled={resetBusy}
+                  onClick={closeResetModal}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn admin-delete-confirm-btn"
+                  disabled={resetBusy}
+                >
+                  <LockIcon size={15} />
+                  <span>{resetBusy ? 'Resetting…' : 'Verify & Reset to 0'}</span>
                 </button>
               </div>
             </form>

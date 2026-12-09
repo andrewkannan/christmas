@@ -1420,6 +1420,19 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
     })
   );
 
+  router.post(
+    '/team/reset-visits-and-arcade',
+    requireTeamAdmin,
+    asyncHandler(async (req, res) => {
+      if (!verifyAdminDeletePassword(req, res)) {
+        return;
+      }
+      const summary = db.resetVisitsAndArcadeCounts();
+      await db.flushPersistence();
+      res.json({ ok: true, ...summary });
+    })
+  );
+
   router.patch(
     '/team/crown-settings',
     requireActiveTeamAuth,
