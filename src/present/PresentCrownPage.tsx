@@ -7,29 +7,25 @@ import type {
   TvBoardData,
 } from '../types.ts';
 import { fetchCrownStatus } from '../lib/api.ts';
-import { isSoundMuted, playArcadeTone, toggleSoundMuted } from '../lib/sound.ts';
-import {
-  CrownIcon,
-  SparkleIcon,
-  VolumeOffIcon,
-  VolumeOnIcon,
-} from '../components/Icons.tsx';
+import { isSoundMuted, playArcadeTone } from '../lib/sound.ts';
+import { SparkleIcon } from '../components/Icons.tsx';
 
 const RESERVE_PUBLIC_URL = 'https://christmas.thisiscccbilingual.com/reserve';
 const RESERVE_DISPLAY_URL = 'christmas.thisiscccbilingual.com/reserve';
 const EVENT_TARGET_ISO = '2026-12-24T19:30:00+08:00';
 
-const GOLD_PAGE_SIZE = 12;
-const RED_PAGE_SIZE = 15;
-const PAGE_ROTATE_MS = 9000;
-const PROMPT_ROTATE_MS = 7500;
+const BOARD_PAGE_SIZE_DESKTOP = 24;
+const BOARD_PAGE_SIZE_COMPACT = 16;
+const PAGE_ROTATE_MS = 9500;
+const PROMPT_ROTATE_MS = 8000;
 
-const MARKETING_PROMPTS = [
-  'On the Red Wall? Scan QR & add 1 guest to jump UP to GOLD live!',
-  'Joined Revival Conference? Type your phone — auto-fills in 10s!',
-  'Who is 1 neighbor or colleague who would love a joyful Christmas night?',
-  'Free Entry · Live Worship & Drama · Thu, 24 Dec · 7:30 PM · Level 8',
-  'Reserve in English or தமிழ் — every invited friend shines in GOLD!',
+const ENCOURAGEMENT_PROMPTS = [
+  "One heartfelt invite can brighten someone's Christmas — who can you bring?",
+  'Christmas joy grows when shared — invite a friend or neighbor with you!',
+  'A simple "come sit with me" could be the blessing someone is hoping for.',
+  'Every extra seat is a warm welcome waiting — invite someone you care about!',
+  "Bring one friend along to celebrate the love, hope, and joy of Jesus!",
+  'Someone in your life is waiting for a warm invite — reach out today!',
 ] as const;
 
 interface PresentCrownPageProps {
@@ -41,13 +37,29 @@ interface PresentCrownPageProps {
 
 interface CelebrationToast {
   id: string;
-  tier: 'gold' | 'red' | 'guest';
+  tier: 'invited' | 'family' | 'guest';
   headline: string;
   subline: string;
 }
 
-/** Razor-sharp vector QR matrix (Error Correction H) with Manger & Crown center mark for 15ft TV scanning. */
-function TvReserveQrSvg({ url }: { url: string }) {
+interface CountdownParts {
+  days: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+  isLiveNow: boolean;
+}
+
+interface UnifiedWallEntry {
+  key: string;
+  memberName: string;
+  familySeats: number;
+  invitedGuestSeats: number;
+  hasGuests: boolean;
+}
+
+/** Exact poster QR design (Error Correction H, rounded crimson modules & Manger + Crown center medallion). */
+function PosterStyleQrSvg({ url }: { url: string }) {
   const qrData = useMemo(() => {
     const qr = QRCode.create(url, { errorCorrectionLevel: 'H' });
     const size = qr.modules.size;
@@ -57,21 +69,21 @@ function TvReserveQrSvg({ url }: { url: string }) {
       (r < 7 && c < 7) || (r < 7 && c >= size - 7) || (r >= size - 7 && c < 7);
 
     const center = (size - 1) / 2;
-    const clearRadius = size * 0.165;
-    const inMedallion = (r: number, c: number) =>
+    const clearRadius = size * 0.175;
+    const inCenterMedallion = (r: number, c: number) =>
       Math.hypot(r - center, c - center) <= clearRadius;
 
     const dots: Array<{ x: number; y: number }> = [];
     for (let r = 0; r < size; r++) {
       for (let c = 0; c < size; c++) {
-        if (!isDark(r, c) || inFinder(r, c) || inMedallion(r, c)) continue;
+        if (!isDark(r, c) || inFinder(r, c) || inCenterMedallion(r, c)) continue;
         dots.push({ x: c, y: r });
       }
     }
     return { size, dots };
   }, [url]);
 
-  const quiet = 2.2;
+  const quiet = 2.4;
   const total = qrData.size + quiet * 2;
   const finders: Array<[number, number]> = [
     [0, 0],
@@ -79,7 +91,7 @@ function TvReserveQrSvg({ url }: { url: string }) {
     [0, qrData.size - 7],
   ];
   const mid = total / 2;
-  const medallionR = qrData.size * 0.175;
+  const medallionR = qrData.size * 0.185;
 
   return (
     <svg
@@ -90,59 +102,96 @@ function TvReserveQrSvg({ url }: { url: string }) {
     >
       <rect x={0} y={0} width={total} height={total} rx={1.6} fill="#ffffff" />
 
-      {finders.map(([fx, fy], idx) => (
-        <g key={idx} transform={`translate(${fx + quiet}, ${fy + quiet})`}>
-          <rect x={0} y={0} width={7} height={7} rx={1.5} fill="#7c1622" />
-          <rect x={1} y={1} width={5} height={5} rx={0.95} fill="#ffffff" />
-          <rect x={2} y={2} width={3} height={3} rx={0.65} fill="#7c1622" />
-        </g>
-      ))}
+      <g transform={`translate(${quiet}, ${quiet})`}>
+        {finders.map(([fx, fy], idx) => (
+          <g key={idx} transform={`translate(${fx}, ${fy})`}>
+            <rect
+              x={0.45}
+              y={0.45}
+              width={6.1}
+              height={6.1}
+              rx={1.5}
+              fill="none"
+              stroke="#7f1318"
+              strokeWidth={0.92}
+            />
+            <rect x={1.95} y={1.95} width={3.1} height={3.1} rx={0.85} fill="#7f1318" />
+          </g>
+        ))}
 
-      {qrData.dots.map((d, i) => (
-        <rect
-          key={i}
-          x={d.x + quiet + 0.08}
-          y={d.y + quiet + 0.08}
-          width={0.84}
-          height={0.84}
-          rx={0.28}
-          fill="#7c1622"
-        />
-      ))}
+        {qrData.dots.map((d, i) => (
+          <rect
+            key={i}
+            x={d.x + 0.08}
+            y={d.y + 0.08}
+            width={0.84}
+            height={0.84}
+            rx={0.22}
+            fill="#85151b"
+          />
+        ))}
+      </g>
 
+      {/* Center Circular Medallion with Manger & 24k Gold Crown (exact A4 poster emblem) */}
       <circle cx={mid} cy={mid} r={medallionR} fill="#ffffff" />
-      <circle
-        cx={mid}
-        cy={mid}
-        r={medallionR * 0.9}
-        fill="#fff8eb"
-        stroke="#d97706"
-        strokeWidth={0.26}
-      />
-
-      {/* Crown emblem */}
       <g
-        transform={`translate(${mid - medallionR * 0.56}, ${mid - medallionR * 0.52}) scale(${(medallionR * 1.12) / 24})`}
+        transform={`translate(${mid - medallionR * 0.68}, ${mid - medallionR * 0.54}) scale(${
+          (medallionR * 1.36) / 120
+        })`}
       >
+        <g fill="#f0b443">
+          <path d="M38 30 L34 8 L48 20 L60 4 L72 20 L86 8 L82 30 Z" />
+          <circle cx="34" cy="7" r="3.4" />
+          <circle cx="60" cy="3.5" r="3.4" />
+          <circle cx="86" cy="7" r="3.4" />
+          <rect x="37" y="29" width="46" height="5.5" rx="1.8" />
+        </g>
         <path
-          d="M3.5 18.5h17l1.8-9.5-5.3 4.2L12 5.2l-5 8-5.3-4.2 1.8 9.5Z"
-          fill="#d97706"
-          stroke="#7c1622"
-          strokeWidth="1.2"
-          strokeLinejoin="round"
+          fill="#d99728"
+          d="M18 46 L24 36 L28 44 L34 33 L40 43 L46 34 L52 43 L58 33 L64 43 L70 34 L76 43 L82 33 L88 44 L94 36 L100 46 Z"
         />
-        <rect x="4" y="19.5" width="16" height="2.2" rx="1.1" fill="#7c1622" />
-        <circle cx="12" cy="3.6" r="1.4" fill="#f59e0b" />
+        <g fill="#8a1014">
+          <path d="M14 45 H106 L96 66 H24 Z" />
+          <path d="M30 64 L44 64 L30 90 L20 90 Z" />
+          <path d="M76 64 L90 64 L100 90 L90 90 Z" />
+        </g>
       </g>
     </svg>
   );
 }
 
-function computeDaysToEvent(iso: string): number {
+function PosterStarburst({ className }: { className: string }) {
+  return (
+    <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+      <g stroke="#135836" strokeWidth="4.4" strokeLinecap="round">
+        <line x1="24" y1="6" x2="24" y2="42" />
+        <line x1="6" y1="24" x2="42" y2="24" />
+        <line x1="11.5" y1="11.5" x2="36.5" y2="36.5" />
+        <line x1="36.5" y1="11.5" x2="11.5" y2="36.5" />
+      </g>
+    </svg>
+  );
+}
+
+function computeCountdown(iso: string): CountdownParts {
   const target = new Date(iso).getTime();
-  if (Number.isNaN(target)) return 0;
-  const diff = target - Date.now();
-  return Math.max(0, Math.ceil(diff / (1000 * 60 * 60 * 24)));
+  if (Number.isNaN(target)) {
+    return { days: 0, hours: 0, minutes: 0, seconds: 0, isLiveNow: false };
+  }
+  const diffMs = target - Date.now();
+  if (diffMs <= 0) {
+    return { days: 0, hours: 0, minutes: 0, seconds: 0, isLiveNow: true };
+  }
+  const totalSec = Math.floor(diffMs / 1000);
+  const days = Math.floor(totalSec / 86400);
+  const hours = Math.floor((totalSec % 86400) / 3600);
+  const minutes = Math.floor((totalSec % 3600) / 60);
+  const seconds = totalSec % 60;
+  return { days, hours, minutes, seconds, isLiveNow: false };
+}
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0');
 }
 
 function buildToastFromFeed(item: CrownFeedItem): CelebrationToast {
@@ -159,23 +208,25 @@ function buildToastFromFeed(item: CrownFeedItem): CelebrationToast {
     return {
       id: item.id,
       tier: 'guest',
-      headline: `Welcome ${item.soulName}!`,
-      subline: `Just reserved ${seatsLabel} for our Christmas Celebration ✨`,
+      headline: `Welcome, ${item.soulName}!`,
+      subline: `Just reserved ${seatsLabel} for our Christmas Celebration`,
     };
   }
   if (isSelfReservation) {
     return {
       id: item.id,
-      tier: 'red',
-      headline: `${item.soulName} reserved ${seatsLabel}!`,
-      subline: 'On the board! Add 1 invited guest anytime to jump up to GOLD 👑',
+      tier: 'family',
+      headline: `Welcome, ${item.soulName}!`,
+      subline: `${seatsLabel} reserved — so glad to celebrate Christmas together!`,
     };
   }
   return {
     id: item.id,
-    tier: 'gold',
-    headline: `GOING GOLD! ${item.memberName} invited ${item.soulName}!`,
-    subline: `+${item.memberCount} ${item.memberCount === 1 ? 'invited guest' : 'invited guests'} added to the Christmas Celebration 👑`,
+    tier: 'invited',
+    headline: `Thank you, ${item.memberName}!`,
+    subline: `Welcoming ${item.soulName} (+${item.memberCount} ${
+      item.memberCount === 1 ? 'guest' : 'guests'
+    }) to celebrate Jesus with us!`,
   };
 }
 
@@ -193,18 +244,20 @@ const EMPTY_TV_BOARD: TvBoardData = {
   directGuests: [],
 };
 
-export function PresentCrownPage({
-  settings,
-  onOpenReserve,
-  onOpenAdmin,
-}: PresentCrownPageProps) {
+export function PresentCrownPage({ settings }: PresentCrownPageProps) {
   const [status, setStatus] = useState<CrownStatusResponse | null>(null);
   const [toast, setToast] = useState<CelebrationToast | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [soundMuted, setSoundMuted] = useState<boolean>(() => isSoundMuted());
-  const [goldPage, setGoldPage] = useState(0);
-  const [redPage, setRedPage] = useState(0);
+  const [pageSize, setPageSize] = useState<number>(() =>
+    typeof window !== 'undefined' && window.innerWidth <= 1480
+      ? BOARD_PAGE_SIZE_COMPACT
+      : BOARD_PAGE_SIZE_DESKTOP
+  );
+  const [wallPage, setWallPage] = useState(0);
   const [promptIndex, setPromptIndex] = useState(0);
+  const [countdown, setCountdown] = useState<CountdownParts>(() =>
+    computeCountdown(settings.eventDateIso || EVENT_TARGET_ISO)
+  );
 
   const prevLatestIdRef = useRef<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -251,62 +304,79 @@ export function PresentCrownPage({
     };
   }, [loadStatus]);
 
+  // Live 1-second countdown tick
+  useEffect(() => {
+    const targetIso = settings.eventDateIso || EVENT_TARGET_ISO;
+    setCountdown(computeCountdown(targetIso));
+    const tick = window.setInterval(() => {
+      setCountdown(computeCountdown(targetIso));
+    }, 1000);
+    return () => window.clearInterval(tick);
+  }, [settings.eventDateIso]);
+
   useEffect(() => {
     const onFsChange = () => {
       setIsFullscreen(Boolean(document.fullscreenElement));
     };
+    const onResize = () => {
+      setPageSize(
+        window.innerWidth <= 1480 ? BOARD_PAGE_SIZE_COMPACT : BOARD_PAGE_SIZE_DESKTOP
+      );
+    };
     document.addEventListener('fullscreenchange', onFsChange);
-    return () => document.removeEventListener('fullscreenchange', onFsChange);
+    window.addEventListener('resize', onResize);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFsChange);
+      window.removeEventListener('resize', onResize);
+    };
   }, []);
 
   const board = status?.tvBoard ?? EMPTY_TV_BOARD;
-  const goldTotalPages = Math.max(1, Math.ceil(board.goldMembers.length / GOLD_PAGE_SIZE));
-  const redTotalPages = Math.max(1, Math.ceil(board.redMembers.length / RED_PAGE_SIZE));
 
-  // Keep page indices valid when counts change
-  useEffect(() => {
-    setGoldPage((p) => (p >= goldTotalPages ? 0 : p));
-  }, [goldTotalPages]);
+  // Unified mixed wall: families bringing guests shine warmly at the top, followed seamlessly by all reserved church families
+  const unifiedMembers = useMemo<UnifiedWallEntry[]>(() => {
+    const withGuests: UnifiedWallEntry[] = board.goldMembers.map((m) => ({
+      key: m.key,
+      memberName: m.memberName,
+      familySeats: m.familySeats,
+      invitedGuestSeats: m.invitedGuestSeats,
+      hasGuests: true,
+    }));
+    const familyOnly: UnifiedWallEntry[] = board.redMembers.map((m) => ({
+      key: m.key,
+      memberName: m.memberName,
+      familySeats: m.familySeats,
+      invitedGuestSeats: 0,
+      hasGuests: false,
+    }));
+    return [...withGuests, ...familyOnly];
+  }, [board.goldMembers, board.redMembers]);
+
+  const totalPages = Math.max(1, Math.ceil(unifiedMembers.length / pageSize));
 
   useEffect(() => {
-    setRedPage((p) => (p >= redTotalPages ? 0 : p));
-  }, [redTotalPages]);
+    setWallPage((p) => (p >= totalPages ? 0 : p));
+  }, [totalPages]);
 
-  // Smoothly auto-page both walls on TV when there are more names than fit on one screen
   useEffect(() => {
+    if (totalPages <= 1) return;
     const timer = window.setInterval(() => {
-      if (goldTotalPages > 1) {
-        setGoldPage((p) => (p + 1) % goldTotalPages);
-      }
-      if (redTotalPages > 1) {
-        setRedPage((p) => (p + 1) % redTotalPages);
-      }
+      setWallPage((p) => (p + 1) % totalPages);
     }, PAGE_ROTATE_MS);
     return () => window.clearInterval(timer);
-  }, [goldTotalPages, redTotalPages]);
+  }, [totalPages]);
 
-  // Rotate senior-marketing encouragement prompts along bottom ticker
   useEffect(() => {
     const timer = window.setInterval(() => {
-      setPromptIndex((idx) => (idx + 1) % MARKETING_PROMPTS.length);
+      setPromptIndex((idx) => (idx + 1) % ENCOURAGEMENT_PROMPTS.length);
     }, PROMPT_ROTATE_MS);
     return () => window.clearInterval(timer);
   }, []);
 
-  const visibleGoldMembers = useMemo(() => {
-    const start = goldPage * GOLD_PAGE_SIZE;
-    return board.goldMembers.slice(start, start + GOLD_PAGE_SIZE);
-  }, [board.goldMembers, goldPage]);
-
-  const visibleRedMembers = useMemo(() => {
-    const start = redPage * RED_PAGE_SIZE;
-    return board.redMembers.slice(start, start + RED_PAGE_SIZE);
-  }, [board.redMembers, redPage]);
-
-  const daysLeft = useMemo(
-    () => computeDaysToEvent(settings.eventDateIso || EVENT_TARGET_ISO),
-    [settings.eventDateIso]
-  );
+  const visibleMembers = useMemo(() => {
+    const start = wallPage * pageSize;
+    return unifiedMembers.slice(start, start + pageSize);
+  }, [unifiedMembers, wallPage, pageSize]);
 
   const handleToggleFullscreen = async () => {
     try {
@@ -320,18 +390,7 @@ export function PresentCrownPage({
     }
   };
 
-  const handleDemoCelebration = () => {
-    const sampleName =
-      board.goldMembers[0]?.memberName ||
-      board.redMembers[0]?.memberName ||
-      'Samuel & Grace';
-    showToast({
-      id: `demo-${Date.now()}`,
-      tier: 'gold',
-      headline: `GOING GOLD! ${sampleName} just invited 2 Christmas guests!`,
-      subline: 'Scan the QR on the left to add 1 friend and turn GOLD live on this screen 👑',
-    });
-  };
+  const invitingFamiliesCount = board.goldMembers.length;
 
   return (
     <section className="tv-board" aria-label="Fellowship Hall Christmas Live Reservation Board">
@@ -347,7 +406,7 @@ export function PresentCrownPage({
           aria-live="polite"
         >
           <span className="tv-toast__icon" aria-hidden="true">
-            {toast.tier === 'gold' ? <CrownIcon size={26} /> : <SparkleIcon size={24} />}
+            <img src="/favicon.svg" alt="" width="34" height="34" />
           </span>
           <div className="tv-toast__copy">
             <strong>{toast.headline}</strong>
@@ -356,93 +415,86 @@ export function PresentCrownPage({
         </div>
       )}
 
-      {/* TOP BROADCAST HEADER */}
-      <header className="tv-header">
+      {/* TOP BROADCAST HEADER: Church Logo + Title + Live Ticking Countdown */}
+      <header className="tv-header" onDoubleClick={handleToggleFullscreen}>
         <div className="tv-header__brand">
-          <span className="tv-header__crest" aria-hidden="true">
-            <CrownIcon size={26} />
-          </span>
-          <div className="tv-header__titles">
-            <div className="tv-header__eyebrow">
-              <span>{settings.churchName || 'CCCJB Bilingual'}</span>
-              <span aria-hidden="true">·</span>
-              <span>Christmas Celebration</span>
-            </div>
-            <h1 className="tv-header__h1">Jesus, the King of Glory</h1>
-          </div>
+          <img
+            src="/favicon.svg"
+            alt=""
+            className="tv-header__logo"
+            width="52"
+            height="52"
+          />
+          <h1 className="tv-header__h1">Jesus, the King of Glory</h1>
         </div>
 
-        <div className="tv-header__meta">
-          <div className="tv-event-pill">
-            <strong>Thu, 24 Dec · 7:30 PM</strong>
-            <span>Menara Zurich, Level 8 · Auditorium 3</span>
-          </div>
-
-          {daysLeft > 0 && (
-            <div className="tv-countdown-pill" aria-label={`${daysLeft} days to go`}>
-              <strong>{daysLeft}</strong>
-              <span>{daysLeft === 1 ? 'Day to Go' : 'Days to Go'}</span>
+        <div className="tv-header__right">
+          {countdown.isLiveNow ? (
+            <div className="tv-countdown-live">
+              <SparkleIcon size={18} />
+              <span>Celebrating Today!</span>
+            </div>
+          ) : (
+            <div
+              className="tv-countdown"
+              aria-label={`Countdown: ${countdown.days} days, ${countdown.hours} hours, ${countdown.minutes} minutes, ${countdown.seconds} seconds`}
+            >
+              <span className="tv-countdown__caption">Countdown</span>
+              <div className="tv-countdown__units">
+                <div className="tv-countdown__unit">
+                  <strong>{countdown.days}</strong>
+                  <span>Days</span>
+                </div>
+                <span className="tv-countdown__sep" aria-hidden="true">:</span>
+                <div className="tv-countdown__unit">
+                  <strong>{pad2(countdown.hours)}</strong>
+                  <span>Hrs</span>
+                </div>
+                <span className="tv-countdown__sep" aria-hidden="true">:</span>
+                <div className="tv-countdown__unit">
+                  <strong>{pad2(countdown.minutes)}</strong>
+                  <span>Min</span>
+                </div>
+                <span className="tv-countdown__sep" aria-hidden="true">:</span>
+                <div className="tv-countdown__unit">
+                  <strong>{pad2(countdown.seconds)}</strong>
+                  <span>Sec</span>
+                </div>
+              </div>
             </div>
           )}
 
-          <div className="tv-live-pill" aria-label="Live updating board">
-            <span className="tv-live-pill__dot" aria-hidden="true" />
-            <span>LIVE</span>
-          </div>
-
-          {/* Discreet TV staff controls */}
-          <div className="tv-controls no-print">
-            <button
-              type="button"
-              className="tv-ctrl-btn"
-              onClick={handleDemoCelebration}
-              title="Preview live Gold celebration banner"
-            >
-              <SparkleIcon size={14} />
-              <span>Demo</span>
-            </button>
-            <button
-              type="button"
-              className="tv-ctrl-btn"
-              onClick={() => setSoundMuted(toggleSoundMuted())}
-              aria-label={soundMuted ? 'Enable celebration chime' : 'Mute celebration chime'}
-              title={soundMuted ? 'Sound muted (recommended for TV)' : 'Celebration chime on'}
-            >
-              {soundMuted ? <VolumeOffIcon size={15} /> : <VolumeOnIcon size={15} />}
-            </button>
-            <button
-              type="button"
-              className="tv-ctrl-btn"
-              onClick={handleToggleFullscreen}
-              title="Toggle fullscreen TV display"
-            >
-              <span>{isFullscreen ? 'Exit Full' : 'Fullscreen'}</span>
-            </button>
-            {onOpenReserve && (
-              <button
-                type="button"
-                className="tv-ctrl-btn"
-                onClick={onOpenReserve}
-                title="Open /reserve form"
-              >
-                <span>/reserve</span>
-              </button>
-            )}
-            <button
-              type="button"
-              className="tv-ctrl-btn"
-              onClick={onOpenAdmin}
-              title="Open staff admin console"
-            >
-              <span>Admin</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            className="tv-fs-icon-btn no-print"
+            onClick={handleToggleFullscreen}
+            aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+            title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen TV mode'}
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              {isFullscreen ? (
+                <>
+                  <path d="M8 3v3a2 2 0 0 1-2 2H3" />
+                  <path d="M21 8h-3a2 2 0 0 1-2-2V3" />
+                  <path d="M3 16h3a2 2 0 0 1 2 2v3" />
+                  <path d="M16 21v-3a2 2 0 0 1 2-2h3" />
+                </>
+              ) : (
+                <>
+                  <path d="M3 8V5a2 2 0 0 1 2-2h3" />
+                  <path d="M16 3h3a2 2 0 0 1 2 2v3" />
+                  <path d="M21 16v3a2 2 0 0 1-2 2h-3" />
+                  <path d="M8 21H5a2 2 0 0 1-2-2v-3" />
+                </>
+              )}
+            </svg>
+          </button>
         </div>
       </header>
 
       {/* MAIN 16:9 TV STAGE */}
       <div className="tv-stage">
-        {/* LEFT COLUMN: SCOREBOARD + HERO QR TO /RESERVE */}
+        {/* LEFT COLUMN: SCOREBOARD + POSTER-STYLE QR CARD */}
         <aside className="tv-left-col">
           {/* Live Scoreboard */}
           <div className="tv-scoreboard" aria-label="Live Christmas reservation totals">
@@ -462,209 +514,155 @@ export function PresentCrownPage({
                 <div className="tv-kpi__value">{board.churchMemberSeats}</div>
                 <div className="tv-kpi__sub">
                   {board.churchMemberCount}{' '}
-                  {board.churchMemberCount === 1 ? 'household' : 'households'}
+                  {board.churchMemberCount === 1 ? 'family' : 'families'}
                 </div>
               </div>
 
-              <div className="tv-kpi tv-kpi--gold">
+              <div className="tv-kpi tv-kpi--warm">
                 <div className="tv-kpi__label">Invited &amp; New Guests</div>
-                <div className="tv-kpi__value tv-kpi__value--gold">
+                <div className="tv-kpi__value tv-kpi__value--warm">
                   {board.totalGuestsCount}
                 </div>
                 <div className="tv-kpi__sub">
-                  {board.goldMembers.length}{' '}
-                  {board.goldMembers.length === 1 ? 'Gold champion' : 'Gold champions'}
+                  {invitingFamiliesCount}{' '}
+                  {invitingFamiliesCount === 1
+                    ? 'family bringing guests'
+                    : 'families bringing guests'}
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Hero Scannable QR Card -> /reserve */}
-          <div className="tv-qr-card">
-            <div className="tv-qr-card__badge">
-              <CrownIcon size={15} />
-              <span>SCAN TO RESERVE &amp; INVITE</span>
+          {/* Poster-Styled Scannable QR Card -> /reserve */}
+          <div className="tv-poster-qr">
+            <div className="tv-poster-qr__inner">
+              <PosterStarburst className="tv-poster-star tv-poster-star--tl" />
+              <PosterStarburst className="tv-poster-star tv-poster-star--tr" />
+              <PosterStarburst className="tv-poster-star tv-poster-star--bl" />
+              <PosterStarburst className="tv-poster-star tv-poster-star--br" />
+
+              <div className="tv-poster-qr__heading">
+                <span className="tv-poster-qr__script">Reserve Seats</span>
+                <span className="tv-poster-qr__pill">SCAN FOR FAMILY &amp; FRIENDS</span>
+              </div>
+
+              <div className="tv-poster-qr__frame">
+                <PosterStyleQrSvg url={RESERVE_PUBLIC_URL} />
+              </div>
+
+              <div className="tv-poster-qr__footer">
+                <div className="tv-poster-qr__url">{RESERVE_DISPLAY_URL}</div>
+                <p className="tv-poster-qr__tagline">
+                  Reserve seats for your family &amp; invite someone special · English &amp; தமிழ்
+                </p>
+              </div>
             </div>
-
-            <div className="tv-qr-card__frame">
-              <TvReserveQrSvg url={RESERVE_PUBLIC_URL} />
-            </div>
-
-            <div className="tv-qr-card__url">{RESERVE_DISPLAY_URL}</div>
-
-            <ul className="tv-qr-hooks" aria-label="Quick reservation benefits">
-              <li>
-                <span className="tv-qr-hooks__icon" aria-hidden="true">⚡</span>
-                <span>
-                  <strong>Revival Conference?</strong> Type phone — auto-fills in 10s!
-                </span>
-              </li>
-              <li>
-                <span className="tv-qr-hooks__icon" aria-hidden="true">👑</span>
-                <span>
-                  <strong>Invite 1 friend</strong> → turn <strong>GOLD</strong> live on screen!
-                </span>
-              </li>
-              <li>
-                <span className="tv-qr-hooks__icon" aria-hidden="true">🌐</span>
-                <span>
-                  Available in <strong>English &amp; தமிழ்</strong>
-                </span>
-              </li>
-            </ul>
           </div>
         </aside>
 
-        {/* RIGHT COLUMN: GOLD WALL (TOP) + RED WALL (BOTTOM) */}
-        <div className="tv-walls-col">
-          {/* GOLD PANEL — Church Members Who Invited Guests */}
-          <section
-            className="tv-panel tv-panel--gold"
-            aria-label="Gold Wall — Church members bringing invited guests"
-          >
-            <div className="tv-panel__head">
-              <div className="tv-panel__title-group">
-                <span className="tv-panel__emblem tv-panel__emblem--gold" aria-hidden="true">
-                  <CrownIcon size={22} />
-                </span>
-                <div>
-                  <h2 className="tv-panel__title tv-panel__title--gold">
-                    GOLD WALL · Bringing Invited Guests
-                  </h2>
-                  <p className="tv-panel__subtitle">
-                    Celebrating every church member inviting friends &amp; loved ones to meet Jesus!
-                  </p>
-                </div>
-              </div>
-
-              <div className="tv-panel__badges">
-                <span className="tv-count-pill tv-count-pill--gold">
-                  {board.goldMembers.length}{' '}
-                  {board.goldMembers.length === 1 ? 'Champion' : 'Champions'} ·{' '}
-                  {board.invitedGuestSeats}{' '}
-                  {board.invitedGuestSeats === 1 ? 'Guest' : 'Guests'}
-                </span>
-                {goldTotalPages > 1 && (
-                  <span className="tv-page-pill" aria-label={`Page ${goldPage + 1} of ${goldTotalPages}`}>
-                    {goldPage + 1} / {goldTotalPages}
-                  </span>
-                )}
+        {/* RIGHT COLUMN: SINGLE UNIFIED BOARD (Guests-inviting families highlighted on top, mixed warmly together) */}
+        <section
+          className="tv-panel tv-panel--unified"
+          aria-label="Church family and invited guests live board"
+        >
+          <div className="tv-panel__head">
+            <div className="tv-panel__title-group">
+              <img
+                src="/favicon.svg"
+                alt=""
+                className="tv-panel__logo"
+                width="42"
+                height="42"
+              />
+              <div>
+                <h2 className="tv-panel__title">Celebrating Together · Seat Board</h2>
+                <p className="tv-panel__subtitle">
+                  Every church family and every invited friend makes this Christmas unforgettable!
+                </p>
               </div>
             </div>
 
-            {visibleGoldMembers.length === 0 ? (
-              <div className="tv-empty tv-empty--gold">
-                <CrownIcon size={34} />
-                <div>
-                  <strong>Who will be our FIRST Gold Champion?</strong>
-                  <p>
-                    Scan the QR code on the left, reserve your seats, and add just 1 friend to
-                    claim the #1 Gold spot live on this screen!
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className="tv-grid tv-grid--gold">
-                {visibleGoldMembers.map((member, idx) => {
-                  const globalRank = goldPage * GOLD_PAGE_SIZE + idx + 1;
-                  const isTopThree = globalRank <= 3;
-                  return (
-                    <article
-                      key={member.key}
-                      className={`tv-member-card tv-member-card--gold${
-                        isTopThree ? ' tv-member-card--top' : ''
-                      }`}
-                    >
-                      <div className="tv-member-card__main">
-                        <span className="tv-member-card__badge-icon" aria-hidden="true">
-                          {isTopThree ? '👑' : '✨'}
-                        </span>
-                        <div className="tv-member-card__text">
-                          <strong className="tv-member-card__name">{member.memberName}</strong>
-                          {member.familySeats > 0 && (
-                            <span className="tv-member-card__sub">
-                              Family: {member.familySeats}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <span className="tv-guest-pill">
-                        +{member.invitedGuestSeats}{' '}
-                        {member.invitedGuestSeats === 1 ? 'Guest' : 'Guests'}
-                      </span>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-
-          {/* RED / CRIMSON PANEL — Church Members Reserved (0 Invited Guests Yet) */}
-          <section
-            className="tv-panel tv-panel--red"
-            aria-label="Red Wall — Church members with reserved seats ready to invite a guest"
-          >
-            <div className="tv-panel__head">
-              <div className="tv-panel__title-group">
-                <span className="tv-panel__emblem tv-panel__emblem--red" aria-hidden="true">
-                  🎄
+            <div className="tv-panel__badges">
+              <span className="tv-count-pill tv-count-pill--warm">
+                {board.churchMemberCount}{' '}
+                {board.churchMemberCount === 1 ? 'Family' : 'Families'}
+              </span>
+              <span className="tv-count-pill tv-count-pill--accent">
+                +{board.invitedGuestSeats}{' '}
+                {board.invitedGuestSeats === 1 ? 'Invited Guest' : 'Invited Guests'}
+              </span>
+              {totalPages > 1 && (
+                <span
+                  className="tv-page-pill"
+                  aria-label={`Page ${wallPage + 1} of ${totalPages}`}
+                >
+                  {wallPage + 1} / {totalPages}
                 </span>
-                <div>
-                  <h2 className="tv-panel__title tv-panel__title--red">
-                    SEATS RESERVED · Invite 1 Friend to Go GOLD!
-                  </h2>
-                  <p className="tv-panel__subtitle">
-                    Thank you for reserving! Scan the QR again anytime to add 1 guest &amp; move up to GOLD ↑
-                  </p>
-                </div>
-              </div>
+              )}
+            </div>
+          </div>
 
-              <div className="tv-panel__badges">
-                <span className="tv-upgrade-pill">↑ Add 1 Guest → Turn GOLD!</span>
-                <span className="tv-count-pill tv-count-pill--red">
-                  {board.redMembers.length}{' '}
-                  {board.redMembers.length === 1 ? 'Family' : 'Families'}
-                </span>
-                {redTotalPages > 1 && (
-                  <span className="tv-page-pill" aria-label={`Page ${redPage + 1} of ${redTotalPages}`}>
-                    {redPage + 1} / {redTotalPages}
-                  </span>
-                )}
+          {visibleMembers.length === 0 ? (
+            <div className="tv-empty">
+              <img src="/favicon.svg" alt="" width="48" height="48" />
+              <div>
+                <strong>Be the first family on our Christmas Seat Board!</strong>
+                <p>
+                  Scan the QR code on the left to reserve seats for your family and any friends
+                  you’d love to bring along.
+                </p>
               </div>
             </div>
-
-            {visibleRedMembers.length === 0 ? (
-              <div className="tv-empty tv-empty--red">
-                <strong>
-                  {board.goldMembers.length > 0
-                    ? '🎉 Incredible! Every registered church family has already gone GOLD!'
-                    : 'Scan the QR code to reserve your family seats & appear live on the board!'}
-                </strong>
-              </div>
-            ) : (
-              <div className="tv-grid tv-grid--red">
-                {visibleRedMembers.map((member) => (
-                  <article key={member.key} className="tv-member-card tv-member-card--red">
-                    <div className="tv-member-card__main">
-                      <span className="tv-red-dot" aria-hidden="true" />
+          ) : (
+            <div className="tv-grid tv-grid--unified">
+              {visibleMembers.map((member) => (
+                <article
+                  key={member.key}
+                  className={`tv-member-card ${
+                    member.hasGuests ? 'tv-member-card--gold' : 'tv-member-card--red'
+                  }`}
+                >
+                  <div className="tv-member-card__main">
+                    <span
+                      className={
+                        member.hasGuests ? 'tv-member-card__dot--warm' : 'tv-red-dot'
+                      }
+                      aria-hidden="true"
+                    />
+                    <div className="tv-member-card__text">
                       <strong className="tv-member-card__name">{member.memberName}</strong>
+                      <span className="tv-member-card__sub">
+                        {member.hasGuests
+                          ? member.familySeats > 0
+                            ? `Family: ${member.familySeats}`
+                            : 'Bringing guests'
+                          : 'Church Family'}
+                      </span>
                     </div>
-                    <span className="tv-seat-pill">
-                      {member.familySeats} {member.familySeats === 1 ? 'seat' : 'seats'}
+                  </div>
+
+                  {member.hasGuests ? (
+                    <span className="tv-guest-pill">
+                      +{member.invitedGuestSeats}{' '}
+                      {member.invitedGuestSeats === 1 ? 'Guest' : 'Guests'}
                     </span>
-                  </article>
-                ))}
-              </div>
-            )}
-          </section>
-        </div>
+                  ) : (
+                    <span className="tv-seat-pill">
+                      Family: {member.familySeats}
+                    </span>
+                  )}
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
       </div>
 
-      {/* BOTTOM MARKETING PROMPT & DIRECT WELCOMED GUESTS STRIP */}
+      {/* BOTTOM ENCOURAGEMENT BANNER & WELCOMED NEW GUESTS STRIP */}
       <footer className="tv-footer">
         <div className="tv-prompt-bar" key={promptIndex}>
-          <span className="tv-prompt-bar__tag">✨ INVITE ONE</span>
-          <span className="tv-prompt-bar__text">{MARKETING_PROMPTS[promptIndex]}</span>
+          <span className="tv-prompt-bar__tag">INVITE ONE</span>
+          <span className="tv-prompt-bar__text">{ENCOURAGEMENT_PROMPTS[promptIndex]}</span>
         </div>
 
         {board.directGuests.length > 0 && (
