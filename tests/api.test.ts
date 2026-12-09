@@ -1719,6 +1719,114 @@ describe('Christmas Pocket Arcade API & Security', () => {
       deletedBy: 'Team Admin',
     });
   });
+
+  it('populates /present tvBoard with Gold vs Red member panels, auto-upgrades Red to Gold when guests are added, and leaks zero phone PII', async () => {
+    // 1. Samuel reserves 3 family seats ONLY -> should land on Red Wall
+    await request(app)
+      .post('/api/public/member-reserve')
+      .send({
+        memberName: 'Samuel Gunasegaran',
+        memberPhone: '011-2428 1872',
+        includeSelf: true,
+        memberSeats: 3,
+        souls: [],
+        clientRequestId: 'tv-test-samuel-red-1',
+      })
+      .expect(201);
+
+    // 2. Priscilla reserves 2 family seats + invites 2 guest groups (3 guest seats total) -> Gold Wall
+    await request(app)
+      .post('/api/public/member-reserve')
+      .send({
+        memberName: 'Priscilla Balakrishnan',
+        memberPhone: '011-0274 4191',
+        includeSelf: true,
+        memberSeats: 2,
+        souls: [
+          { name: 'Uncle Suresh', seats: 2, phone: '016-222 3344' },
+          { name: 'Aunty Meera', seats: 1, phone: '016-555 6677' },
+        ],
+        clientRequestId: 'tv-test-priscilla-gold-1',
+      })
+      .expect(201);
+
+    // 3. Direct guest signs up on /register (2 seats)
+    await request(app)
+      .post('/api/public/guest-signup')
+      .send({
+        guestName: 'Mr. & Mrs. Nathan',
+        guestPhone: '019-777 8899',
+        seats: 2,
+        clientRequestId: 'tv-test-direct-1',
+      })
+      .expect(201);
+
+    const firstBoardRes = await request(app).get('/api/public/crown-status').expect(200);
+    const board1 = firstBoardRes.body.tvBoard;
+    expect(board1).toMatchObject({
+      totalSeatsReserved: 10, // 3 + 2 church family + 3 invited + 2 direct
+      churchMemberSeats: 5,
+      churchMemberCount: 2,
+      invitedGuestSeats: 3,
+      invitedGuestEntries: 2,
+      directGuestSeats: 2,
+      totalGuestsCount: 5,
+    });
+    expect(board1.goldMembers).toHaveLength(1);
+    expect(board1.goldMembers[0]).toMatchObject({
+      memberName: 'Priscilla Balakrishnan',
+      familySeats: 2,
+      invitedGuestSeats: 3,
+      invitedGuestCount: 2,
+    });
+    expect(board1.redMembers).toHaveLength(1);
+    expect(board1.redMembers[0]).toMatchObject({
+      memberName: 'Samuel Gunasegaran',
+      familySeats: 3,
+    });
+    expect(board1.directGuests).toHaveLength(1);
+    expect(board1.directGuests[0]).toMatchObject({
+      name: 'Mr. & Mrs. Nathan',
+      seats: 2,
+      source: 'register',
+    });
+
+    // Privacy check: zero phone numbers in public tvBoard payload
+    const serializedBoard = JSON.stringify(board1);
+    expect(serializedBoard).not.toContain('24281872');
+    expect(serializedBoard).not.toContain('02744191');
+    expect(serializedBoard).not.toContain('7778899');
+    expect(serializedBoard).not.toContain('2223344');
+
+    // 4. Samuel returns to /reserve and invites 1 friend -> automatically upgrades from Red Wall to Gold Wall!
+    await request(app)
+      .post('/api/public/member-reserve')
+      .send({
+        memberName: 'Samuel Gunasegaran',
+        memberPhone: '011-2428 1872',
+        includeSelf: false,
+        souls: [{ name: 'Daniel (Colleague)', seats: 2, phone: '012-900 1122' }],
+        clientRequestId: 'tv-test-samuel-upgrade-gold-2',
+      })
+      .expect(201);
+
+    const secondBoardRes = await request(app).get('/api/public/crown-status').expect(200);
+    const board2 = secondBoardRes.body.tvBoard;
+    expect(board2.redMembers).toHaveLength(0);
+    expect(board2.goldMembers).toHaveLength(2);
+    // Sorted by most invited guests first (Priscilla 3, Samuel 2)
+    expect(board2.goldMembers[0]).toMatchObject({
+      memberName: 'Priscilla Balakrishnan',
+      invitedGuestSeats: 3,
+    });
+    expect(board2.goldMembers[1]).toMatchObject({
+      memberName: 'Samuel Gunasegaran',
+      familySeats: 3,
+      invitedGuestSeats: 2,
+    });
+    expect(board2.totalSeatsReserved).toBe(12);
+    expect(board2.totalGuestsCount).toBe(7);
+  });
 });
 
 

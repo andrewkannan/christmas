@@ -290,12 +290,13 @@ export function App() {
       routeMode === 'storyboard' ||
       routeMode === 'register' ||
       routeMode === 'reserve' ||
-      routeMode === 'poster'
+      routeMode === 'poster' ||
+      routeMode === 'present'
     ) {
       setMusicScene('none');
       return;
     }
-    if (routeMode === 'winners' || routeMode === 'present') {
+    if (routeMode === 'winners') {
       setMusicScene('christmas-bg');
       return;
     }
@@ -421,8 +422,8 @@ export function App() {
         Skip to main content
       </a>
 
-      {/* /register is a standalone guest invitation page — no arcade/staff navigation. */}
-      {!isGuestInviteRoute && (
+      {/* /register, /reserve, /poster, and /present own their full-bleed header/chrome. */}
+      {!isGuestInviteRoute && routeMode !== 'present' && (
       <header className="top-bar no-print">
         <a
           href={`/${window.location.search}`}
@@ -443,11 +444,9 @@ export function App() {
                 ? 'Promo Storyboard'
                 : routeMode === 'winners'
                   ? 'Church Booth · Win a Seat'
-                  : routeMode === 'present'
-                    ? 'King of Glory Crown'
-                    : routeMode === 'admin'
-                      ? 'Unified Soul & Attendance Admin'
-                      : 'Christmas Arcade'}
+                  : routeMode === 'admin'
+                    ? 'Unified Soul & Attendance Admin'
+                    : 'Christmas Arcade'}
             </span>
           </span>
         </a>
@@ -463,9 +462,7 @@ export function App() {
               <span>VIP Invite</span>
             </button>
           )}
-          {(routeMode === 'player' ||
-            routeMode === 'winners' ||
-            routeMode === 'present') && (
+          {(routeMode === 'player' || routeMode === 'winners') && (
             <button
               type="button"
               className={`icon-round-btn${soundMuted ? '' : ' icon-round-btn--music-on'}`}
@@ -573,6 +570,7 @@ export function App() {
         ) : routeMode === 'present' ? (
           <PresentCrownPage
             settings={settings}
+            onOpenReserve={() => navigateMode('reserve')}
             onOpenRegister={() => navigateMode('register')}
             onOpenAdmin={() => navigateMode('admin')}
           />

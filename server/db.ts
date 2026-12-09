@@ -58,6 +58,10 @@ import {
   type TeamMemberRecord,
   type TeamSessionUser,
   type TeamUserRole,
+  type TvBoardData,
+  type TvDirectGuestBadge,
+  type TvGoldMemberCard,
+  type TvRedMemberCard,
   type TrackedPagePath,
   type TrackEventInput,
   type VolunteerAnalyticsRow,
@@ -4008,6 +4012,181 @@ export class ArcadeDatabase {
 
     feedItems.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
+    // Build privacy-safe TV Fellowship Board data (zero phone numbers or PII)
+    const allSoulRows = this.db
+      .prepare(
+        `SELECT id, person_type, member_name, member_normalized_phone, church_zone,
+                soul_name, member_count, soul_normalized_phone, created_at
+         FROM soul_registrations
+         ORDER BY id DESC`
+      )
+      .all() as unknown as Array<{
+      id: number;
+      person_type: string;
+      member_name: string;
+      member_normalized_phone: string;
+      church_zone: string;
+      soul_name: string;
+      member_count: number;
+      soul_normalized_phone: string;
+      created_at: string;
+    }>;
+
+    const memberGroups = new Map<
+      string,
+      {
+        rawKey: string;
+        memberName: string;
+        familySeats: number;
+        invitedGuestSeats: number;
+        invitedGuestCount: number;
+        latestAt: string;
+      }
+    >();
+
+    let churchMemberSeats = 0;
+    let invitedGuestSeats = 0;
+    let invitedGuestEntries = 0;
+    let directGuestSeats = 0;
+    const directGuests: TvDirectGuestBadge[] = [];
+
+    const hashBoardKey = (raw: string): string =>
+      crypto.createHash('sha256').update(raw).digest('hex').slice(0, 12);
+
+    const upsertMember = (rawKey: string, name: string, createdAt: string) => {
+      const cleanName = name.trim() || 'Church Family';
+      const existing = memberGroups.get(rawKey);
+      if (existing) {
+        if (createdAt > existing.latestAt) {
+          existing.latestAt = createdAt;
+        }
+        if (
+          cleanName !== 'Church Family' &&
+          (existing.memberName === 'Church Family' || cleanName.length > existing.memberName.length)
+        ) {
+          existing.memberName = cleanName;
+        }
+        return existing;
+      }
+      const created = {
+        rawKey,
+        memberName: cleanName,
+        familySeats: 0,
+        invitedGuestSeats: 0,
+        invitedGuestCount: 0,
+        latestAt: createdAt,
+      };
+      memberGroups.set(rawKey, created);
+      return created;
+    };
+
+    for (const row of allSoulRows) {
+      const seats = Math.max(1, Number(row.member_count) || 1);
+      const personType = this.resolveSoulPersonType(row as unknown as PersistedSoulRegistrationRow);
+
+      if (personType === 'church_member') {
+        const rawKey =
+          row.soul_normalized_phone ||
+          row.member_normalized_phone ||
+          `name:${(row.soul_name || row.member_name).trim().toLowerCase()}`;
+        const displayName = (row.soul_name || row.member_name || '').trim();
+        const grp = upsertMember(rawKey, displayName, row.created_at);
+        grp.familySeats += seats;
+        churchMemberSeats += seats;
+      } else if (personType === 'invited_guest') {
+        const rawKey =
+          row.member_normalized_phone ||
+          `name:${(row.member_name || 'Church Member').trim().toLowerCase()}`;
+        const displayName = (row.member_name || '').trim();
+        const grp = upsertMember(rawKey, displayName, row.created_at);
+        grp.invitedGuestSeats += seats;
+        grp.invitedGuestCount += 1;
+        invitedGuestSeats += seats;
+        invitedGuestEntries += 1;
+      } else {
+        directGuestSeats += seats;
+        directGuests.push({
+          id: `reg-${row.id}`,
+          name: (row.soul_name || row.member_name || 'Guest').trim(),
+          seats,
+          source: 'register',
+          createdAt: row.created_at,
+        });
+      }
+    }
+
+    const arcadeGuestCount = countArcadeLeads ? arcadeLeadsCount : 0;
+    if (countArcadeLeads) {
+      const tvLeadRows = this.db
+        .prepare('SELECT id, name, created_at FROM leads ORDER BY id DESC LIMIT 30')
+        .all() as Array<{ id: number; name: string; created_at: string }>;
+      for (const l of tvLeadRows) {
+        directGuests.push({
+          id: `arcade-${l.id}`,
+          name: (l.name || 'Arcade Guest').trim(),
+          seats: 1,
+          source: 'arcade',
+          createdAt: l.created_at,
+        });
+      }
+    }
+
+    directGuests.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+    const goldMembers: TvGoldMemberCard[] = [];
+    const redMembers: TvRedMemberCard[] = [];
+
+    for (const grp of memberGroups.values()) {
+      const safeKey = hashBoardKey(grp.rawKey);
+      if (grp.invitedGuestSeats > 0) {
+        goldMembers.push({
+          key: safeKey,
+          memberName: grp.memberName,
+          familySeats: grp.familySeats,
+          invitedGuestSeats: grp.invitedGuestSeats,
+          invitedGuestCount: grp.invitedGuestCount,
+          latestAt: grp.latestAt,
+        });
+      } else if (grp.familySeats > 0) {
+        redMembers.push({
+          key: safeKey,
+          memberName: grp.memberName,
+          familySeats: grp.familySeats,
+          latestAt: grp.latestAt,
+        });
+      }
+    }
+
+    goldMembers.sort(
+      (a, b) =>
+        b.invitedGuestSeats - a.invitedGuestSeats ||
+        b.latestAt.localeCompare(a.latestAt) ||
+        a.memberName.localeCompare(b.memberName)
+    );
+    redMembers.sort(
+      (a, b) =>
+        b.latestAt.localeCompare(a.latestAt) ||
+        b.familySeats - a.familySeats ||
+        a.memberName.localeCompare(b.memberName)
+    );
+
+    const totalGuestsCount = invitedGuestSeats + directGuestSeats + arcadeGuestCount;
+    const totalSeatsReserved = churchMemberSeats + totalGuestsCount;
+
+    const tvBoard: TvBoardData = {
+      totalSeatsReserved,
+      churchMemberSeats,
+      churchMemberCount: goldMembers.length + redMembers.length,
+      invitedGuestSeats,
+      invitedGuestEntries,
+      directGuestSeats,
+      arcadeGuestCount,
+      totalGuestsCount,
+      goldMembers,
+      redMembers,
+      directGuests: directGuests.slice(0, 40),
+    };
+
     return {
       targetSouls,
       countArcadeLeads,
@@ -4020,6 +4199,7 @@ export class ArcadeDatabase {
       churchZones,
       zoneLeaderboard,
       recentRegistrations: feedItems.slice(0, 15),
+      tvBoard,
     };
   }
 

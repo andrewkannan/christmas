@@ -602,10 +602,10 @@ test('/register, /present, and /admin flow: guest signs up from the invitation c
     await expect(page.getByLabel('Your name')).toBeFocused();
   }
 
-  // 3. Open /present big-screen King of Glory Christmas Crown visualizer
+  // 3. Open /present big-screen Fellowship Hall TV Live Board
   await page.goto('/present');
   await expect(
-    page.getByRole('heading', { name: 'Crown the King of Glory with Souls' })
+    page.getByRole('heading', { name: 'Jesus, the King of Glory' })
   ).toBeVisible();
   await expect(page.getByText('Mr. & Mrs. Rajan').first()).toBeVisible();
 

@@ -839,6 +839,44 @@ export interface CrownFeedItem {
   createdAt: string;
 }
 
+export interface TvGoldMemberCard {
+  key: string;
+  memberName: string;
+  familySeats: number;
+  invitedGuestSeats: number;
+  invitedGuestCount: number;
+  latestAt: string;
+}
+
+export interface TvRedMemberCard {
+  key: string;
+  memberName: string;
+  familySeats: number;
+  latestAt: string;
+}
+
+export interface TvDirectGuestBadge {
+  id: string;
+  name: string;
+  seats: number;
+  source: 'register' | 'arcade';
+  createdAt: string;
+}
+
+export interface TvBoardData {
+  totalSeatsReserved: number;
+  churchMemberSeats: number;
+  churchMemberCount: number;
+  invitedGuestSeats: number;
+  invitedGuestEntries: number;
+  directGuestSeats: number;
+  arcadeGuestCount: number;
+  totalGuestsCount: number;
+  goldMembers: TvGoldMemberCard[];
+  redMembers: TvRedMemberCard[];
+  directGuests: TvDirectGuestBadge[];
+}
+
 export interface CrownStatusResponse {
   targetSouls: number;
   countArcadeLeads: boolean;
@@ -851,6 +889,7 @@ export interface CrownStatusResponse {
   churchZones: string[];
   zoneLeaderboard: CrownZoneStat[];
   recentRegistrations: CrownFeedItem[];
+  tvBoard: TvBoardData;
 }
 
 export interface CrownSettingsPatchInput {
