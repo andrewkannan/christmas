@@ -4916,7 +4916,7 @@ export class ArcadeDatabase {
       dayDate: '2026-12-17',
       dayLabel: 'Thursday · 17 Dec',
       location: 'Aeon Bukit Indah',
-      timeLabel: '7:00 PM',
+      timeLabel: '7:45 PM',
       leaderName: 'Jesse',
       sortOrder: 2,
       roster: [{ name: 'Jesse' }],
@@ -5045,6 +5045,10 @@ export class ArcadeDatabase {
           slot.sort_order === 1 &&
           slot.location === 'Tasek' &&
           slot.time_label === '7:30 PM') ||
+        (slot.day_date === '2026-12-17' &&
+          slot.sort_order === 2 &&
+          slot.location.toLowerCase().includes('bukit indah') &&
+          slot.time_label === '7:00 PM') ||
         (slot.day_date === '2026-12-20' &&
           slot.sort_order === 1 &&
           slot.location === 'Tasek' &&

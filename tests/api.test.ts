@@ -1920,7 +1920,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
     });
     expect(aeon).toMatchObject({
       dayLabel: 'Thursday · 17 Dec',
-      timeLabel: '7:00 PM',
+      timeLabel: '7:45 PM',
       leaderName: 'Jesse',
       volunteerCount: 1,
     });
