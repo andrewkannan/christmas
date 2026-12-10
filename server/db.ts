@@ -584,10 +584,19 @@ export class ArcadeDatabase {
       if (snapEvangSlots.length === 0) {
         this.seedDefaultEvangelismSlots();
       }
-      const { changed: upgraded, deletedSlotIds } = this.upgradeEvangelismDec14To18Roster();
+      const {
+        changed: upgraded,
+        deletedSlotIds,
+        deletedSignupIds,
+      } = this.upgradeEvangelismDec14To18Roster();
       if (deletedSlotIds.length > 0 && adapter.deleteEvangelismSlot) {
         for (const delId of deletedSlotIds) {
           await adapter.deleteEvangelismSlot(delId);
+        }
+      }
+      if (deletedSignupIds.length > 0 && adapter.deleteEvangelismSignup) {
+        for (const delId of deletedSignupIds) {
+          await adapter.deleteEvangelismSignup(delId);
         }
       }
       if (snapEvangSlots.length === 0 || upgraded) {
@@ -4841,7 +4850,7 @@ export class ArcadeDatabase {
       roster: [
         { name: 'David Prakash' },
         { name: 'Andrew', note: '7:45pm' },
-        { name: 'Keshwin', note: '7:45pm' },
+        { name: 'Keshwin Logaraja', note: '7:45pm' },
       ],
     },
     {
@@ -4863,7 +4872,7 @@ export class ArcadeDatabase {
       roster: [
         { name: 'Jesse' },
         { name: 'Andrew', note: '7:45pm' },
-        { name: 'Keshwin', note: '7:45pm' },
+        { name: 'Keshwin Logaraja', note: '7:45pm' },
       ],
     },
     {
@@ -4891,7 +4900,7 @@ export class ArcadeDatabase {
       roster: [
         { name: 'Timothy' },
         { name: 'Andrew', note: '7:45pm' },
-        { name: 'Keshwin', note: '7:45pm' },
+        { name: 'Keshwin Logaraja', note: '7:45pm' },
       ],
     },
     {
@@ -4910,7 +4919,7 @@ export class ArcadeDatabase {
       timeLabel: '8:00 PM',
       leaderName: 'Andrew',
       sortOrder: 1,
-      roster: [{ name: 'Andrew' }, { name: 'Keshwin' }],
+      roster: [{ name: 'Andrew' }, { name: 'Keshwin Logaraja' }],
     },
     {
       dayDate: '2026-12-17',
@@ -4946,7 +4955,7 @@ export class ArcadeDatabase {
       timeLabel: '7:45 PM',
       leaderName: 'Andrew',
       sortOrder: 1,
-      roster: [{ name: 'Andrew' }, { name: 'Keshwin' }],
+      roster: [{ name: 'Andrew' }, { name: 'Keshwin Logaraja' }],
     },
     {
       dayDate: '2026-12-21',
@@ -4955,7 +4964,7 @@ export class ArcadeDatabase {
       timeLabel: '7:45 PM',
       leaderName: 'Andrew',
       sortOrder: 1,
-      roster: [{ name: 'Andrew' }, { name: 'Keshwin' }],
+      roster: [{ name: 'Andrew' }, { name: 'Keshwin Logaraja' }],
     },
   ];
 
@@ -4981,10 +4990,79 @@ export class ArcadeDatabase {
    * to the confirmed locations/times/leaders and ensures initial team roster members exist.
    * Never overwrites future manual edits once migrated.
    */
-  private upgradeEvangelismDec14To18Roster(): { changed: boolean; deletedSlotIds: number[] } {
+  private upgradeEvangelismDec14To18Roster(): {
+    changed: boolean;
+    deletedSlotIds: number[];
+    deletedSignupIds: number[];
+  } {
     let changed = false;
     const deletedSlotIds: number[] = [];
+    const deletedSignupIds: number[] = [];
     const createdAt = new Date(this.now()).toISOString();
+
+    // Merge duplicate "Keshwin" + "Keshwin Logaraja" entries per slot, always keeping "Keshwin Logaraja"
+    const shortKeshwinRows = this.db
+      .prepare(
+        "SELECT * FROM evangelism_signups WHERE LOWER(TRIM(volunteer_name)) = 'keshwin' ORDER BY id ASC"
+      )
+      .all() as unknown as PersistedEvangelismSignupRow[];
+    for (const kRow of shortKeshwinRows) {
+      const fullRow = this.db
+        .prepare(
+          `SELECT * FROM evangelism_signups
+           WHERE slot_id = ? AND id != ?
+             AND LOWER(TRIM(volunteer_name)) LIKE 'keshwin%logaraja%'
+           ORDER BY CASE WHEN normalized_phone NOT LIKE 'roster:%' THEN 0 ELSE 1 END, id ASC
+           LIMIT 1`
+        )
+        .get(kRow.slot_id, kRow.id) as PersistedEvangelismSignupRow | undefined;
+
+      if (fullRow) {
+        // Delete short duplicate first so UNIQUE(slot_id, normalized_phone) never collides if copying phone
+        this.db.prepare('DELETE FROM evangelism_signups WHERE id = ?').run(kRow.id);
+        deletedSignupIds.push(kRow.id);
+
+        const nextNote =
+          fullRow.notes && fullRow.notes.trim() ? fullRow.notes : (kRow.notes || '').trim();
+        const shouldCopyContact =
+          fullRow.normalized_phone.startsWith('roster:') &&
+          !kRow.normalized_phone.startsWith('roster:');
+        if (shouldCopyContact) {
+          this.db
+            .prepare(
+              `UPDATE evangelism_signups
+               SET phone = ?, normalized_phone = ?, needs_transport = ?,
+                   transport_mode = ?, pickup_area = ?, notes = ?
+               WHERE id = ?`
+            )
+            .run(
+              kRow.phone,
+              kRow.normalized_phone,
+              kRow.needs_transport ? 1 : 0,
+              kRow.transport_mode || 'own',
+              kRow.pickup_area || '',
+              nextNote,
+              fullRow.id
+            );
+        } else if (nextNote !== (fullRow.notes || '')) {
+          this.db
+            .prepare('UPDATE evangelism_signups SET notes = ? WHERE id = ?')
+            .run(nextNote, fullRow.id);
+        }
+        changed = true;
+      } else {
+        const nextPhone =
+          kRow.normalized_phone === 'roster:keshwin'
+            ? 'roster:keshwin-logaraja'
+            : kRow.normalized_phone;
+        this.db
+          .prepare(
+            "UPDATE evangelism_signups SET volunteer_name = 'Keshwin Logaraja', normalized_phone = ? WHERE id = ?"
+          )
+          .run(nextPhone, kRow.id);
+        changed = true;
+      }
+    }
 
     // Remove retired Dec 22 & Dec 23 placeholder slots from existing live DBs
     const retiredRows = this.db
@@ -5083,7 +5161,7 @@ export class ArcadeDatabase {
       }
     }
 
-    return { changed, deletedSlotIds };
+    return { changed, deletedSlotIds, deletedSignupIds };
   }
 
   listPublicEvangelismSlots(): EvangelismSlotPublic[] {

@@ -1846,7 +1846,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
       timeLabel: '7:45 PM',
       leaderName: 'Andrew',
       volunteerCount: 2,
-      members: [{ name: 'Andrew' }, { name: 'Keshwin' }],
+      members: [{ name: 'Andrew' }, { name: 'Keshwin Logaraja' }],
     });
     const monday21Slot = slotsRes.body.slots.find(
       (s: { dayDate: string }) => s.dayDate === '2026-12-21'
@@ -1857,7 +1857,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
       timeLabel: '7:45 PM',
       leaderName: 'Andrew',
       volunteerCount: 2,
-      members: [{ name: 'Andrew' }, { name: 'Keshwin' }],
+      members: [{ name: 'Andrew' }, { name: 'Keshwin Logaraja' }],
     });
     const tampoi = slotsRes.body.slots.find(
       (s: { dayDate: string; location: string }) => s.dayDate === '2026-12-14' && s.location === 'Tampoi'
@@ -1885,7 +1885,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
       members: [
         { name: 'David Prakash' },
         { name: 'Andrew', note: '7:45pm' },
-        { name: 'Keshwin', note: '7:45pm' },
+        { name: 'Keshwin Logaraja', note: '7:45pm' },
       ],
     });
     expect(larkin).toMatchObject({
@@ -2024,6 +2024,125 @@ describe('Christmas Pocket Arcade API & Security', () => {
     await adminAgent
       .delete(`/api/team/evangelism/slots/${created.body.slot.id}`)
       .expect(200);
+  });
+
+  it('merges duplicate Keshwin and Keshwin Logaraja evangelism entries while keeping Keshwin Logaraja', async () => {
+    const deletedSignupIds: number[] = [];
+    const upsertedSignups: Array<{ id: number; volunteer_name: string; normalized_phone: string; notes: string }> = [];
+
+    const mockAdapter = {
+      loadSnapshot: async () => ({
+        settings: null,
+        leads: [],
+        events: [],
+        runs: [],
+        teamUsers: [],
+        boothWinners: [],
+        soulRegistrations: [],
+        memberDirectory: [],
+        pageVisits: [],
+        deletedBackups: [],
+        evangelismSlots: [
+          {
+            id: 1,
+            day_date: '2026-12-14',
+            day_label: 'Monday · 14 Dec',
+            location: 'Tampoi',
+            time_label: '7:00 PM',
+            leader_name: 'David Prakash',
+            sort_order: 1,
+            is_active: 1,
+            created_at: '2026-12-09T00:00:00.000Z',
+          },
+          {
+            id: 2,
+            day_date: '2026-12-17',
+            day_label: 'Thursday · 17 Dec',
+            location: 'Tasek',
+            time_label: '8:00 PM',
+            leader_name: 'Andrew',
+            sort_order: 1,
+            is_active: 1,
+            created_at: '2026-12-09T00:00:00.000Z',
+          },
+        ],
+        evangelismSignups: [
+          {
+            id: 10,
+            slot_id: 1,
+            volunteer_name: 'Keshwin',
+            phone: '',
+            normalized_phone: 'roster:keshwin',
+            needs_transport: 0,
+            transport_mode: 'own',
+            pickup_area: '',
+            notes: '7:45pm',
+            created_at: '2026-12-09T00:00:00.000Z',
+          },
+          {
+            id: 11,
+            slot_id: 1,
+            volunteer_name: 'Keshwin Logaraja',
+            phone: '012-345 6789',
+            normalized_phone: '60123456789',
+            needs_transport: 0,
+            transport_mode: 'own',
+            pickup_area: '',
+            notes: '',
+            created_at: '2026-12-10T00:00:00.000Z',
+          },
+          {
+            id: 12,
+            slot_id: 2,
+            volunteer_name: 'Keshwin',
+            phone: '',
+            normalized_phone: 'roster:keshwin',
+            needs_transport: 0,
+            transport_mode: 'own',
+            pickup_area: '',
+            notes: '',
+            created_at: '2026-12-09T00:00:00.000Z',
+          },
+        ],
+      }),
+      upsertSettings: async () => {},
+      upsertLead: async () => {},
+      insertAnalyticsEvent: async () => {},
+      upsertBoothClaim: async () => {},
+      upsertRegistration: async () => {},
+      deleteEvangelismSignup: async (id: number) => {
+        deletedSignupIds.push(id);
+      },
+      upsertEvangelismSlot: async () => {},
+      upsertEvangelismSignup: async (row: {
+        id: number;
+        volunteer_name: string;
+        normalized_phone: string;
+        notes: string;
+      }) => {
+        upsertedSignups.push(row);
+      },
+      linkVisitorToLead: async () => {},
+    };
+
+    await db.attachRemoteAdapter(mockAdapter as never);
+
+    expect(deletedSignupIds).toEqual([10]);
+    const slots = db.listPublicEvangelismSlots();
+    const tampoi = slots.find((s) => s.id === 1);
+    const tasek = slots.find((s) => s.id === 2);
+
+    expect(tampoi?.members).toEqual([{ name: 'Keshwin Logaraja', note: '7:45pm' }]);
+    expect(tasek?.members).toEqual([{ name: 'Keshwin Logaraja' }]);
+    expect(upsertedSignups.find((r) => r.id === 11)).toMatchObject({
+      volunteer_name: 'Keshwin Logaraja',
+      normalized_phone: '60123456789',
+      notes: '7:45pm',
+    });
+    expect(upsertedSignups.find((r) => r.id === 12)).toMatchObject({
+      volunteer_name: 'Keshwin Logaraja',
+      normalized_phone: 'roster:keshwin-logaraja',
+    });
   });
 });
 
