@@ -375,7 +375,9 @@ export function AdminEvangelismPanel({ isAdminUser }: AdminEvangelismPanelProps)
                           <li key={vol.id} className="admin-evang-vol-row">
                             <div className="admin-evang-vol-info">
                               <strong>{vol.volunteerName}</strong>{' '}
-                              <span className="muted-text">({vol.phone})</span>
+                              <span className="muted-text">
+                                {vol.phone ? `(${vol.phone})` : '(Team Roster)'}
+                              </span>
                               {vol.transportMode === 'need_ride' && (
                                 <span className="admin-evang-ride-badge admin-evang-ride-badge--need">
                                   🙋 Needs Ride{vol.pickupArea ? ` · ${vol.pickupArea}` : ''}
@@ -391,14 +393,16 @@ export function AdminEvangelismPanel({ isAdminUser }: AdminEvangelismPanelProps)
                               )}
                             </div>
                             <div className="admin-evang-vol-actions">
-                              <a
-                                href={vol.whatsappUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="btn btn--subtle btn--sm"
-                              >
-                                WhatsApp
-                              </a>
+                              {vol.whatsappUrl && (
+                                <a
+                                  href={vol.whatsappUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="btn btn--subtle btn--sm"
+                                >
+                                  WhatsApp
+                                </a>
+                              )}
                               {isAdminUser && (
                                 <button
                                   type="button"

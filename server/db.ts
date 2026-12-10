@@ -28,6 +28,7 @@ import {
   type CrownZoneStat,
   type DeletedRecordBackup,
   type EvangelismAdminResponse,
+  type EvangelismMemberBadge,
   type EvangelismSignupInput,
   type EvangelismSignupRecord,
   type EvangelismSignupResult,
@@ -578,15 +579,27 @@ export class ArcadeDatabase {
         throw err;
       }
 
-      // If upgrading an existing Postgres DB that had no evangelism slots yet, seed defaults & sync up
+      // If upgrading an existing Postgres DB that had no evangelism slots yet, seed defaults & sync up.
+      // Also apply the idempotent Dec 14–18 confirmed schedule & team roster upgrade if still on v1 TBC placeholders.
       if (snapEvangSlots.length === 0) {
         this.seedDefaultEvangelismSlots();
+      }
+      const upgraded = this.upgradeEvangelismDec14To18Roster();
+      if (snapEvangSlots.length === 0 || upgraded) {
         if (adapter.upsertEvangelismSlot) {
-          const seeded = this.db
+          const syncedSlots = this.db
             .prepare('SELECT * FROM evangelism_slots ORDER BY id ASC')
             .all() as unknown as PersistedEvangelismSlotRow[];
-          for (const row of seeded) {
+          for (const row of syncedSlots) {
             await adapter.upsertEvangelismSlot(row);
+          }
+        }
+        if (adapter.upsertEvangelismSignup) {
+          const syncedSignups = this.db
+            .prepare('SELECT * FROM evangelism_signups ORDER BY id ASC')
+            .all() as unknown as PersistedEvangelismSignupRow[];
+          for (const row of syncedSignups) {
+            await adapter.upsertEvangelismSignup(row);
           }
         }
       }
@@ -1078,6 +1091,7 @@ export class ArcadeDatabase {
     }
 
     this.seedDefaultEvangelismSlots();
+    this.upgradeEvangelismDec14To18Roster();
 
     const soulCols = this.db.prepare('PRAGMA table_info(soul_registrations)').all() as Array<{ name: string }>;
     if (!soulCols.some((c) => c.name === 'person_type')) {
@@ -4803,35 +4817,166 @@ export class ArcadeDatabase {
   // Christmas Evangelism (/evangelism) — Slots & Volunteer Multi-Select Sign-Up
   // =========================================================================
 
+  private static readonly CONFIRMED_EVANGELISM_SCHEDULE: ReadonlyArray<{
+    dayDate: string;
+    dayLabel: string;
+    location: string;
+    timeLabel: string;
+    leaderName: string;
+    sortOrder: number;
+    roster: ReadonlyArray<{ name: string; note?: string }>;
+  }> = [
+    {
+      dayDate: '2026-12-14',
+      dayLabel: 'Monday · 14 Dec',
+      location: 'Tampoi',
+      timeLabel: '7:00 PM',
+      leaderName: 'David Prakash',
+      sortOrder: 1,
+      roster: [
+        { name: 'David Prakash' },
+        { name: 'Andrew', note: '7:45pm' },
+        { name: 'Keshwin', note: '7:45pm' },
+      ],
+    },
+    {
+      dayDate: '2026-12-14',
+      dayLabel: 'Monday · 14 Dec',
+      location: 'Larkin Flats',
+      timeLabel: '6:00 PM',
+      leaderName: 'Jesse',
+      sortOrder: 2,
+      roster: [{ name: 'Jesse' }],
+    },
+    {
+      dayDate: '2026-12-15',
+      dayLabel: 'Tuesday · 15 Dec',
+      location: 'Ebi Shop, Selesa Jaya',
+      timeLabel: '7:30 PM',
+      leaderName: 'Jesse',
+      sortOrder: 1,
+      roster: [
+        { name: 'Jesse' },
+        { name: 'Andrew', note: '7:45pm' },
+        { name: 'Keshwin', note: '7:45pm' },
+      ],
+    },
+    {
+      dayDate: '2026-12-15',
+      dayLabel: 'Tuesday · 15 Dec',
+      location: 'Beletime',
+      timeLabel: '7:00 PM',
+      leaderName: 'Hannah G',
+      sortOrder: 2,
+      roster: [
+        { name: 'Hannah G' },
+        { name: 'Raveena' },
+        { name: 'Rebecca' },
+        { name: 'Jayden' },
+        { name: 'Michelle K' },
+      ],
+    },
+    {
+      dayDate: '2026-12-16',
+      dayLabel: 'Wednesday · 16 Dec',
+      location: 'Sutera',
+      timeLabel: '7:30 PM',
+      leaderName: 'Timothy',
+      sortOrder: 1,
+      roster: [
+        { name: 'Timothy' },
+        { name: 'Andrew', note: '7:45pm' },
+        { name: 'Keshwin', note: '7:45pm' },
+      ],
+    },
+    {
+      dayDate: '2026-12-16',
+      dayLabel: 'Wednesday · 16 Dec',
+      location: 'Tampoi',
+      timeLabel: '7:30 PM',
+      leaderName: 'David Prakash',
+      sortOrder: 2,
+      roster: [{ name: 'David Prakash' }],
+    },
+    {
+      dayDate: '2026-12-17',
+      dayLabel: 'Thursday · 17 Dec',
+      location: 'Tasek',
+      timeLabel: '8:00 PM',
+      leaderName: 'Andrew',
+      sortOrder: 1,
+      roster: [{ name: 'Andrew' }, { name: 'Keshwin' }],
+    },
+    {
+      dayDate: '2026-12-17',
+      dayLabel: 'Thursday · 17 Dec',
+      location: 'Aeon Bukit Indah',
+      timeLabel: '7:00 PM',
+      leaderName: 'Jesse',
+      sortOrder: 2,
+      roster: [{ name: 'Jesse' }],
+    },
+    {
+      dayDate: '2026-12-18',
+      dayLabel: 'Friday · 18 Dec',
+      location: 'Tampoi',
+      timeLabel: '8:00 PM',
+      leaderName: 'David Prakash',
+      sortOrder: 1,
+      roster: [{ name: 'David Prakash' }],
+    },
+    {
+      dayDate: '2026-12-18',
+      dayLabel: 'Friday · 18 Dec',
+      location: 'Tasek',
+      timeLabel: '8:30 PM',
+      leaderName: 'Andrew',
+      sortOrder: 2,
+      roster: [{ name: 'Andrew' }],
+    },
+    {
+      dayDate: '2026-12-20',
+      dayLabel: 'Sunday Night · 20 Dec',
+      location: 'Location TBC',
+      timeLabel: '7:30 PM',
+      leaderName: 'Leader TBC',
+      sortOrder: 1,
+      roster: [],
+    },
+    {
+      dayDate: '2026-12-21',
+      dayLabel: 'Monday · 21 Dec',
+      location: 'Location TBC',
+      timeLabel: '7:30 PM',
+      leaderName: 'Leader TBC',
+      sortOrder: 1,
+      roster: [],
+    },
+    {
+      dayDate: '2026-12-22',
+      dayLabel: 'Tuesday · 22 Dec',
+      location: 'Location TBC',
+      timeLabel: '7:30 PM',
+      leaderName: 'Leader TBC',
+      sortOrder: 1,
+      roster: [],
+    },
+    {
+      dayDate: '2026-12-23',
+      dayLabel: 'Wednesday · 23 Dec',
+      location: 'Location TBC',
+      timeLabel: '7:30 PM',
+      leaderName: 'Leader TBC',
+      sortOrder: 1,
+      roster: [],
+    },
+  ];
+
   private seedDefaultEvangelismSlots(): void {
     const existingCount = (
       this.db.prepare('SELECT COUNT(*) AS cnt FROM evangelism_slots').get() as { cnt: number }
     ).cnt;
     if (existingCount > 0) return;
-
-    const defaults: Array<{
-      dayDate: string;
-      dayLabel: string;
-      location: string;
-      timeLabel: string;
-      leaderName: string;
-      sortOrder: number;
-    }> = [
-      { dayDate: '2026-12-14', dayLabel: 'Monday · 14 Dec', location: 'Tampoi', timeLabel: '7:00 PM', leaderName: 'David Prakash', sortOrder: 1 },
-      { dayDate: '2026-12-14', dayLabel: 'Monday · 14 Dec', location: 'Location 2 (TBC)', timeLabel: '7:30 PM', leaderName: 'Leader TBC', sortOrder: 2 },
-      { dayDate: '2026-12-15', dayLabel: 'Tuesday · 15 Dec', location: 'Ebi Shop, Selesa Jaya', timeLabel: '7:30 PM', leaderName: 'Jesse', sortOrder: 1 },
-      { dayDate: '2026-12-15', dayLabel: 'Tuesday · 15 Dec', location: 'Location 2 (TBC)', timeLabel: '7:30 PM', leaderName: 'Leader TBC', sortOrder: 2 },
-      { dayDate: '2026-12-16', dayLabel: 'Wednesday · 16 Dec', location: 'Location 1 (TBC)', timeLabel: '7:30 PM', leaderName: 'Leader TBC', sortOrder: 1 },
-      { dayDate: '2026-12-16', dayLabel: 'Wednesday · 16 Dec', location: 'Location 2 (TBC)', timeLabel: '7:30 PM', leaderName: 'Leader TBC', sortOrder: 2 },
-      { dayDate: '2026-12-17', dayLabel: 'Thursday · 17 Dec', location: 'Tasek', timeLabel: '7:30 PM', leaderName: 'Andrew', sortOrder: 1 },
-      { dayDate: '2026-12-17', dayLabel: 'Thursday · 17 Dec', location: 'Location 2 (TBC)', timeLabel: '7:30 PM', leaderName: 'Leader TBC', sortOrder: 2 },
-      { dayDate: '2026-12-18', dayLabel: 'Friday · 18 Dec', location: 'Location 1 (TBC)', timeLabel: '7:30 PM', leaderName: 'Leader TBC', sortOrder: 1 },
-      { dayDate: '2026-12-18', dayLabel: 'Friday · 18 Dec', location: 'Location 2 (TBC)', timeLabel: '7:30 PM', leaderName: 'Leader TBC', sortOrder: 2 },
-      { dayDate: '2026-12-20', dayLabel: 'Sunday Night · 20 Dec', location: 'Location TBC', timeLabel: '7:30 PM', leaderName: 'Leader TBC', sortOrder: 1 },
-      { dayDate: '2026-12-21', dayLabel: 'Monday · 21 Dec', location: 'Location TBC', timeLabel: '7:30 PM', leaderName: 'Leader TBC', sortOrder: 1 },
-      { dayDate: '2026-12-22', dayLabel: 'Tuesday · 22 Dec', location: 'Location TBC', timeLabel: '7:30 PM', leaderName: 'Leader TBC', sortOrder: 1 },
-      { dayDate: '2026-12-23', dayLabel: 'Wednesday · 23 Dec', location: 'Location TBC', timeLabel: '7:30 PM', leaderName: 'Leader TBC', sortOrder: 1 },
-    ];
 
     const createdAt = new Date(this.now()).toISOString();
     const stmt = this.db.prepare(
@@ -4839,34 +4984,135 @@ export class ArcadeDatabase {
          day_date, day_label, location, time_label, leader_name, sort_order, is_active, created_at
        ) VALUES (?, ?, ?, ?, ?, ?, 1, ?)`
     );
-    for (const d of defaults) {
+    for (const d of ArcadeDatabase.CONFIRMED_EVANGELISM_SCHEDULE) {
       stmt.run(d.dayDate, d.dayLabel, d.location, d.timeLabel, d.leaderName, d.sortOrder, createdAt);
     }
   }
 
-  listPublicEvangelismSlots(): EvangelismSlotPublic[] {
-    const rows = this.db
-      .prepare(
-        `SELECT s.*, COUNT(g.id) AS volunteer_count
-         FROM evangelism_slots s
-         LEFT JOIN evangelism_signups g ON g.slot_id = s.id
-         WHERE s.is_active = 1
-         GROUP BY s.id
-         ORDER BY s.day_date ASC, s.sort_order ASC, s.id ASC`
-      )
-      .all() as unknown as Array<PersistedEvangelismSlotRow & { volunteer_count: number }>;
+  /**
+   * Idempotently upgrades existing v1 TBC placeholder slots (Mon 14–Fri 18 Dec)
+   * to the confirmed locations/times/leaders and ensures initial team roster members exist.
+   * Never overwrites future manual edits once migrated.
+   */
+  private upgradeEvangelismDec14To18Roster(): boolean {
+    let changed = false;
+    const createdAt = new Date(this.now()).toISOString();
+    const findSlot = this.db.prepare(
+      'SELECT * FROM evangelism_slots WHERE day_date = ? AND sort_order = ? LIMIT 1'
+    );
+    const updateSlot = this.db.prepare(
+      'UPDATE evangelism_slots SET location = ?, time_label = ?, leader_name = ? WHERE id = ?'
+    );
+    const findMemberByPhone = this.db.prepare(
+      'SELECT id FROM evangelism_signups WHERE slot_id = ? AND normalized_phone = ?'
+    );
+    const findMemberByName = this.db.prepare(
+      'SELECT id FROM evangelism_signups WHERE slot_id = ? AND LOWER(volunteer_name) = LOWER(?)'
+    );
+    const insertRosterMember = this.db.prepare(
+      `INSERT INTO evangelism_signups (
+         slot_id, volunteer_name, phone, normalized_phone,
+         needs_transport, transport_mode, pickup_area, notes, created_at
+       ) VALUES (?, ?, '', ?, 0, 'own', '', ?, ?)`
+    );
 
-    return rows.map((r) => ({
-      id: r.id,
-      dayDate: r.day_date,
-      dayLabel: r.day_label,
-      location: r.location,
-      timeLabel: r.time_label,
-      leaderName: r.leader_name,
-      sortOrder: Number(r.sort_order) || 0,
-      isActive: Boolean(r.is_active),
-      volunteerCount: Number(r.volunteer_count) || 0,
-    }));
+    const hasRosterAlready = (
+      this.db
+        .prepare("SELECT COUNT(*) AS cnt FROM evangelism_signups WHERE normalized_phone LIKE 'roster:%'")
+        .get() as { cnt: number }
+    ).cnt;
+
+    for (const item of ArcadeDatabase.CONFIRMED_EVANGELISM_SCHEDULE) {
+      if (item.roster.length === 0) continue;
+      const slot = findSlot.get(item.dayDate, item.sortOrder) as
+        | PersistedEvangelismSlotRow
+        | undefined;
+      if (!slot) continue;
+
+      const isOldPlaceholder =
+        slot.location.toLowerCase().includes('tbc') ||
+        (slot.day_date === '2026-12-17' &&
+          slot.sort_order === 1 &&
+          slot.location === 'Tasek' &&
+          slot.time_label === '7:30 PM');
+
+      if (isOldPlaceholder) {
+        updateSlot.run(item.location, item.timeLabel, item.leaderName, slot.id);
+        changed = true;
+      }
+
+      // Only seed initial roster rows once (if no roster rows exist yet) so admin deletions stick
+      if (hasRosterAlready === 0) {
+        for (const member of item.roster) {
+          const slug = member.name
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-|-$/g, '');
+          const rosterPhone = `roster:${slug}`;
+          const existsPhone = findMemberByPhone.get(slot.id, rosterPhone);
+          const existsName = findMemberByName.get(slot.id, member.name);
+          if (!existsPhone && !existsName) {
+            insertRosterMember.run(
+              slot.id,
+              member.name,
+              rosterPhone,
+              member.note || '',
+              createdAt
+            );
+            changed = true;
+          }
+        }
+      }
+    }
+
+    return changed;
+  }
+
+  listPublicEvangelismSlots(): EvangelismSlotPublic[] {
+    const slotRows = this.db
+      .prepare(
+        `SELECT * FROM evangelism_slots
+         WHERE is_active = 1
+         ORDER BY day_date ASC, sort_order ASC, id ASC`
+      )
+      .all() as unknown as PersistedEvangelismSlotRow[];
+
+    const signupRows = this.db
+      .prepare(
+        `SELECT slot_id, volunteer_name, notes
+         FROM evangelism_signups
+         ORDER BY id ASC`
+      )
+      .all() as Array<{ slot_id: number; volunteer_name: string; notes: string }>;
+
+    const membersBySlot = new Map<number, EvangelismMemberBadge[]>();
+    for (const r of signupRows) {
+      const cleanName = (r.volunteer_name || '').trim();
+      if (!cleanName) continue;
+      const cleanNote = (r.notes || '').trim();
+      const badge: EvangelismMemberBadge = cleanNote
+        ? { name: cleanName, note: cleanNote }
+        : { name: cleanName };
+      const list = membersBySlot.get(r.slot_id) ?? [];
+      list.push(badge);
+      membersBySlot.set(r.slot_id, list);
+    }
+
+    return slotRows.map((r) => {
+      const members = membersBySlot.get(r.id) ?? [];
+      return {
+        id: r.id,
+        dayDate: r.day_date,
+        dayLabel: r.day_label,
+        location: r.location,
+        timeLabel: r.time_label,
+        leaderName: r.leader_name,
+        sortOrder: Number(r.sort_order) || 0,
+        isActive: Boolean(r.is_active),
+        volunteerCount: members.length,
+        members,
+      };
+    });
   }
 
   signupForEvangelism(
@@ -4935,6 +5181,9 @@ export class ArcadeDatabase {
     const findExisting = this.db.prepare(
       'SELECT id FROM evangelism_signups WHERE slot_id = ? AND normalized_phone = ?'
     );
+    const findRosterMatch = this.db.prepare(
+      "SELECT id FROM evangelism_signups WHERE slot_id = ? AND normalized_phone LIKE 'roster:%' AND LOWER(volunteer_name) = LOWER(?) LIMIT 1"
+    );
     const insertSignup = this.db.prepare(
       `INSERT INTO evangelism_signups (
          slot_id, volunteer_name, phone, normalized_phone,
@@ -4945,6 +5194,7 @@ export class ArcadeDatabase {
       `UPDATE evangelism_signups
        SET volunteer_name = ?,
            phone = ?,
+           normalized_phone = ?,
            needs_transport = ?,
            transport_mode = ?,
            pickup_area = CASE WHEN ? != '' THEN ? ELSE pickup_area END,
@@ -4955,14 +5205,14 @@ export class ArcadeDatabase {
     this.db.exec('BEGIN IMMEDIATE');
     try {
       for (const slot of validSlots) {
-        const existing = findExisting.get(slot.id, phoneRes.normalizedPhone) as
-          | { id: number }
-          | undefined;
+        const existing = (findExisting.get(slot.id, phoneRes.normalizedPhone) ||
+          findRosterMatch.get(slot.id, name)) as { id: number } | undefined;
         if (existing) {
           alreadySignedUpCount += 1;
           updateExisting.run(
             name,
             rawPhone,
+            phoneRes.normalizedPhone,
             needsTransport ? 1 : 0,
             transportMode,
             pickupArea,
@@ -5021,19 +5271,23 @@ export class ArcadeDatabase {
       .prepare('SELECT * FROM evangelism_slots ORDER BY day_date ASC, sort_order ASC, id ASC')
       .all() as unknown as PersistedEvangelismSlotRow[];
     const signupRows = this.db
-      .prepare('SELECT * FROM evangelism_signups ORDER BY created_at DESC, id DESC')
+      .prepare('SELECT * FROM evangelism_signups ORDER BY id ASC')
       .all() as unknown as PersistedEvangelismSignupRow[];
 
     const bySlot = new Map<number, EvangelismSignupRecord[]>();
-    const uniquePhones = new Set<string>();
-    const transportPhones = new Set<string>();
+    const uniqueVolunteers = new Set<string>();
+    const transportVolunteers = new Set<string>();
     const slotLookup = new Map<number, PersistedEvangelismSlotRow>();
     for (const s of slotRows) {
       slotLookup.set(s.id, s);
     }
 
     for (const sg of signupRows) {
-      uniquePhones.add(sg.normalized_phone);
+      const isRosterOnly = sg.normalized_phone.startsWith('roster:');
+      const uniqueKey = isRosterOnly
+        ? `name:${sg.volunteer_name.trim().toLowerCase()}`
+        : sg.normalized_phone;
+      uniqueVolunteers.add(uniqueKey);
       const transportMode: EvangelismTransportMode =
         sg.transport_mode === 'need_ride' || sg.transport_mode === 'can_drive'
           ? sg.transport_mode
@@ -5042,7 +5296,7 @@ export class ArcadeDatabase {
             : 'own';
       const needsTransport = transportMode === 'need_ride' || Boolean(sg.needs_transport);
       if (needsTransport) {
-        transportPhones.add(sg.normalized_phone);
+        transportVolunteers.add(uniqueKey);
       }
       const pickupArea = sg.pickup_area || '';
       const slot = slotLookup.get(sg.slot_id);
@@ -5065,7 +5319,9 @@ export class ArcadeDatabase {
         pickupArea,
         notes: sg.notes || '',
         createdAt: sg.created_at,
-        whatsappUrl: `https://wa.me/${sg.normalized_phone}?text=${encodeURIComponent(msg)}`,
+        whatsappUrl: isRosterOnly
+          ? ''
+          : `https://wa.me/${sg.normalized_phone}?text=${encodeURIComponent(msg)}`,
       };
       const arr = bySlot.get(sg.slot_id) ?? [];
       arr.push(rec);
@@ -5074,6 +5330,9 @@ export class ArcadeDatabase {
 
     const slots: EvangelismSlotAdmin[] = slotRows.map((r) => {
       const volunteers = bySlot.get(r.id) ?? [];
+      const members: EvangelismMemberBadge[] = volunteers.map((v) =>
+        v.notes ? { name: v.volunteerName, note: v.notes } : { name: v.volunteerName }
+      );
       return {
         id: r.id,
         dayDate: r.day_date,
@@ -5084,14 +5343,15 @@ export class ArcadeDatabase {
         sortOrder: Number(r.sort_order) || 0,
         isActive: Boolean(r.is_active),
         volunteerCount: volunteers.length,
+        members,
         volunteers,
       };
     });
 
     return {
-      totalUniqueVolunteers: uniquePhones.size,
+      totalUniqueVolunteers: uniqueVolunteers.size,
       totalSlotSignups: signupRows.length,
-      totalNeedTransport: transportPhones.size,
+      totalNeedTransport: transportVolunteers.size,
       activeSlotsCount: slots.filter((s) => s.isActive).length,
       slots,
     };
@@ -5127,6 +5387,7 @@ export class ArcadeDatabase {
       sortOrder,
       isActive: Boolean(isActive),
       volunteerCount: 0,
+      members: [],
       volunteers: [],
     };
   }

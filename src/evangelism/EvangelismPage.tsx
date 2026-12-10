@@ -604,6 +604,25 @@ export function EvangelismPage() {
                                       )}
                                     </div>
                                   </div>
+
+                                  {slot.members && slot.members.length > 0 && (
+                                    <div className="evang-slot-roster" aria-label="Members going">
+                                      {slot.members.map((m, mIdx) => (
+                                        <span
+                                          key={`${slot.id}-m-${mIdx}`}
+                                          className="evang-member-chip"
+                                        >
+                                          <span className="evang-member-chip__idx">{mIdx + 1}.</span>
+                                          <span className="evang-member-chip__name">{m.name}</span>
+                                          {m.note && (
+                                            <span className="evang-member-chip__note">
+                                              {m.note}
+                                            </span>
+                                          )}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
                                 </div>
                               </button>
                             );

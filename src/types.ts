@@ -999,6 +999,11 @@ export interface AdminOverviewResponse {
   records: AdminUnifiedRecord[];
 }
 
+export interface EvangelismMemberBadge {
+  name: string;
+  note?: string;
+}
+
 export interface EvangelismSlotPublic {
   id: number;
   dayDate: string;
@@ -1009,6 +1014,7 @@ export interface EvangelismSlotPublic {
   sortOrder: number;
   isActive: boolean;
   volunteerCount: number;
+  members: EvangelismMemberBadge[];
 }
 
 export type EvangelismTransportMode = 'own' | 'need_ride' | 'can_drive';

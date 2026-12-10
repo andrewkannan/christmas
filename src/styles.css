@@ -16100,6 +16100,49 @@ body:has(.evang-page) {
   font-weight: 800;
 }
 
+.evang-slot-roster {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.34rem;
+  margin-top: 0.34rem;
+  padding-top: 0.42rem;
+  border-top: 1px dashed rgba(180, 83, 9, 0.2);
+}
+
+.evang-member-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.26rem;
+  padding: 0.18rem 0.54rem;
+  border-radius: 999px;
+  background: #faf5ea;
+  border: 1px solid rgba(180, 83, 9, 0.22);
+  color: #292524;
+  font-size: 0.77rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.evang-slot-btn--selected .evang-member-chip {
+  background: rgba(255, 255, 255, 0.85);
+  border-color: rgba(5, 150, 105, 0.28);
+}
+
+.evang-member-chip__idx {
+  color: #85151b;
+  font-weight: 900;
+  font-size: 0.72rem;
+}
+
+.evang-member-chip__note {
+  padding: 0.04rem 0.36rem;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.69rem;
+  font-weight: 800;
+}
+
 /* ---- Step 2 Form & Tactile 3-Option Transport Selector ---- */
 .evang-form-row {
   display: grid;

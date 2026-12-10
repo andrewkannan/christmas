@@ -1829,29 +1829,73 @@ describe('Christmas Pocket Arcade API & Security', () => {
   });
 
   it('supports /evangelism multi-select volunteer sign-up, idempotent re-sign-up, zero public PII, and admin slot CRUD', async () => {
-    // 1. Public slots list comes pre-seeded with the 14 Dec 14–23 slots
+    // 1. Public slots list comes pre-seeded with the 14 Dec 14–23 slots & initial confirmed team members
     const slotsRes = await request(app).get('/api/public/evangelism/slots').expect(200);
     expect(slotsRes.body.slots).toHaveLength(14);
-    const tampoi = slotsRes.body.slots.find((s: { location: string }) => s.location === 'Tampoi');
+    const tampoi = slotsRes.body.slots.find(
+      (s: { dayDate: string; location: string }) => s.dayDate === '2026-12-14' && s.location === 'Tampoi'
+    );
+    const larkin = slotsRes.body.slots.find(
+      (s: { location: string }) => s.location === 'Larkin Flats'
+    );
     const ebi = slotsRes.body.slots.find((s: { location: string }) =>
       s.location.includes('Ebi Shop')
     );
-    const tasek = slotsRes.body.slots.find((s: { location: string }) => s.location === 'Tasek');
+    const beletime = slotsRes.body.slots.find((s: { location: string }) => s.location === 'Beletime');
+    const sutera = slotsRes.body.slots.find((s: { location: string }) => s.location === 'Sutera');
+    const tasek = slotsRes.body.slots.find(
+      (s: { dayDate: string; location: string }) => s.dayDate === '2026-12-17' && s.location === 'Tasek'
+    );
+    const aeon = slotsRes.body.slots.find((s: { location: string }) =>
+      s.location.includes('Aeon Bukit Indah')
+    );
+
     expect(tampoi).toMatchObject({
       dayLabel: 'Monday · 14 Dec',
       timeLabel: '7:00 PM',
       leaderName: 'David Prakash',
-      volunteerCount: 0,
+      volunteerCount: 3,
+      members: [
+        { name: 'David Prakash' },
+        { name: 'Andrew', note: '7:45pm' },
+        { name: 'Keshwin', note: '7:45pm' },
+      ],
+    });
+    expect(larkin).toMatchObject({
+      dayLabel: 'Monday · 14 Dec',
+      timeLabel: '6:00 PM',
+      leaderName: 'Jesse',
+      volunteerCount: 1,
     });
     expect(ebi).toMatchObject({
       dayLabel: 'Tuesday · 15 Dec',
       timeLabel: '7:30 PM',
       leaderName: 'Jesse',
+      volunteerCount: 3,
+    });
+    expect(beletime).toMatchObject({
+      dayLabel: 'Tuesday · 15 Dec',
+      timeLabel: '7:00 PM',
+      leaderName: 'Hannah G',
+      volunteerCount: 5,
+    });
+    expect(sutera).toMatchObject({
+      dayLabel: 'Wednesday · 16 Dec',
+      timeLabel: '7:30 PM',
+      leaderName: 'Timothy',
+      volunteerCount: 3,
     });
     expect(tasek).toMatchObject({
       dayLabel: 'Thursday · 17 Dec',
-      timeLabel: '7:30 PM',
+      timeLabel: '8:00 PM',
       leaderName: 'Andrew',
+      volunteerCount: 2,
+    });
+    expect(aeon).toMatchObject({
+      dayLabel: 'Thursday · 17 Dec',
+      timeLabel: '7:00 PM',
+      leaderName: 'Jesse',
+      volunteerCount: 1,
     });
 
     // 2. Reject empty slotIds
@@ -1901,12 +1945,12 @@ describe('Christmas Pocket Arcade API & Security', () => {
       needsTransport: true,
     });
 
-    // Public slots endpoint leaks zero volunteer phone numbers
+    // Public slots endpoint shows Esther Tan in members list but leaks zero volunteer phone numbers
     const publicAfter = await request(app).get('/api/public/evangelism/slots').expect(200);
     expect(JSON.stringify(publicAfter.body)).not.toContain('7778899');
-    expect(
-      publicAfter.body.slots.find((s: { id: number }) => s.id === tampoi.id).volunteerCount
-    ).toBe(1);
+    const tampoiAfter = publicAfter.body.slots.find((s: { id: number }) => s.id === tampoi.id);
+    expect(tampoiAfter.volunteerCount).toBe(4);
+    expect(tampoiAfter.members.some((m: { name: string }) => m.name === 'Esther Tan')).toBe(true);
 
     // 5. Unauthenticated admin access rejected
     await request(app).get('/api/team/evangelism').expect(401);
@@ -1921,14 +1965,13 @@ describe('Christmas Pocket Arcade API & Security', () => {
 
     const adminOverview = await adminAgent.get('/api/team/evangelism').expect(200);
     expect(adminOverview.body).toMatchObject({
-      totalUniqueVolunteers: 1,
-      totalSlotSignups: 3,
+      totalSlotSignups: 24, // 21 pre-seeded roster entries + 3 Esther Tan sign-ups
       totalNeedTransport: 1,
       activeSlotsCount: 14,
     });
 
     const tbcSlot = adminOverview.body.slots.find(
-      (s: { dayDate: string; sortOrder: number }) => s.dayDate === '2026-12-14' && s.sortOrder === 2
+      (s: { dayDate: string }) => s.dayDate === '2026-12-20'
     );
     const updated = await adminAgent
       .patch(`/api/team/evangelism/slots/${tbcSlot.id}`)
