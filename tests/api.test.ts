@@ -1842,8 +1842,22 @@ describe('Christmas Pocket Arcade API & Security', () => {
     );
     expect(sundaySlot).toMatchObject({
       dayLabel: 'Sunday Night · 20 Dec',
+      location: 'Tasek',
+      timeLabel: '7:30 PM',
       leaderName: 'Andrew',
-      volunteerCount: 1,
+      volunteerCount: 2,
+      members: [{ name: 'Andrew' }, { name: 'Keshwin' }],
+    });
+    const monday21Slot = slotsRes.body.slots.find(
+      (s: { dayDate: string }) => s.dayDate === '2026-12-21'
+    );
+    expect(monday21Slot).toMatchObject({
+      dayLabel: 'Monday · 21 Dec',
+      location: 'Paradigm Mall',
+      timeLabel: '7:45 PM',
+      leaderName: 'Andrew',
+      volunteerCount: 2,
+      members: [{ name: 'Andrew' }, { name: 'Keshwin' }],
     });
     const tampoi = slotsRes.body.slots.find(
       (s: { dayDate: string; location: string }) => s.dayDate === '2026-12-14' && s.location === 'Tampoi'
@@ -1865,7 +1879,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
 
     expect(tampoi).toMatchObject({
       dayLabel: 'Monday · 14 Dec',
-      timeLabel: '7:30 PM',
+      timeLabel: '7:00 PM',
       leaderName: 'David Prakash',
       volunteerCount: 3,
       members: [
@@ -1978,7 +1992,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
 
     const adminOverview = await adminAgent.get('/api/team/evangelism').expect(200);
     expect(adminOverview.body).toMatchObject({
-      totalSlotSignups: 25, // 22 pre-seeded roster entries + 3 Esther Tan sign-ups
+      totalSlotSignups: 28, // 25 pre-seeded roster entries + 3 Esther Tan sign-ups
       totalNeedTransport: 1,
       activeSlotsCount: 12,
     });

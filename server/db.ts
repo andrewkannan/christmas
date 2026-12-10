@@ -4835,7 +4835,7 @@ export class ArcadeDatabase {
       dayDate: '2026-12-14',
       dayLabel: 'Monday · 14 Dec',
       location: 'Tampoi',
-      timeLabel: '7:30 PM',
+      timeLabel: '7:00 PM',
       leaderName: 'David Prakash',
       sortOrder: 1,
       roster: [
@@ -4942,20 +4942,20 @@ export class ArcadeDatabase {
     {
       dayDate: '2026-12-20',
       dayLabel: 'Sunday Night · 20 Dec',
-      location: 'Location TBC',
+      location: 'Tasek',
       timeLabel: '7:30 PM',
       leaderName: 'Andrew',
       sortOrder: 1,
-      roster: [{ name: 'Andrew' }],
+      roster: [{ name: 'Andrew' }, { name: 'Keshwin' }],
     },
     {
       dayDate: '2026-12-21',
       dayLabel: 'Monday · 21 Dec',
-      location: 'Location TBC',
-      timeLabel: '7:30 PM',
-      leaderName: 'Leader TBC',
+      location: 'Paradigm Mall',
+      timeLabel: '7:45 PM',
+      leaderName: 'Andrew',
       sortOrder: 1,
-      roster: [],
+      roster: [{ name: 'Andrew' }, { name: 'Keshwin' }],
     },
   ];
 
@@ -5037,7 +5037,7 @@ export class ArcadeDatabase {
         (slot.day_date === '2026-12-14' &&
           slot.sort_order === 1 &&
           slot.location === 'Tampoi' &&
-          slot.time_label === '7:00 PM') ||
+          slot.time_label === '7:30 PM') ||
         (slot.day_date === '2026-12-17' &&
           slot.sort_order === 1 &&
           slot.location === 'Tasek' &&
