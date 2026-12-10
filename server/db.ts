@@ -4835,7 +4835,7 @@ export class ArcadeDatabase {
       dayDate: '2026-12-14',
       dayLabel: 'Monday · 14 Dec',
       location: 'Tampoi',
-      timeLabel: '7:00 PM',
+      timeLabel: '7:30 PM',
       leaderName: 'David Prakash',
       sortOrder: 1,
       roster: [
@@ -5034,6 +5034,10 @@ export class ArcadeDatabase {
       const isOldPlaceholder =
         (slot.location.toLowerCase().includes('tbc') && !item.location.toLowerCase().includes('tbc')) ||
         (slot.leader_name.toLowerCase().includes('tbc') && !item.leaderName.toLowerCase().includes('tbc')) ||
+        (slot.day_date === '2026-12-14' &&
+          slot.sort_order === 1 &&
+          slot.location === 'Tampoi' &&
+          slot.time_label === '7:00 PM') ||
         (slot.day_date === '2026-12-17' &&
           slot.sort_order === 1 &&
           slot.location === 'Tasek' &&

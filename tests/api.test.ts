@@ -1865,7 +1865,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
 
     expect(tampoi).toMatchObject({
       dayLabel: 'Monday · 14 Dec',
-      timeLabel: '7:00 PM',
+      timeLabel: '7:30 PM',
       leaderName: 'David Prakash',
       volunteerCount: 3,
       members: [
