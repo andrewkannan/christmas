@@ -1829,9 +1829,22 @@ describe('Christmas Pocket Arcade API & Security', () => {
   });
 
   it('supports /evangelism multi-select volunteer sign-up, idempotent re-sign-up, zero public PII, and admin slot CRUD', async () => {
-    // 1. Public slots list comes pre-seeded with the 14 Dec 14–23 slots & initial confirmed team members
+    // 1. Public slots list comes pre-seeded with the 12 Dec 14–21 slots & initial confirmed team members
     const slotsRes = await request(app).get('/api/public/evangelism/slots').expect(200);
-    expect(slotsRes.body.slots).toHaveLength(14);
+    expect(slotsRes.body.slots).toHaveLength(12);
+    expect(
+      slotsRes.body.slots.some(
+        (s: { dayDate: string }) => s.dayDate === '2026-12-22' || s.dayDate === '2026-12-23'
+      )
+    ).toBe(false);
+    const sundaySlot = slotsRes.body.slots.find(
+      (s: { dayDate: string }) => s.dayDate === '2026-12-20'
+    );
+    expect(sundaySlot).toMatchObject({
+      dayLabel: 'Sunday Night · 20 Dec',
+      leaderName: 'Andrew',
+      volunteerCount: 1,
+    });
     const tampoi = slotsRes.body.slots.find(
       (s: { dayDate: string; location: string }) => s.dayDate === '2026-12-14' && s.location === 'Tampoi'
     );
@@ -1965,9 +1978,9 @@ describe('Christmas Pocket Arcade API & Security', () => {
 
     const adminOverview = await adminAgent.get('/api/team/evangelism').expect(200);
     expect(adminOverview.body).toMatchObject({
-      totalSlotSignups: 24, // 21 pre-seeded roster entries + 3 Esther Tan sign-ups
+      totalSlotSignups: 25, // 22 pre-seeded roster entries + 3 Esther Tan sign-ups
       totalNeedTransport: 1,
-      activeSlotsCount: 14,
+      activeSlotsCount: 12,
     });
 
     const tbcSlot = adminOverview.body.slots.find(

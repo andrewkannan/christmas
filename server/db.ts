@@ -584,7 +584,12 @@ export class ArcadeDatabase {
       if (snapEvangSlots.length === 0) {
         this.seedDefaultEvangelismSlots();
       }
-      const upgraded = this.upgradeEvangelismDec14To18Roster();
+      const { changed: upgraded, deletedSlotIds } = this.upgradeEvangelismDec14To18Roster();
+      if (deletedSlotIds.length > 0 && adapter.deleteEvangelismSlot) {
+        for (const delId of deletedSlotIds) {
+          await adapter.deleteEvangelismSlot(delId);
+        }
+      }
       if (snapEvangSlots.length === 0 || upgraded) {
         if (adapter.upsertEvangelismSlot) {
           const syncedSlots = this.db
@@ -4939,31 +4944,13 @@ export class ArcadeDatabase {
       dayLabel: 'Sunday Night · 20 Dec',
       location: 'Location TBC',
       timeLabel: '7:30 PM',
-      leaderName: 'Leader TBC',
+      leaderName: 'Andrew',
       sortOrder: 1,
-      roster: [],
+      roster: [{ name: 'Andrew' }],
     },
     {
       dayDate: '2026-12-21',
       dayLabel: 'Monday · 21 Dec',
-      location: 'Location TBC',
-      timeLabel: '7:30 PM',
-      leaderName: 'Leader TBC',
-      sortOrder: 1,
-      roster: [],
-    },
-    {
-      dayDate: '2026-12-22',
-      dayLabel: 'Tuesday · 22 Dec',
-      location: 'Location TBC',
-      timeLabel: '7:30 PM',
-      leaderName: 'Leader TBC',
-      sortOrder: 1,
-      roster: [],
-    },
-    {
-      dayDate: '2026-12-23',
-      dayLabel: 'Wednesday · 23 Dec',
       location: 'Location TBC',
       timeLabel: '7:30 PM',
       leaderName: 'Leader TBC',
@@ -4994,9 +4981,24 @@ export class ArcadeDatabase {
    * to the confirmed locations/times/leaders and ensures initial team roster members exist.
    * Never overwrites future manual edits once migrated.
    */
-  private upgradeEvangelismDec14To18Roster(): boolean {
+  private upgradeEvangelismDec14To18Roster(): { changed: boolean; deletedSlotIds: number[] } {
     let changed = false;
+    const deletedSlotIds: number[] = [];
     const createdAt = new Date(this.now()).toISOString();
+
+    // Remove retired Dec 22 & Dec 23 placeholder slots from existing live DBs
+    const retiredRows = this.db
+      .prepare(
+        "SELECT id FROM evangelism_slots WHERE day_date IN ('2026-12-22', '2026-12-23') AND LOWER(location) LIKE '%tbc%'"
+      )
+      .all() as Array<{ id: number }>;
+    for (const r of retiredRows) {
+      this.db.prepare('DELETE FROM evangelism_signups WHERE slot_id = ?').run(r.id);
+      this.db.prepare('DELETE FROM evangelism_slots WHERE id = ?').run(r.id);
+      deletedSlotIds.push(r.id);
+      changed = true;
+    }
+
     const findSlot = this.db.prepare(
       'SELECT * FROM evangelism_slots WHERE day_date = ? AND sort_order = ? LIMIT 1'
     );
@@ -5030,7 +5032,8 @@ export class ArcadeDatabase {
       if (!slot) continue;
 
       const isOldPlaceholder =
-        slot.location.toLowerCase().includes('tbc') ||
+        (slot.location.toLowerCase().includes('tbc') && !item.location.toLowerCase().includes('tbc')) ||
+        (slot.leader_name.toLowerCase().includes('tbc') && !item.leaderName.toLowerCase().includes('tbc')) ||
         (slot.day_date === '2026-12-17' &&
           slot.sort_order === 1 &&
           slot.location === 'Tasek' &&
@@ -5041,8 +5044,8 @@ export class ArcadeDatabase {
         changed = true;
       }
 
-      // Only seed initial roster rows once (if no roster rows exist yet) so admin deletions stick
-      if (hasRosterAlready === 0) {
+      // Seed initial roster rows once, or whenever a newly assigned leader slot (like Sunday 20 Dec -> Andrew) was just upgraded from TBC
+      if (hasRosterAlready === 0 || isOldPlaceholder) {
         for (const member of item.roster) {
           const slug = member.name
             .toLowerCase()
@@ -5065,7 +5068,7 @@ export class ArcadeDatabase {
       }
     }
 
-    return changed;
+    return { changed, deletedSlotIds };
   }
 
   listPublicEvangelismSlots(): EvangelismSlotPublic[] {

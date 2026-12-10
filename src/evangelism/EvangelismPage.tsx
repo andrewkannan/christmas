@@ -43,7 +43,7 @@ const COPY = {
     title: 'Christmas Evangelism',
     subtitle:
       'Step onto the streets of Johor Bahru together — share the joy, hope, and love of Jesus this December.',
-    statDates: 'Dec 14 – 23',
+    statDates: 'Dec 14 – 21',
     statSlots: (n: number) => `${n} Outreach Slots`,
     statJoined: (n: number) => `${n} Sign-Ups`,
     step1Badge: 'STEP 1',
@@ -100,7 +100,7 @@ const COPY = {
     title: 'கிறிஸ்துமஸ் நற்செய்தி ஊழியம்',
     subtitle:
       'ஜொகூர் பாரு முழுவதும் இயேசுவின் அன்பையும் மகிழ்ச்சியையும் பகிர நமது குழுவுடன் இணையுங்கள்!',
-    statDates: 'டிச 14 – 23',
+    statDates: 'டிச 14 – 21',
     statSlots: (n: number) => `${n} ஊழிய இடங்கள்`,
     statJoined: (n: number) => `${n} பதிவுகள்`,
     step1Badge: 'படி 1',
@@ -430,7 +430,7 @@ export function EvangelismPage() {
               <span aria-hidden="true">📅</span> {t.statDates}
             </span>
             <span className="evang-hero-chip">
-              <span aria-hidden="true">📍</span> {t.statSlots(slots.length || 14)}
+              <span aria-hidden="true">📍</span> {t.statSlots(slots.length || 12)}
             </span>
             {totalSignupsCount > 0 && (
               <span className="evang-hero-chip evang-hero-chip--gold">
