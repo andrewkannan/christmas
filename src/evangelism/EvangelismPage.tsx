@@ -54,6 +54,8 @@ const COPY = {
     ledBy: 'Led by',
     joinedCount: (n: number) => `${n} joined`,
     tbcBadge: 'Arranging',
+    andrewTreatBadge: 'After-Outreach Treat · Dinner & Snacks on Us!',
+    andrewTreatShort: 'Dinner & Snacks on Us After!',
     step2Badge: 'STEP 2',
     step2Title: 'Your Details & Transport',
     phoneLabel: 'Mobile / WhatsApp Number',
@@ -111,6 +113,8 @@ const COPY = {
     ledBy: 'தலைவர்:',
     joinedCount: (n: number) => `${n} பேர்`,
     tbcBadge: 'ஏற்பாடு செய்யப்படுகிறது',
+    andrewTreatBadge: 'ஊழியத்திற்குப் பின் சிறப்பு விருந்து · உணவு & சிற்றுண்டி உண்டு!',
+    andrewTreatShort: 'பின்னர் உணவு & சிற்றுண்டி உண்டு!',
     step2Badge: 'படி 2',
     step2Title: 'உங்கள் விவரங்கள் & போக்குவரத்து',
     phoneLabel: 'கைபேசி / WhatsApp எண்',
@@ -156,6 +160,10 @@ const COPY = {
 function isPlaceholderText(text: string): boolean {
   const lower = text.trim().toLowerCase();
   return lower.includes('tbc') || lower.includes('another location') || lower.includes('another leader');
+}
+
+function isAndrewLedSlot(leaderName: string): boolean {
+  return /\bandrew\b/i.test(leaderName || '');
 }
 
 function getInitials(name: string): string {
@@ -484,6 +492,11 @@ export function EvangelismPage() {
                       <span>
                         {t.ledBy} {slot.leaderName}
                       </span>
+                      {isAndrewLedSlot(slot.leaderName) && (
+                        <span className="evang-done__perk">
+                          <span aria-hidden="true">🍽️</span> {t.andrewTreatShort}
+                        </span>
+                      )}
                     </div>
                   </li>
                 ))}
@@ -557,6 +570,7 @@ export function EvangelismPage() {
                             const selected = selectedIds.includes(slot.id);
                             const locTbc = isPlaceholderText(slot.location);
                             const leaderTbc = isPlaceholderText(slot.leaderName);
+                            const hasFoodTreat = isAndrewLedSlot(slot.leaderName);
                             return (
                               <button
                                 key={slot.id}
@@ -604,6 +618,15 @@ export function EvangelismPage() {
                                       )}
                                     </div>
                                   </div>
+
+                                  {hasFoodTreat && (
+                                    <div className="evang-slot-perk">
+                                      <span className="evang-slot-perk__icon" aria-hidden="true">
+                                        🍽️
+                                      </span>
+                                      <span>{t.andrewTreatBadge}</span>
+                                    </div>
+                                  )}
 
                                   {slot.members && slot.members.length > 0 && (
                                     <div className="evang-slot-roster" aria-label="Members going">

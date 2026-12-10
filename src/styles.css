@@ -16103,6 +16103,50 @@ body:has(.evang-page) {
   font-weight: 800;
 }
 
+.evang-slot-perk {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 0.22rem;
+  padding: 0.28rem 0.72rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fff7ed 0%, #fef3c7 52%, #fde68a 100%);
+  border: 1px solid rgba(217, 119, 6, 0.48);
+  color: #7c2d12;
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1.25;
+  box-shadow: 0 2px 8px rgba(217, 119, 6, 0.14);
+}
+
+.evang-slot-perk__icon {
+  font-size: 0.92rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.evang-slot-btn--selected .evang-slot-perk {
+  background: linear-gradient(135deg, #fef9c3 0%, #fde68a 100%);
+  border-color: rgba(180, 83, 9, 0.52);
+}
+
+.evang-done__perk {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  margin-top: 0.2rem;
+  padding: 0.14rem 0.55rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fff7ed 0%, #fde68a 100%);
+  border: 1px solid rgba(217, 119, 6, 0.42);
+  color: #7c2d12;
+  font-size: 0.74rem;
+  font-weight: 800;
+  width: fit-content;
+}
+
 .evang-slot-roster {
   display: flex;
   flex-wrap: wrap;
