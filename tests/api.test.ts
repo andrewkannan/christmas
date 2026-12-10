@@ -1843,7 +1843,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
     expect(sundaySlot).toMatchObject({
       dayLabel: 'Sunday Night · 20 Dec',
       location: 'Tasek',
-      timeLabel: '7:30 PM',
+      timeLabel: '7:45 PM',
       leaderName: 'Andrew',
       volunteerCount: 2,
       members: [{ name: 'Andrew' }, { name: 'Keshwin' }],

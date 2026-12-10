@@ -4943,7 +4943,7 @@ export class ArcadeDatabase {
       dayDate: '2026-12-20',
       dayLabel: 'Sunday Night · 20 Dec',
       location: 'Tasek',
-      timeLabel: '7:30 PM',
+      timeLabel: '7:45 PM',
       leaderName: 'Andrew',
       sortOrder: 1,
       roster: [{ name: 'Andrew' }, { name: 'Keshwin' }],
@@ -5039,6 +5039,10 @@ export class ArcadeDatabase {
           slot.location === 'Tampoi' &&
           slot.time_label === '7:30 PM') ||
         (slot.day_date === '2026-12-17' &&
+          slot.sort_order === 1 &&
+          slot.location === 'Tasek' &&
+          slot.time_label === '7:30 PM') ||
+        (slot.day_date === '2026-12-20' &&
           slot.sort_order === 1 &&
           slot.location === 'Tasek' &&
           slot.time_label === '7:30 PM');

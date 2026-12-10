@@ -16018,13 +16018,16 @@ body:has(.evang-page) {
 
 .evang-slot-time {
   flex-shrink: 0;
-  padding: 0.2rem 0.68rem;
+  padding: 0.28rem 0.82rem;
   border-radius: 999px;
   background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
-  border: 1px solid rgba(217, 119, 6, 0.3);
+  border: 1.5px solid rgba(217, 119, 6, 0.42);
   color: #78350f;
-  font-size: 0.78rem;
+  font-size: 0.94rem;
   font-weight: 900;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 6px rgba(217, 119, 6, 0.14);
 }
 
 .evang-slot-meta {
@@ -16135,11 +16138,11 @@ body:has(.evang-page) {
 }
 
 .evang-member-chip__note {
-  padding: 0.04rem 0.36rem;
+  padding: 0.06rem 0.42rem;
   border-radius: 999px;
   background: #fef3c7;
   color: #92400e;
-  font-size: 0.69rem;
+  font-size: 0.76rem;
   font-weight: 800;
 }
 
@@ -16476,7 +16479,7 @@ body:has(.evang-page) {
 }
 
 .evang-done__item-day span {
-  font-size: 0.8rem;
+  font-size: 0.92rem;
   font-weight: 800;
   color: #92400e;
 }
