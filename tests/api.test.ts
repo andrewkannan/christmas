@@ -1865,8 +1865,8 @@ describe('Christmas Pocket Arcade API & Security', () => {
     const larkin = slotsRes.body.slots.find(
       (s: { location: string }) => s.location === 'Larkin Flats'
     );
-    const ebi = slotsRes.body.slots.find((s: { location: string }) =>
-      s.location.includes('Ebi Shop')
+    const villaKristal = slotsRes.body.slots.find(
+      (s: { location: string }) => s.location === 'Villa Kristal'
     );
     const beletime = slotsRes.body.slots.find((s: { location: string }) => s.location === 'Beletime');
     const sutera = slotsRes.body.slots.find((s: { location: string }) => s.location === 'Sutera');
@@ -1894,7 +1894,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
       leaderName: 'Jesse',
       volunteerCount: 1,
     });
-    expect(ebi).toMatchObject({
+    expect(villaKristal).toMatchObject({
       dayLabel: 'Tuesday · 15 Dec',
       timeLabel: '7:30 PM',
       leaderName: 'Jesse',
@@ -1955,13 +1955,13 @@ describe('Christmas Pocket Arcade API & Security', () => {
     });
     expect(signupRes.body.result.confirmedSlots).toHaveLength(2);
 
-    // 4. Returning volunteer adds 1 overlap (Tampoi) + 1 new night (Ebi Shop) -> idempotent!
+    // 4. Returning volunteer adds 1 overlap (Tampoi) + 1 new night (Villa Kristal) -> idempotent!
     const signupRes2 = await request(app)
       .post('/api/public/evangelism/signup')
       .send({
         name: 'Esther Tan',
         phone: '012-777 8899',
-        slotIds: [tampoi.id, ebi.id],
+        slotIds: [tampoi.id, villaKristal.id],
         transportMode: 'need_ride',
         pickupArea: 'Taman Universiti',
       })

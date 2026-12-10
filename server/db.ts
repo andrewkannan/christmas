@@ -4856,7 +4856,7 @@ export class ArcadeDatabase {
     {
       dayDate: '2026-12-15',
       dayLabel: 'Tuesday · 15 Dec',
-      location: 'Ebi Shop, Selesa Jaya',
+      location: 'Villa Kristal',
       timeLabel: '7:30 PM',
       leaderName: 'Jesse',
       sortOrder: 1,
@@ -5038,6 +5038,9 @@ export class ArcadeDatabase {
           slot.sort_order === 1 &&
           slot.location === 'Tampoi' &&
           slot.time_label === '7:30 PM') ||
+        (slot.day_date === '2026-12-15' &&
+          slot.sort_order === 1 &&
+          slot.location.toLowerCase().includes('ebi shop')) ||
         (slot.day_date === '2026-12-17' &&
           slot.sort_order === 1 &&
           slot.location === 'Tasek' &&
