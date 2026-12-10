@@ -587,7 +587,20 @@ export function EvangelismPage() {
 
                                 <div className="evang-slot-body">
                                   <div className="evang-slot-top">
-                                    <strong className="evang-slot-location">{slot.location}</strong>
+                                    <strong className="evang-slot-location">
+                                      <span className="evang-slot-pin" aria-hidden="true">
+                                        <svg viewBox="0 0 20 20" width="14" height="14" fill="currentColor">
+                                          <path
+                                            fillRule="evenodd"
+                                            d="M10 2a6 6 0 0 0-6 6c0 4.2 5.1 9.1 5.32 9.3a1 1 0 0 0 1.36 0C10.9 17.1 16 12.2 16 8a6 6 0 0 0-6-6Zm0 8.25a2.25 2.25 0 1 1 0-4.5 2.25 2.25 0 0 1 0 4.5Z"
+                                            clipRule="evenodd"
+                                          />
+                                        </svg>
+                                      </span>
+                                      <span className="evang-slot-location__text">
+                                        {slot.location}
+                                      </span>
+                                    </strong>
                                     <span className="evang-slot-time">{slot.timeLabel}</span>
                                   </div>
 
