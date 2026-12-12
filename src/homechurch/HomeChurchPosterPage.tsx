@@ -148,13 +148,14 @@ export function HomeChurchPosterPage({
           >
             {copied ? '✓ Link Copied!' : '🔗 Copy Sign-Up Link'}
           </button>
-          <button
-            type="button"
+          <a
+            href="/homechurch-selesajaya-qr-poster.jpg"
+            download="Christmas-HomeChurch-SelesaJaya-QR.jpg"
             className="hcp-tool-btn hcp-tool-btn--gold"
-            onClick={() => window.print()}
+            style={{ textDecoration: 'none' }}
           >
-            🖨️ Print / Save PDF
-          </button>
+            📥 Download JPG
+          </a>
         </div>
       </div>
 
