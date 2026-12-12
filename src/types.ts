@@ -1078,4 +1078,43 @@ export interface EvangelismSlotMutationInput {
   isActive?: boolean;
 }
 
+/* ==========================================================================
+   /homechurchselesajaya — Christmas @ Home Church Newcomer Sign-Up
+   ========================================================================== */
+
+export interface HomeChurchNewcomerInput {
+  name: string;
+  phone: string;
+  invitedBy: string;
+  countryCode?: string;
+}
+
+export interface HomeChurchNewcomerRecord {
+  id: number;
+  groupSlug: string;
+  name: string;
+  phone: string;
+  normalizedPhone: string;
+  invitedBy: string;
+  createdAt: string;
+  whatsappUrl: string;
+}
+
+export interface HomeChurchSignupResult {
+  id: number;
+  groupSlug: string;
+  name: string;
+  phone: string;
+  normalizedPhone: string;
+  invitedBy: string;
+  updatedExisting: boolean;
+  createdAt: string;
+}
+
+export interface HomeChurchAdminResponse {
+  groupSlug: string;
+  totalCount: number;
+  newcomers: HomeChurchNewcomerRecord[];
+}
+
 

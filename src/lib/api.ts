@@ -20,6 +20,9 @@ import type {
   EventSettings,
   FullGameLeaderboard,
   HockeyRoomSnapshot,
+  HomeChurchAdminResponse,
+  HomeChurchNewcomerInput,
+  HomeChurchSignupResult,
   JoinHockeyRoomResponse,
   LeadSubmissionInput,
   LeaderboardResponse,
@@ -605,6 +608,49 @@ export async function deleteEvangelismSignup(
   id: number
 ): Promise<{ deleted: true; overview: EvangelismAdminResponse }> {
   const res = await fetch(`/api/team/evangelism/signups/${id}`, {
+    method: 'DELETE',
+    credentials: 'include',
+  });
+  return parseJsonOrThrow(res);
+}
+
+// --- Home Church Newcomer Sign-Up (/homechurchselesajaya) ---
+
+export async function fetchHomeChurchSummary(
+  slug = 'selesajaya'
+): Promise<{ groupSlug: string; totalCount: number }> {
+  const res = await fetch(`/api/public/home-church/${encodeURIComponent(slug)}/summary`, {
+    cache: 'no-store',
+  });
+  return parseJsonOrThrow(res);
+}
+
+export async function submitHomeChurchNewcomer(
+  input: HomeChurchNewcomerInput,
+  slug = 'selesajaya'
+): Promise<{ result: HomeChurchSignupResult; totalCount: number }> {
+  const res = await fetch(`/api/public/home-church/${encodeURIComponent(slug)}/signup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  return parseJsonOrThrow(res);
+}
+
+export async function fetchHomeChurchAdminOverview(
+  slug = 'selesajaya'
+): Promise<HomeChurchAdminResponse> {
+  const res = await fetch(`/api/team/home-church/${encodeURIComponent(slug)}`, {
+    credentials: 'include',
+    cache: 'no-store',
+  });
+  return parseJsonOrThrow(res);
+}
+
+export async function deleteHomeChurchNewcomer(
+  id: number
+): Promise<{ deleted: true; overview: HomeChurchAdminResponse }> {
+  const res = await fetch(`/api/team/home-church/newcomers/${id}`, {
     method: 'DELETE',
     credentials: 'include',
   });

@@ -168,6 +168,16 @@ export interface PersistedEvangelismSignupRow {
   created_at: string;
 }
 
+export interface PersistedHomeChurchNewcomerRow {
+  id: number;
+  group_slug: string;
+  guest_name: string;
+  phone: string;
+  normalized_phone: string;
+  invited_by: string;
+  created_at: string;
+}
+
 export interface HydratedSnapshot {
   settings: PersistedSettingsRow | null;
   leads: PersistedLeadRow[];
@@ -181,6 +191,7 @@ export interface HydratedSnapshot {
   deletedBackups?: PersistedDeletedRecordBackupRow[];
   evangelismSlots?: PersistedEvangelismSlotRow[];
   evangelismSignups?: PersistedEvangelismSignupRow[];
+  homeChurchNewcomers?: PersistedHomeChurchNewcomerRow[];
 }
 
 export interface RemotePersistenceAdapter {
@@ -205,6 +216,8 @@ export interface RemotePersistenceAdapter {
   deleteEvangelismSlot?(id: number): Promise<void>;
   upsertEvangelismSignup?(row: PersistedEvangelismSignupRow): Promise<void>;
   deleteEvangelismSignup?(id: number): Promise<void>;
+  upsertHomeChurchNewcomer?(row: PersistedHomeChurchNewcomerRow): Promise<void>;
+  deleteHomeChurchNewcomer?(id: number): Promise<void>;
   linkVisitorToLead(leadId: number, visitorId: string): Promise<void>;
   close(): Promise<void>;
 }
@@ -419,6 +432,18 @@ export const POSTGRES_SCHEMA_SQL = `
   ALTER TABLE evangelism_signups ADD COLUMN IF NOT EXISTS pickup_area TEXT NOT NULL DEFAULT '';
 
   CREATE INDEX IF NOT EXISTS idx_pg_evang_signups_slot ON evangelism_signups(slot_id);
+
+  CREATE TABLE IF NOT EXISTS home_church_newcomers (
+    id INTEGER PRIMARY KEY,
+    group_slug TEXT NOT NULL DEFAULT 'selesajaya',
+    guest_name TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    normalized_phone TEXT NOT NULL,
+    invited_by TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_pg_hc_newcomers_slug ON home_church_newcomers(group_slug);
 `;
 
 /**
@@ -504,6 +529,7 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       deletedBackupsRes,
       evangSlotsRes,
       evangSignupsRes,
+      hcNewcomersRes,
     ] = await Promise.all([
       this.pool.query<{ id: number; json: string | Record<string, unknown>; updated_at: string }>(
         'SELECT id, json, updated_at FROM settings WHERE id = 1'
@@ -519,6 +545,7 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       this.pool.query<Record<string, unknown>>('SELECT * FROM deleted_records_backup ORDER BY id ASC'),
       this.pool.query<Record<string, unknown>>('SELECT * FROM evangelism_slots ORDER BY id ASC'),
       this.pool.query<Record<string, unknown>>('SELECT * FROM evangelism_signups ORDER BY id ASC'),
+      this.pool.query<Record<string, unknown>>('SELECT * FROM home_church_newcomers ORDER BY id ASC'),
     ]);
 
     const rawSetting = settingsRes.rows[0];
@@ -701,6 +728,16 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       })
     );
 
+    const homeChurchNewcomers: PersistedHomeChurchNewcomerRow[] = hcNewcomersRes.rows.map((r) => ({
+      id: Number(r.id),
+      group_slug: String(r.group_slug || 'selesajaya'),
+      guest_name: String(r.guest_name ?? ''),
+      phone: String(r.phone ?? ''),
+      normalized_phone: String(r.normalized_phone ?? ''),
+      invited_by: String(r.invited_by ?? ''),
+      created_at: String(r.created_at ?? ''),
+    }));
+
     return {
       settings,
       leads,
@@ -714,6 +751,7 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       deletedBackups,
       evangelismSlots,
       evangelismSignups,
+      homeChurchNewcomers,
     };
   }
 
@@ -1116,6 +1154,33 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
 
   async deleteEvangelismSignup(id: number): Promise<void> {
     await this.pool.query('DELETE FROM evangelism_signups WHERE id = $1', [id]);
+  }
+
+  async upsertHomeChurchNewcomer(row: PersistedHomeChurchNewcomerRow): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO home_church_newcomers (
+         id, group_slug, guest_name, phone, normalized_phone, invited_by, created_at
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (id) DO UPDATE SET
+         group_slug = EXCLUDED.group_slug,
+         guest_name = EXCLUDED.guest_name,
+         phone = EXCLUDED.phone,
+         normalized_phone = EXCLUDED.normalized_phone,
+         invited_by = EXCLUDED.invited_by`,
+      [
+        row.id,
+        row.group_slug,
+        row.guest_name,
+        row.phone,
+        row.normalized_phone,
+        row.invited_by,
+        row.created_at,
+      ]
+    );
+  }
+
+  async deleteHomeChurchNewcomer(id: number): Promise<void> {
+    await this.pool.query('DELETE FROM home_church_newcomers WHERE id = $1', [id]);
   }
 
   async linkVisitorToLead(leadId: number, visitorId: string): Promise<void> {

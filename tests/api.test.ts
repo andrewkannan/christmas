@@ -2144,6 +2144,63 @@ describe('Christmas Pocket Arcade API & Security', () => {
       normalized_phone: 'roster:keshwin-logaraja',
     });
   });
+
+  it('supports /homechurchselesajaya newcomer sign-up (name, number, brought by), idempotency, admin listing, and delete', async () => {
+    const emptySummary = await request(app)
+      .get('/api/public/home-church/selesajaya/summary')
+      .expect(200);
+    expect(emptySummary.body).toEqual({ groupSlug: 'selesajaya', totalCount: 0 });
+
+    // Reject missing brought-by field
+    await request(app)
+      .post('/api/public/home-church/selesajaya/signup')
+      .send({ name: 'Jason Lim', phone: '012-888 9900', invitedBy: '' })
+      .expect(400);
+
+    // Register newcomer
+    const first = await request(app)
+      .post('/api/public/home-church/selesajaya/signup')
+      .send({ name: 'Jason Lim', phone: '012-888 9900', invitedBy: 'Bro Mahendran' })
+      .expect(201);
+    expect(first.body.totalCount).toBe(1);
+    expect(first.body.result).toMatchObject({
+      groupSlug: 'selesajaya',
+      name: 'Jason Lim',
+      normalizedPhone: '60128889900',
+      invitedBy: 'Bro Mahendran',
+      updatedExisting: false,
+    });
+
+    // Idempotent update with same phone
+    const second = await request(app)
+      .post('/api/public/home-church/selesajaya/signup')
+      .send({ name: 'Jason Lim Wei', phone: '+60128889900', invitedBy: 'Sis Jessica' })
+      .expect(201);
+    expect(second.body.totalCount).toBe(1);
+    expect(second.body.result).toMatchObject({
+      name: 'Jason Lim Wei',
+      invitedBy: 'Sis Jessica',
+      updatedExisting: true,
+    });
+
+    // Admin list & delete
+    const adminAgent = request.agent(app);
+    await adminAgent.post('/api/team/login').send({ pin: '7788' }).expect(200);
+
+    const overview = await adminAgent.get('/api/team/home-church/selesajaya').expect(200);
+    expect(overview.body.totalCount).toBe(1);
+    expect(overview.body.newcomers[0]).toMatchObject({
+      name: 'Jason Lim Wei',
+      invitedBy: 'Sis Jessica',
+    });
+    expect(overview.body.newcomers[0].whatsappUrl).toContain('https://wa.me/60128889900');
+
+    const delRes = await adminAgent
+      .delete(`/api/team/home-church/newcomers/${overview.body.newcomers[0].id}`)
+      .expect(200);
+    expect(delRes.body.deleted).toBe(true);
+    expect(delRes.body.overview.totalCount).toBe(0);
+  });
 });
 
 

@@ -44,6 +44,10 @@ import {
   type GameLeaderboard,
   type GuestSignupInput,
   type GuestSignupResult,
+  type HomeChurchAdminResponse,
+  type HomeChurchNewcomerInput,
+  type HomeChurchNewcomerRecord,
+  type HomeChurchSignupResult,
   type LeadPatchInput,
   type MasterAnalyticsResponse,
   type MemberDirectoryImportResult,
@@ -115,6 +119,7 @@ import type {
   PersistedDeletedRecordBackupRow,
   PersistedEvangelismSignupRow,
   PersistedEvangelismSlotRow,
+  PersistedHomeChurchNewcomerRow,
   PersistedGameRunRow,
   PersistedLeadRow,
   PersistedMemberDirectoryRow,
@@ -284,6 +289,7 @@ export class ArcadeDatabase {
     const snapDeletedBackups = snap.deletedBackups ?? [];
     const snapEvangSlots = snap.evangelismSlots ?? [];
     const snapEvangSignups = snap.evangelismSignups ?? [];
+    const snapHomeChurchNewcomers = snap.homeChurchNewcomers ?? [];
     const remoteHasData = Boolean(
       snap.settings ||
         snap.leads.length > 0 ||
@@ -296,7 +302,8 @@ export class ArcadeDatabase {
         snapPageVisits.length > 0 ||
         snapDeletedBackups.length > 0 ||
         snapEvangSlots.length > 0 ||
-        snapEvangSignups.length > 0
+        snapEvangSignups.length > 0 ||
+        snapHomeChurchNewcomers.length > 0
     );
 
     if (remoteHasData) {
@@ -314,8 +321,9 @@ export class ArcadeDatabase {
           DELETE FROM deleted_records_backup;
           DELETE FROM evangelism_signups;
           DELETE FROM evangelism_slots;
+          DELETE FROM home_church_newcomers;
           DELETE FROM settings;
-          DELETE FROM sqlite_sequence WHERE name IN ('leads', 'analytics_events', 'team_users', 'booth_winners', 'soul_registrations', 'page_visits', 'deleted_records_backup', 'evangelism_slots', 'evangelism_signups');
+          DELETE FROM sqlite_sequence WHERE name IN ('leads', 'analytics_events', 'team_users', 'booth_winners', 'soul_registrations', 'page_visits', 'deleted_records_backup', 'evangelism_slots', 'evangelism_signups', 'home_church_newcomers');
         `);
 
         if (snap.settings) {
@@ -573,6 +581,23 @@ export class ArcadeDatabase {
           );
         }
 
+        const insertHcNewcomer = this.db.prepare(`
+          INSERT INTO home_church_newcomers (
+            id, group_slug, guest_name, phone, normalized_phone, invited_by, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        `);
+        for (const hc of snapHomeChurchNewcomers) {
+          insertHcNewcomer.run(
+            hc.id,
+            hc.group_slug || 'selesajaya',
+            hc.guest_name,
+            hc.phone,
+            hc.normalized_phone,
+            hc.invited_by,
+            hc.created_at || ''
+          );
+        }
+
         this.db.exec('COMMIT');
       } catch (err) {
         this.db.exec('ROLLBACK');
@@ -703,6 +728,14 @@ export class ArcadeDatabase {
           .all() as unknown as PersistedEvangelismSignupRow[];
         for (const sg of localEvangSignups) {
           await adapter.upsertEvangelismSignup(sg);
+        }
+      }
+      if (adapter.upsertHomeChurchNewcomer) {
+        const localHcNewcomers = this.db
+          .prepare('SELECT * FROM home_church_newcomers ORDER BY id ASC')
+          .all() as unknown as PersistedHomeChurchNewcomerRow[];
+        for (const hc of localHcNewcomers) {
+          await adapter.upsertHomeChurchNewcomer(hc);
         }
       }
     }
@@ -1089,6 +1122,19 @@ export class ArcadeDatabase {
       );
 
       CREATE INDEX IF NOT EXISTS idx_evang_signups_slot ON evangelism_signups(slot_id);
+
+      CREATE TABLE IF NOT EXISTS home_church_newcomers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        group_slug TEXT NOT NULL DEFAULT 'selesajaya',
+        guest_name TEXT NOT NULL,
+        phone TEXT NOT NULL,
+        normalized_phone TEXT NOT NULL,
+        invited_by TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        UNIQUE(group_slug, normalized_phone)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_hc_newcomers_slug ON home_church_newcomers(group_slug);
     `);
 
     const evangCols = this.db.prepare('PRAGMA table_info(evangelism_signups)').all() as Array<{
@@ -5579,5 +5625,151 @@ export class ArcadeDatabase {
       });
     }
     return true;
+  }
+
+  /* ==========================================================================
+     /homechurchselesajaya — Christmas @ Home Church Newcomer Sign-Up
+     ========================================================================== */
+
+  private syncHomeChurchNewcomerById(id: number): void {
+    if (!this.remote) return;
+    const row = this.db
+      .prepare('SELECT * FROM home_church_newcomers WHERE id = ?')
+      .get(id) as PersistedHomeChurchNewcomerRow | undefined;
+    if (!row) return;
+    this.enqueueRemote(async (remote) => {
+      if (remote.upsertHomeChurchNewcomer) {
+        await remote.upsertHomeChurchNewcomer(row);
+      }
+    });
+  }
+
+  submitHomeChurchNewcomer(
+    groupSlug: string,
+    input: HomeChurchNewcomerInput
+  ):
+    | { ok: true; result: HomeChurchSignupResult; totalCount: number }
+    | { ok: false; status: number; error: string } {
+    const cleanSlug = (groupSlug || 'selesajaya').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'selesajaya';
+    const name = (input.name || '').trim().slice(0, 80);
+    if (name.length < 2) {
+      return { ok: false, status: 400, error: 'Please enter the newcomer’s full name.' };
+    }
+
+    const rawPhone = (input.phone || '').trim().slice(0, 32);
+    const phoneRes = normalizePhoneForWhatsApp(rawPhone, input.countryCode || '60');
+    if (!phoneRes.valid) {
+      return { ok: false, status: 400, error: phoneRes.error || 'Please enter a valid mobile number.' };
+    }
+
+    const invitedBy = (input.invitedBy || '').trim().slice(0, 80);
+    if (invitedBy.length < 2) {
+      return { ok: false, status: 400, error: 'Please enter who brought / invited them.' };
+    }
+
+    const createdAt = new Date(this.now()).toISOString();
+    const existing = this.db
+      .prepare(
+        'SELECT id, created_at FROM home_church_newcomers WHERE group_slug = ? AND normalized_phone = ?'
+      )
+      .get(cleanSlug, phoneRes.normalizedPhone) as { id: number; created_at: string } | undefined;
+
+    let id: number;
+    let updatedExisting = false;
+    let savedCreatedAt = createdAt;
+
+    if (existing) {
+      updatedExisting = true;
+      id = existing.id;
+      savedCreatedAt = existing.created_at || createdAt;
+      this.db
+        .prepare(
+          `UPDATE home_church_newcomers
+           SET guest_name = ?, phone = ?, invited_by = ?
+           WHERE id = ?`
+        )
+        .run(name, rawPhone, invitedBy, id);
+    } else {
+      const info = this.db
+        .prepare(
+          `INSERT INTO home_church_newcomers (
+             group_slug, guest_name, phone, normalized_phone, invited_by, created_at
+           ) VALUES (?, ?, ?, ?, ?, ?)`
+        )
+        .run(cleanSlug, name, rawPhone, phoneRes.normalizedPhone, invitedBy, createdAt);
+      id = Number(info.lastInsertRowid);
+    }
+
+    this.syncHomeChurchNewcomerById(id);
+
+    const totalCount = this.getHomeChurchPublicSummary(cleanSlug).totalCount;
+    return {
+      ok: true,
+      totalCount,
+      result: {
+        id,
+        groupSlug: cleanSlug,
+        name,
+        phone: rawPhone,
+        normalizedPhone: phoneRes.normalizedPhone,
+        invitedBy,
+        updatedExisting,
+        createdAt: savedCreatedAt,
+      },
+    };
+  }
+
+  getHomeChurchPublicSummary(groupSlug = 'selesajaya'): { groupSlug: string; totalCount: number } {
+    const cleanSlug = (groupSlug || 'selesajaya').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'selesajaya';
+    const row = this.db
+      .prepare('SELECT COUNT(*) AS cnt FROM home_church_newcomers WHERE group_slug = ?')
+      .get(cleanSlug) as { cnt: number };
+    return { groupSlug: cleanSlug, totalCount: Number(row?.cnt || 0) };
+  }
+
+  getHomeChurchAdminOverview(groupSlug = 'selesajaya'): HomeChurchAdminResponse {
+    const cleanSlug = (groupSlug || 'selesajaya').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'selesajaya';
+    const rows = this.db
+      .prepare(
+        'SELECT * FROM home_church_newcomers WHERE group_slug = ? ORDER BY id DESC'
+      )
+      .all(cleanSlug) as unknown as PersistedHomeChurchNewcomerRow[];
+
+    const newcomers: HomeChurchNewcomerRecord[] = rows.map((r) => {
+      const msg = `Hi ${r.guest_name}! 🎄 So wonderful having you join us for *Christmas @ Home Church* (Selesa Jaya) at Bro Mahendran & Sis Jessica's place! Thank you for coming with ${r.invited_by} — we'd also love to welcome you to our main Christmas Celebration on *Thu, 24 Dec (7:30 PM)* at Menara Zurich, Level 8! ✨`;
+      return {
+        id: r.id,
+        groupSlug: r.group_slug,
+        name: r.guest_name,
+        phone: r.phone,
+        normalizedPhone: r.normalized_phone,
+        invitedBy: r.invited_by,
+        createdAt: r.created_at,
+        whatsappUrl: `https://wa.me/${r.normalized_phone}?text=${encodeURIComponent(msg)}`,
+      };
+    });
+
+    return {
+      groupSlug: cleanSlug,
+      totalCount: newcomers.length,
+      newcomers,
+    };
+  }
+
+  deleteHomeChurchNewcomer(id: number): { deleted: boolean; groupSlug: string } {
+    const existing = this.db
+      .prepare('SELECT id, group_slug FROM home_church_newcomers WHERE id = ?')
+      .get(id) as { id: number; group_slug: string } | undefined;
+    if (!existing) return { deleted: false, groupSlug: 'selesajaya' };
+
+    this.db.prepare('DELETE FROM home_church_newcomers WHERE id = ?').run(id);
+    if (this.remote) {
+      this.enqueueRemote(async (remote) => {
+        if (remote.deleteHomeChurchNewcomer) {
+          await remote.deleteHomeChurchNewcomer(id);
+        }
+      });
+    }
+    return { deleted: true, groupSlug: existing.group_slug || 'selesajaya' };
   }
 }

@@ -54,6 +54,8 @@ import { OpeningLabPage } from './opening/OpeningLabPage.tsx';
 import { MemberReservePage } from './reserve/MemberReservePage.tsx';
 import { ChristmasPosterPage } from './poster/ChristmasPosterPage.tsx';
 import { EvangelismPage } from './evangelism/EvangelismPage.tsx';
+import { HomeChurchSelesaJayaPage } from './homechurch/HomeChurchSelesaJayaPage.tsx';
+import { HomeChurchPosterPage } from './homechurch/HomeChurchPosterPage.tsx';
 
 type RouteMode =
   | 'player'
@@ -63,12 +65,17 @@ type RouteMode =
   | 'register'
   | 'reserve'
   | 'evangelism'
+  | 'homechurchselesajaya'
+  | 'homechurchselesajaya-poster'
   | 'opening'
   | 'present'
   | 'poster'
   | 'admin';
 
 function resolveRouteMode(pathname: string): RouteMode {
+  const normalized = pathname.toLowerCase();
+  if (normalized.startsWith('/homechurchselesajaya/poster')) return 'homechurchselesajaya-poster';
+  if (normalized.startsWith('/homechurchselesajaya')) return 'homechurchselesajaya';
   if (pathname.startsWith('/team')) return 'team';
   if (pathname.startsWith('/storyboard')) return 'storyboard';
   if (pathname.startsWith('/winners')) return 'winners';
@@ -326,7 +333,11 @@ export function App() {
               ? '/reserve'
               : nextMode === 'evangelism'
                 ? '/evangelism'
-                : nextMode === 'opening'
+                : nextMode === 'homechurchselesajaya'
+                  ? '/homechurchselesajaya'
+                  : nextMode === 'homechurchselesajaya-poster'
+                    ? '/homechurchselesajaya/poster'
+                    : nextMode === 'opening'
                 ? '/opening'
                 : nextMode === 'present'
                   ? '/present'
@@ -410,6 +421,8 @@ export function App() {
     routeMode === 'register' ||
     routeMode === 'reserve' ||
     routeMode === 'evangelism' ||
+    routeMode === 'homechurchselesajaya' ||
+    routeMode === 'homechurchselesajaya-poster' ||
     routeMode === 'opening' ||
     routeMode === 'present' ||
     routeMode === 'poster';
@@ -418,6 +431,8 @@ export function App() {
     routeMode === 'register' ||
     routeMode === 'reserve' ||
     routeMode === 'evangelism' ||
+    routeMode === 'homechurchselesajaya' ||
+    routeMode === 'homechurchselesajaya-poster' ||
     routeMode === 'opening' ||
     routeMode === 'poster';
 
@@ -578,6 +593,14 @@ export function App() {
           <MemberReservePage settings={settings} />
         ) : routeMode === 'evangelism' ? (
           <EvangelismPage />
+        ) : routeMode === 'homechurchselesajaya' ? (
+          <HomeChurchSelesaJayaPage
+            onOpenPoster={() => navigateMode('homechurchselesajaya-poster')}
+          />
+        ) : routeMode === 'homechurchselesajaya-poster' ? (
+          <HomeChurchPosterPage
+            onBackToForm={() => navigateMode('homechurchselesajaya')}
+          />
         ) : routeMode === 'opening' ? (
           <OpeningLabPage />
         ) : routeMode === 'poster' ? (

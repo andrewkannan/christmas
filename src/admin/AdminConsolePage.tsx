@@ -28,6 +28,7 @@ import {
 } from '../lib/api.ts';
 import { ChristmasCrownArt } from '../crown/ChristmasCrownArt.tsx';
 import { AdminEvangelismPanel } from './AdminEvangelismPanel.tsx';
+import { AdminHomeChurchPanel } from './AdminHomeChurchPanel.tsx';
 import {
   CheckCircleIcon,
   CloseIcon,
@@ -1715,6 +1716,9 @@ export function AdminConsolePage({
           )
         )}
       </section>
+
+      {/* Christmas @ Home Church (Selesa Jaya) Newcomers */}
+      <AdminHomeChurchPanel isAdminUser={isAdminUser} />
 
       {/* Christmas Evangelism Slots & Volunteers Manager */}
       <AdminEvangelismPanel isAdminUser={isAdminUser} />

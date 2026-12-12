@@ -1831,5 +1831,92 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
     })
   );
 
+  // =========================================================================
+  // /homechurchselesajaya — Christmas @ Home Church Newcomer Sign-Up
+  // =========================================================================
+
+  const HomeChurchNewcomerSchema = z.object({
+    name: z
+      .string()
+      .trim()
+      .min(2, 'Please enter the newcomer’s full name (at least 2 characters).')
+      .max(80, 'Name must be 80 characters or fewer.'),
+    phone: z
+      .string()
+      .trim()
+      .min(5, 'Please enter a valid mobile / WhatsApp number.')
+      .max(32, 'Phone number is too long.'),
+    invitedBy: z
+      .string()
+      .trim()
+      .min(2, 'Please enter who brought / invited them.')
+      .max(80, 'Brought by name must be 80 characters or fewer.'),
+    countryCode: z.string().regex(/^\d{1,4}$/).optional(),
+  });
+
+  router.get('/public/home-church/:slug/summary', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(db.getHomeChurchPublicSummary(req.params.slug));
+  });
+
+  router.post(
+    '/public/home-church/:slug/signup',
+    asyncHandler(async (req, res) => {
+      const ip = getClientIp(req);
+      if (!leadLimiter.isAllowed(ip)) {
+        res.status(429).json({
+          error: 'Too many sign-ups from this device right now. Please wait a minute and try again.',
+        });
+        return;
+      }
+
+      const parsed = HomeChurchNewcomerSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({
+          error: parsed.error.issues[0]?.message || 'Please check the newcomer’s details.',
+        });
+        return;
+      }
+
+      const outcome = db.submitHomeChurchNewcomer(req.params.slug, parsed.data);
+      if (!outcome.ok) {
+        res.status(outcome.status).json({ error: outcome.error });
+        return;
+      }
+
+      await db.flushPersistence();
+      res.status(201).json({
+        result: outcome.result,
+        totalCount: outcome.totalCount,
+      });
+    })
+  );
+
+  router.get('/team/home-church/:slug', requireActiveTeamAuth, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(db.getHomeChurchAdminOverview(req.params.slug));
+  });
+
+  router.delete(
+    '/team/home-church/newcomers/:id',
+    requireTeamAdmin,
+    asyncHandler(async (req, res) => {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        res.status(400).json({ error: 'Invalid newcomer ID.' });
+        return;
+      }
+
+      const outcome = db.deleteHomeChurchNewcomer(id);
+      if (!outcome.deleted) {
+        res.status(404).json({ error: 'Home church newcomer not found.' });
+        return;
+      }
+
+      await db.flushPersistence();
+      res.json({ deleted: true, overview: db.getHomeChurchAdminOverview(outcome.groupSlug) });
+    })
+  );
+
   return router;
 }
