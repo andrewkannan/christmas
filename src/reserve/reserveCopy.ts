@@ -18,18 +18,24 @@ export interface ReserveCopy {
   phoneHint: string;
   nameLabel: string;
   autofillApplied: (name: string) => string;
+  autofillReservedApplied: (name: string, guestCount: number) => string;
   autofillSuggestLabel: (name: string) => string;
+  autofillReservedSuggestLabel: (name: string, guestCount: number) => string;
   autofillUseBtn: string;
   selfCheckTitle: string;
   selfCheckSub: string;
   familySeatsLabel: string;
   revivalSeatsPrompt: (seats: number) => string;
+  reservedSeatsPrompt: (seats: number, guestCount: number) => string;
   revivalSeatsConfirmBtn: string;
+  reservedSeatsConfirmBtn: string;
   revivalSeatsConfirmed: string;
   section2Legend: string;
   section2IntroWithSelf: string;
   section2IntroOnlyFriends: string;
   friendBadge: (idx: number) => string;
+  friendSavedTag: string;
+  friendNewBadge: (idx: number) => string;
   removeBtn: string;
   removeBtnAria: (idx: number) => string;
   friendNameLabel: string;
@@ -113,22 +119,35 @@ export const RESERVE_COPY: Record<ReserveLang, ReserveCopy> = {
     formStepTag: 'Church Member Reservation',
     formTitle: 'Reserve seats for family & friends',
     formSub:
-      'Start with your WhatsApp number — if you joined our REVIVAL CONFERENCE, we’ll autofill your name and family seats for you!',
+      'Start with your WhatsApp number — we’ll autofill your existing reservation (including guests) or your REVIVAL CONFERENCE record so you can update details or add guests faster!',
     section1Legend: '1. Your Details & Family Members',
     phoneLabel: 'Your WhatsApp number',
     phoneHint: 'e.g. 012-345 6789 (or +65 8123 4567)',
     nameLabel: 'Your name',
     autofillApplied: (name) =>
       `Welcome back, ${name}! Filled in from your REVIVAL CONFERENCE record (edit anytime).`,
+    autofillReservedApplied: (name, guestCount) =>
+      guestCount > 0
+        ? `Welcome back, ${name}! Loaded your saved family seats & ${guestCount} ${guestCount === 1 ? 'invited guest' : 'invited guests'} — edit details or add more guests below.`
+        : `Welcome back, ${name}! Loaded your saved family reservation — update details or add invited guests below.`,
     autofillSuggestLabel: (name) => `REVIVAL CONFERENCE record found: ${name}`,
-    autofillUseBtn: 'Use this name',
+    autofillReservedSuggestLabel: (name, guestCount) =>
+      guestCount > 0
+        ? `Existing reservation found for ${name} (+${guestCount} ${guestCount === 1 ? 'guest' : 'guests'})`
+        : `Existing reservation found for ${name}`,
+    autofillUseBtn: 'Load my details',
     selfCheckTitle: 'Reserve seats for me & my family members',
     selfCheckSub:
       'Uncheck if you already booked your own seats and only want to add invited friends or guests.',
     familySeatsLabel: 'Seats for you & family members:',
     revivalSeatsPrompt: (seats) =>
       `From your REVIVAL CONFERENCE tickets, we pre-filled ${enSeats(seats)} for your family members. Please confirm if you’d like to add (+) or reduce (−), then continue to invited friends below.`,
+    reservedSeatsPrompt: (seats, guestCount) =>
+      guestCount > 0
+        ? `You currently have ${enSeats(seats)} reserved for your family & ${guestCount} ${guestCount === 1 ? 'invited guest' : 'invited guests'} loaded below. Adjust (+ / −) or edit/add guests anytime.`
+        : `You currently have ${enSeats(seats)} reserved for your family. Adjust with + / − if needed, or add invited friends below.`,
     revivalSeatsConfirmBtn: 'Confirm seats & add friends ↓',
+    reservedSeatsConfirmBtn: 'Jump to invited guests ↓',
     revivalSeatsConfirmed: 'Family seats confirmed — add any friends you’re bringing below.',
     section2Legend: '2. Friends & Invited Guests You’re Bringing',
     section2IntroWithSelf:
@@ -136,6 +155,8 @@ export const RESERVE_COPY: Record<ReserveLang, ReserveCopy> = {
     section2IntroOnlyFriends:
       'Add each friend, colleague, or invited guest you’re bringing with their name and WhatsApp number.',
     friendBadge: (idx) => `Invited Friend / Guest #${idx}`,
+    friendSavedTag: 'Already reserved · Editable',
+    friendNewBadge: (idx) => `Add New Friend / Guest #${idx}`,
     removeBtn: 'Remove',
     removeBtnAria: (idx) => `Remove Invited Friend or Guest #${idx}`,
     friendNameLabel: 'Friend / Guest name',
@@ -182,8 +203,8 @@ export const RESERVE_COPY: Record<ReserveLang, ReserveCopy> = {
     googleCalBtn: 'Add to Google Calendar',
     icsBtn: 'Apple / Outlook calendar',
     icsError: 'Couldn’t create the calendar file on this device. Try “Google Calendar” instead.',
-    moreFriendsPrompt: 'Bringing more friends or guests?',
-    addMoreFriendsBtn: 'Add more friends / guests',
+    moreFriendsPrompt: 'Need to update details or bring more friends?',
+    addMoreFriendsBtn: 'Update reservation / add more friends',
     anotherMemberBtn: 'Reserve for another member',
     routeTitle: (building) => `Your way to ${building}`,
     routeSub:
@@ -222,22 +243,35 @@ export const RESERVE_COPY: Record<ReserveLang, ReserveCopy> = {
     formStepTag: 'சபை உறுப்பினர் முன்பதிவு',
     formTitle: 'குடும்பம் & நண்பர்களுக்கான இருக்கைகள்',
     formSub:
-      'முதலில் உங்கள் WhatsApp எண்ணை உள்ளிடவும் — நீங்கள் எங்கள் REVIVAL CONFERENCE-இல் கலந்துகொண்டிருந்தால், உங்கள் பெயர் மற்றும் குடும்ப இருக்கை எண்ணிக்கை தானாக நிரப்பப்படும்!',
+      'முதலில் உங்கள் WhatsApp எண்ணை உள்ளிடவும் — உங்கள் முந்தைய முன்பதிவு (விருந்தினர்கள் உட்பட) அல்லது REVIVAL CONFERENCE விவரம் தானாக நிரப்பப்படும்!',
     section1Legend: '1. உங்கள் விவரம் & குடும்ப உறுப்பினர்கள்',
     phoneLabel: 'உங்கள் WhatsApp எண்',
     phoneHint: 'எ.கா: 012-345 6789 (அல்லது +65 8123 4567)',
     nameLabel: 'உங்கள் பெயர்',
     autofillApplied: (name) =>
       `மீண்டும் வருக, ${name}! REVIVAL CONFERENCE பதிவிலிருந்து உங்கள் பெயர் நிரப்பப்பட்டது (தேவையானால் மாற்றலாம்).`,
+    autofillReservedApplied: (name, guestCount) =>
+      guestCount > 0
+        ? `மீண்டும் வருக, ${name}! உங்கள் முன்பதிவு & ${guestCount} அழைக்கப்பட்ட விருந்தினர்கள் நிரப்பப்பட்டன — விவரங்களை மாற்றலாம் அல்லது மேலும் சேர்க்கலாம்.`
+        : `மீண்டும் வருக, ${name}! உங்கள் குடும்ப இருக்கை முன்பதிவு நிரப்பப்பட்டது — மாற்றலாம் அல்லது கீழே நண்பர்களைச் சேர்க்கலாம்.`,
     autofillSuggestLabel: (name) => `REVIVAL CONFERENCE பதிவு உள்ளது: ${name}`,
-    autofillUseBtn: 'இந்தப் பெயரைப் பயன்படுத்து',
+    autofillReservedSuggestLabel: (name, guestCount) =>
+      guestCount > 0
+        ? `ஏற்கனவே முன்பதிவு உள்ளது: ${name} (+${guestCount} விருந்தினர்கள்)`
+        : `ஏற்கனவே முன்பதிவு உள்ளது: ${name}`,
+    autofillUseBtn: 'விவரங்களை நிரப்பு',
     selfCheckTitle: 'எனக்கும் என் குடும்ப உறுப்பினர்களுக்கும் இருக்கை பதிவு செய்',
     selfCheckSub:
       'உங்கள் இருக்கைகளை ஏற்கனவே பதிவு செய்துவிட்டால், இதைத் தேர்வு நீக்கி நண்பர்களை மட்டும் சேர்க்கலாம்.',
     familySeatsLabel: 'உங்கள் & குடும்ப உறுப்பினர்களுக்கான இருக்கைகள்:',
     revivalSeatsPrompt: (seats) =>
       `உங்கள் REVIVAL CONFERENCE டிக்கெட் பதிவின்படி ${taSeats(seats)} நிரப்பப்பட்டுள்ளன. கூட்ட (+) அல்லது குறைக்க (−) விரும்பினால் மாற்றி உறுதிப்படுத்தி, கீழே நண்பர்களைச் சேர்க்கவும்.`,
+    reservedSeatsPrompt: (seats, guestCount) =>
+      guestCount > 0
+        ? `தற்போது உங்கள் குடும்பத்திற்கு ${taSeats(seats)} மற்றும் ${guestCount} விருந்தினர்கள் பதிவு செய்யப்பட்டுள்ளன. கீழே மாற்றலாம் அல்லது புதிய நண்பர்களைச் சேர்க்கலாம்.`
+        : `தற்போது உங்கள் குடும்பத்திற்கு ${taSeats(seats)} பதிவு செய்யப்பட்டுள்ளன. மாற்றலாம் அல்லது கீழே நண்பர்களைச் சேர்க்கலாம்.`,
     revivalSeatsConfirmBtn: 'இருக்கைகளை உறுதி செய் & நண்பர்களைச் சேர் ↓',
+    reservedSeatsConfirmBtn: 'விருந்தினர் பட்டியலுக்குச் செல் ↓',
     revivalSeatsConfirmed: 'குடும்ப இருக்கைகள் உறுதி செய்யப்பட்டது — கீழே நீங்கள் அழைக்கும் நண்பர்களைச் சேர்க்கலாம்.',
     section2Legend: '2. நீங்கள் அழைத்து வரும் நண்பர்கள் & விருந்தினர்கள்',
     section2IntroWithSelf:
@@ -245,6 +279,8 @@ export const RESERVE_COPY: Record<ReserveLang, ReserveCopy> = {
     section2IntroOnlyFriends:
       'நீங்கள் அழைத்து வரும் நண்பர்கள், உறவினர்கள் அல்லது விருந்தினர்களின் பெயர் மற்றும் WhatsApp எண்ணைச் சேர்க்கவும்.',
     friendBadge: (idx) => `அழைக்கப்படும் நண்பர் / விருந்தினர் #${idx}`,
+    friendSavedTag: 'ஏற்கனவே பதிவு · மாற்றலாம்',
+    friendNewBadge: (idx) => `புதிய நண்பர் / விருந்தினர் #${idx}`,
     removeBtn: 'நீக்கு',
     removeBtnAria: (idx) => `நண்பர் / விருந்தினர் #${idx} ஐ நீக்கு`,
     friendNameLabel: 'நண்பர் / விருந்தினர் பெயர்',
@@ -291,8 +327,8 @@ export const RESERVE_COPY: Record<ReserveLang, ReserveCopy> = {
     googleCalBtn: 'Google Calendar-இல் சேர்',
     icsBtn: 'Apple / Outlook காலண்டர்',
     icsError: 'இந்த சாதனத்தில் காலண்டர் கோப்பை உருவாக்க முடியவில்லை. Google Calendar-ஐ முயற்சிக்கவும்.',
-    moreFriendsPrompt: 'மேலும் நண்பர்கள் அல்லது விருந்தினர்களை அழைக்கிறீர்களா?',
-    addMoreFriendsBtn: 'மேலும் நண்பர்கள் / விருந்தினர்களைச் சேர்',
+    moreFriendsPrompt: 'விவரங்களை மாற்ற அல்லது மேலும் நண்பர்களைச் சேர்க்க வேண்டுமா?',
+    addMoreFriendsBtn: 'முன்பதிவை மாற்று / மேலும் நண்பர்களைச் சேர்',
     anotherMemberBtn: 'மற்றொரு உறுப்பினருக்காக முன்பதிவு செய்',
     routeTitle: (building) => `${building} செல்லும் வழி`,
     routeSub:

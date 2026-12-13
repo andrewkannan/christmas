@@ -13509,11 +13509,38 @@ body:has(.app-shell--invite) {
   gap: 0.8rem;
 }
 
+.mr-soul-card--saved {
+  border-color: rgba(5, 150, 105, 0.45);
+  background: linear-gradient(180deg, #f6fef9 0%, #ffffff 48%);
+  box-shadow: 0 4px 14px rgba(5, 150, 105, 0.08);
+}
+
 .mr-soul-card__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.mr-soul-card__badges {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.mr-soul-card__saved-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: #d1fae5;
+  border: 1px solid #6ee7b7;
+  color: #065f46;
+  font-size: 0.74rem;
+  font-weight: 700;
 }
 
 .mr-soul-card__badge {

@@ -725,13 +725,30 @@ export interface MemberDirectoryImportResult {
   lastImportedAt: string;
 }
 
+export interface ExistingReservedGuest {
+  id: number;
+  name: string;
+  phone: string;
+  seats: number;
+}
+
+export interface ExistingMemberReservationLookup {
+  hasSelf: boolean;
+  selfId?: number;
+  memberSeats: number;
+  guests: ExistingReservedGuest[];
+}
+
 export interface MemberLookupResult {
   matched: boolean;
+  source?: 'reservation' | 'revival';
   name?: string;
   defaultSeats?: number;
+  existingReservation?: ExistingMemberReservationLookup;
 }
 
 export interface MemberReserveSoulInput {
+  id?: number;
   name: string;
   phone: string;
   seats?: number;

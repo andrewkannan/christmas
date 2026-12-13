@@ -1435,14 +1435,24 @@ describe('Christmas Pocket Arcade API & Security', () => {
       .set('X-Forwarded-For', '198.51.100.10')
       .send({ phone: '010-508 7004' })
       .expect(200);
-    expect(hitMy.body).toEqual({ matched: true, name: 'yuvanesh kovalan', defaultSeats: 1 });
+    expect(hitMy.body).toEqual({
+      matched: true,
+      source: 'revival',
+      name: 'yuvanesh kovalan',
+      defaultSeats: 1,
+    });
 
     const hitSg = await request(app)
       .post('/api/public/member-lookup')
       .set('X-Forwarded-For', '198.51.100.10')
       .send({ phone: '+65 8514 0508' })
       .expect(200);
-    expect(hitSg.body).toEqual({ matched: true, name: 'Andrew Kannan', defaultSeats: 2 });
+    expect(hitSg.body).toEqual({
+      matched: true,
+      source: 'revival',
+      name: 'Andrew Kannan',
+      defaultSeats: 2,
+    });
 
     // Typo +68167500653 was normalized to MY 016-7500653
     const hitTypoFix = await request(app)
@@ -1450,7 +1460,12 @@ describe('Christmas Pocket Arcade API & Security', () => {
       .set('X-Forwarded-For', '198.51.100.10')
       .send({ phone: '016-750 0653' })
       .expect(200);
-    expect(hitTypoFix.body).toEqual({ matched: true, name: 'Shane', defaultSeats: 1 });
+    expect(hitTypoFix.body).toEqual({
+      matched: true,
+      source: 'revival',
+      name: 'Shane',
+      defaultSeats: 1,
+    });
 
     // Partial phone never matches
     const partial = await request(app)
@@ -1489,14 +1504,27 @@ describe('Christmas Pocket Arcade API & Security', () => {
       .expect(201);
     expect(noZoneRes.body.reservation.churchZone).toBe('Johor Bahru');
 
-    // Admin purge wipes all directory entries
+    // Admin purge wipes all directory entries (directory-only phone no longer matches,
+    // while an already-reserved member still autofills from their live reservation)
     await agent.delete('/api/team/member-directory').expect(200);
-    const afterPurge = await request(app)
+    const dirOnlyAfterPurge = await request(app)
+      .post('/api/public/member-lookup')
+      .set('X-Forwarded-For', '198.51.100.11')
+      .send({ phone: '010-508 7004' })
+      .expect(200);
+    expect(dirOnlyAfterPurge.body).toEqual({ matched: false });
+
+    const reservedAfterPurge = await request(app)
       .post('/api/public/member-lookup')
       .set('X-Forwarded-For', '198.51.100.11')
       .send({ phone: '+65 8514 0508' })
       .expect(200);
-    expect(afterPurge.body).toEqual({ matched: false });
+    expect(reservedAfterPurge.body).toMatchObject({
+      matched: true,
+      source: 'reservation',
+      name: 'Andrew Kannan',
+      defaultSeats: 2,
+    });
   });
 
   it('tracks visits only for /, /register, and /reserve, and supports password-protected reset of visits and arcade counts while preserving registrations', async () => {
@@ -2200,6 +2228,113 @@ describe('Christmas Pocket Arcade API & Security', () => {
       .expect(200);
     expect(delRes.body.deleted).toBe(true);
     expect(delRes.body.overview.totalCount).toBe(0);
+  });
+
+  it('autofills existing /reserve family seats & invited guests on member-lookup and updates in place without duplicates', async () => {
+    // 1. Initial reservation: 3 family seats + 1 invited guest (2 seats) = 5 seats across 2 rows
+    const initial = await request(app)
+      .post('/api/public/member-reserve')
+      .send({
+        memberName: 'Rebecca Raj',
+        memberPhone: '012-444 5566',
+        includeSelf: true,
+        memberSeats: 3,
+        souls: [{ name: 'Sarah Tan', phone: '016-333 2211', seats: 2 }],
+        clientRequestId: 'mres-autofill-init-1',
+      })
+      .expect(201);
+
+    const savedSelfId = initial.body.reservation.entries.find((e: { isSelf: boolean }) => e.isSelf).id;
+    const savedGuestId = initial.body.reservation.entries.find((e: { isSelf: boolean }) => !e.isSelf).id;
+
+    // 2. Returning member types their phone -> lookup returns existing reservation + invited guests
+    const lookup = await request(app)
+      .post('/api/public/member-lookup')
+      .set('X-Forwarded-For', '203.0.113.199')
+      .send({ phone: '012-444 5566' })
+      .expect(200);
+
+    expect(lookup.body).toMatchObject({
+      matched: true,
+      source: 'reservation',
+      name: 'Rebecca Raj',
+      defaultSeats: 3,
+      existingReservation: {
+        hasSelf: true,
+        selfId: savedSelfId,
+        memberSeats: 3,
+        guests: [
+          {
+            id: savedGuestId,
+            name: 'Sarah Tan',
+            phone: '016-333 2211',
+            seats: 2,
+          },
+        ],
+      },
+    });
+
+    // 3. Returning member updates family seats (3 -> 4), edits Sarah (name + phone + seats 2 -> 3), and adds David (2 seats)
+    const updated = await request(app)
+      .post('/api/public/member-reserve')
+      .send({
+        memberName: 'Rebecca Raj',
+        memberPhone: '012-444 5566',
+        includeSelf: true,
+        memberSeats: 4,
+        souls: [
+          { id: savedGuestId, name: 'Sarah Tan Mei', phone: '016-333 9999', seats: 3 },
+          { name: 'David Lim', phone: '017-888 7766', seats: 2 },
+        ],
+        clientRequestId: 'mres-autofill-update-2',
+      })
+      .expect(201);
+
+    expect(updated.body.reservation).toMatchObject({
+      totalSeats: 9,
+      memberSeats: 4,
+      soulsSeats: 5,
+    });
+    expect(updated.body.reservation.entries).toHaveLength(3);
+    expect(updated.body.reservation.entries.find((e: { isSelf: boolean }) => e.isSelf)?.id).toBe(
+      savedSelfId
+    );
+    expect(
+      updated.body.reservation.entries.find((e: { name: string }) => e.name === 'Sarah Tan Mei')?.id
+    ).toBe(savedGuestId);
+
+    // Total Crown headcount must be 9 across 3 rows (NO duplicates!)
+    const crown = await request(app).get('/api/public/crown-status').expect(200);
+    expect(crown.body).toMatchObject({
+      registeredSoulsHeadcount: 9,
+      registeredGroupsCount: 3,
+    });
+
+    // 4. Security check: another member passing Rebecca's savedGuestId cannot overwrite Rebecca's guest
+    await request(app)
+      .post('/api/public/member-reserve')
+      .send({
+        memberName: 'Other Member',
+        memberPhone: '019-111 2233',
+        includeSelf: false,
+        souls: [{ id: savedGuestId, name: 'Someone Else', phone: '019-999 8877', seats: 1 }],
+        clientRequestId: 'mres-autofill-ownership-3',
+      })
+      .expect(201);
+
+    const lookupAfter = await request(app)
+      .post('/api/public/member-lookup')
+      .set('X-Forwarded-For', '203.0.113.200')
+      .send({ phone: '012-444 5566' })
+      .expect(200);
+
+    expect(lookupAfter.body.existingReservation.guests).toHaveLength(2);
+    expect(lookupAfter.body.existingReservation.guests[0]).toMatchObject({
+      id: savedGuestId,
+      name: 'Sarah Tan Mei',
+      phone: '016-333 9999',
+      seats: 3,
+    });
   });
 });
 

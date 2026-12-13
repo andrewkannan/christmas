@@ -1,5 +1,9 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
-import type { EventSettings, MemberReserveResult } from '../types.ts';
+import type {
+  EventSettings,
+  ExistingMemberReservationLookup,
+  MemberReserveResult,
+} from '../types.ts';
 import { lookupMemberByPhone, submitMemberReservation } from '../lib/api.ts';
 import {
   playCinematicConfirmationSound,
@@ -37,6 +41,7 @@ const { venue } = KING_OF_GLORY_INVITE;
 
 interface FriendDraft {
   key: string;
+  existingId?: number;
   name: string;
   phone: string;
   seats: number;
@@ -324,18 +329,35 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
   const [memberSeats, setMemberSeats] = useState<number>(1);
   const [friends, setFriends] = useState<FriendDraft[]>(() => [createEmptyFriend()]);
 
-  // Privacy-preserving phone-first autofill state (name + past REVIVAL CONFERENCE ticket count)
+  // Privacy-preserving phone-first autofill state (existing /reserve reservation OR past REVIVAL CONFERENCE record)
   const [autofillState, setAutofillState] = useState<
     | { kind: 'idle' }
-    | { kind: 'applied'; name: string; pastSeats: number }
-    | { kind: 'suggested'; name: string; pastSeats: number }
+    | {
+        kind: 'applied';
+        source: 'reservation' | 'revival';
+        name: string;
+        pastSeats: number;
+        guestCount: number;
+      }
+    | {
+        kind: 'suggested';
+        source: 'reservation' | 'revival';
+        name: string;
+        pastSeats: number;
+        guestCount: number;
+        existingReservation?: ExistingMemberReservationLookup;
+      }
   >({ kind: 'idle' });
   const [seatsPrefillNotice, setSeatsPrefillNotice] = useState<'none' | 'prompt' | 'confirmed'>('none');
+  const [seatsPrefillSource, setSeatsPrefillSource] = useState<'reservation' | 'revival'>('revival');
   const [pastTicketsCount, setPastTicketsCount] = useState<number>(1);
+  const [existingGuestsCount, setExistingGuestsCount] = useState<number>(0);
 
   const lastLookedUpDigitsRef = useRef<string>('');
   const nameManuallyEditedRef = useRef<boolean>(false);
   const seatsManuallyEditedRef = useRef<boolean>(false);
+  const friendsManuallyEditedRef = useRef<boolean>(false);
+  const friendsFromLookupRef = useRef<boolean>(false);
 
   const [errors, setErrors] = useState<FormErrors>({ friends: {} });
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -360,7 +382,21 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
     playCinematicSoftTouch(next === 'ta');
   };
 
-  // Debounced exact-phone lookup against the private server-side JB REVIVAL CONFERENCE directory
+  const buildFriendsFromExisting = (existing: ExistingMemberReservationLookup): FriendDraft[] => {
+    const savedRows: FriendDraft[] = existing.guests.slice(0, MAX_FRIENDS).map((g) => ({
+      key: `existing-${g.id}`,
+      existingId: g.id,
+      name: g.name,
+      phone: g.phone,
+      seats: Math.min(MAX_SEATS, Math.max(1, Number(g.seats) || 1)),
+    }));
+    if (savedRows.length < MAX_FRIENDS) {
+      savedRows.push(createEmptyFriend());
+    }
+    return savedRows;
+  };
+
+  // Debounced exact-phone lookup against existing /reserve records first, then JB REVIVAL CONFERENCE directory
   useEffect(() => {
     const digits = memberPhone.replace(/\D/g, '');
     if (digits.length < 9 || digits.length > 15) {
@@ -368,6 +404,11 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
         lastLookedUpDigitsRef.current = '';
         setAutofillState({ kind: 'idle' });
         setSeatsPrefillNotice('none');
+        setExistingGuestsCount(0);
+        if (friendsFromLookupRef.current && !friendsManuallyEditedRef.current) {
+          friendsFromLookupRef.current = false;
+          setFriends([createEmptyFriend()]);
+        }
       }
       return;
     }
@@ -380,30 +421,93 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
         const res = await lookupMemberByPhone(memberPhone);
         if (cancelled) return;
         if (res.matched && res.name) {
-          const pastSeats = Math.min(MAX_SEATS, Math.max(1, Number(res.defaultSeats) || 1));
+          const source: 'reservation' | 'revival' =
+            res.source === 'reservation' ? 'reservation' : 'revival';
+          const existing = res.existingReservation;
+          const guestCount = existing?.guests.length ?? 0;
+          const pastSeats = Math.min(
+            MAX_SEATS,
+            Math.max(
+              1,
+              source === 'reservation' && existing?.hasSelf
+                ? Number(existing.memberSeats) || 1
+                : Number(res.defaultSeats) || 1
+            )
+          );
           setPastTicketsCount(pastSeats);
+          setExistingGuestsCount(guestCount);
 
           const currentName = memberName.trim();
-          if (!currentName || !nameManuallyEditedRef.current) {
+          const shouldAutoApplyName = !currentName || !nameManuallyEditedRef.current;
+          const matchesExistingName = currentName.toLowerCase() === res.name.toLowerCase();
+
+          if (shouldAutoApplyName) {
             setMemberName(res.name);
             setErrors((prev) => ({ ...prev, memberName: undefined }));
-            setAutofillState({ kind: 'applied', name: res.name, pastSeats });
+            setAutofillState({ kind: 'applied', source, name: res.name, pastSeats, guestCount });
             playCinematicSoftTouch(true);
-            setAnnouncement(copy.autofillApplied(res.name));
-          } else if (currentName.toLowerCase() !== res.name.toLowerCase()) {
-            setAutofillState({ kind: 'suggested', name: res.name, pastSeats });
+            setAnnouncement(
+              source === 'reservation'
+                ? copy.autofillReservedApplied(res.name, guestCount)
+                : copy.autofillApplied(res.name)
+            );
+          } else if (!matchesExistingName) {
+            setAutofillState({
+              kind: 'suggested',
+              source,
+              name: res.name,
+              pastSeats,
+              guestCount,
+              existingReservation: existing,
+            });
           } else {
-            setAutofillState({ kind: 'applied', name: res.name, pastSeats });
+            setAutofillState({ kind: 'applied', source, name: res.name, pastSeats, guestCount });
           }
 
-          // Autofill family members seat count from REVIVAL CONFERENCE tickets & ask member to confirm
-          if (includeSelf && !seatsManuallyEditedRef.current) {
-            setMemberSeats(pastSeats);
-            setSeatsPrefillNotice('prompt');
+          if (shouldAutoApplyName || matchesExistingName) {
+            // Autofill existing reserved family seats OR past REVIVAL CONFERENCE ticket count
+            if (!seatsManuallyEditedRef.current) {
+              if (source === 'reservation' && existing) {
+                if (existing.hasSelf) {
+                  setIncludeSelf(true);
+                  setMemberSeats(pastSeats);
+                  setSeatsPrefillSource('reservation');
+                  setSeatsPrefillNotice('prompt');
+                } else if (includeSelf) {
+                  setMemberSeats(pastSeats);
+                  setSeatsPrefillSource('revival');
+                  setSeatsPrefillNotice('none');
+                }
+              } else if (includeSelf) {
+                setMemberSeats(pastSeats);
+                setSeatsPrefillSource('revival');
+                setSeatsPrefillNotice('prompt');
+              }
+            }
+
+            // Autofill existing reserved invited guests (+ 1 ready blank card to add more faster)
+            if (source === 'reservation' && existing && existing.guests.length > 0) {
+              setFriends((curr) => {
+                const hasManualTypedFriends =
+                  friendsManuallyEditedRef.current &&
+                  curr.some((r) => !r.existingId && (r.name.trim().length > 0 || r.phone.trim().length > 0));
+                if (hasManualTypedFriends) return curr;
+                friendsFromLookupRef.current = true;
+                return buildFriendsFromExisting(existing);
+              });
+            } else if (friendsFromLookupRef.current && !friendsManuallyEditedRef.current) {
+              friendsFromLookupRef.current = false;
+              setFriends([createEmptyFriend()]);
+            }
           }
         } else {
           setAutofillState({ kind: 'idle' });
           setSeatsPrefillNotice('none');
+          setExistingGuestsCount(0);
+          if (friendsFromLookupRef.current && !friendsManuallyEditedRef.current) {
+            friendsFromLookupRef.current = false;
+            setFriends([createEmptyFriend()]);
+          }
         }
       } catch {
         // Silently degrade if rate-limited or offline
@@ -457,6 +561,7 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
   };
 
   const handleFriendChange = (key: string, patch: Partial<Omit<FriendDraft, 'key'>>) => {
+    friendsManuallyEditedRef.current = true;
     setFriends((prev) => prev.map((row) => (row.key === key ? { ...row, ...patch } : row)));
     if (patch.name !== undefined) {
       setTouched((prev) => ({ ...prev, [`${key}-name`]: true }));
@@ -524,7 +629,8 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
     setSeatsPrefillNotice('confirmed');
     seatsManuallyEditedRef.current = true;
     playCinematicSoftTouch(true);
-    let targetKey = friends[0]?.key;
+    const firstBlank = friends.find((f) => !f.existingId && f.name.trim().length === 0);
+    let targetKey = firstBlank?.key || friends[0]?.key;
     if (!targetKey) {
       const fresh = createEmptyFriend();
       targetKey = fresh.key;
@@ -625,6 +731,7 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
         includeSelf,
         memberSeats: includeSelf ? memberSeats : undefined,
         souls: activeFriends.map((row) => ({
+          ...(row.existingId ? { id: row.existingId } : {}),
           name: row.name.trim(),
           phone: row.phone.trim(),
           seats: row.seats,
@@ -646,22 +753,25 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
     }
   };
 
-  /** Keeps church member details pre-filled and lets them quickly add more friends/guests! */
+  /** Re-opens the form with the member's phone so their saved family + guests auto-load for fast edits or additions! */
   const handleAddMoreFriends = () => {
     const prev = completed;
     saveReservation(null);
     setCompleted(null);
     setJustReserved(false);
+    nameManuallyEditedRef.current = false;
+    seatsManuallyEditedRef.current = false;
+    friendsManuallyEditedRef.current = false;
+    friendsFromLookupRef.current = false;
+    lastLookedUpDigitsRef.current = '';
     if (prev) {
       setMemberName(prev.memberName);
       setMemberPhone(prev.memberPhone);
-      nameManuallyEditedRef.current = true;
-      seatsManuallyEditedRef.current = true;
-      lastLookedUpDigitsRef.current = prev.memberPhone.replace(/\D/g, '');
     }
     setAutofillState({ kind: 'idle' });
     setSeatsPrefillNotice('none');
-    setIncludeSelf(false);
+    setExistingGuestsCount(0);
+    setIncludeSelf(true);
     setMemberSeats(1);
     const fresh = createEmptyFriend();
     setFriends([fresh]);
@@ -670,7 +780,6 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
     setSubmitError('');
     batchRequestIdRef.current = newBatchRequestId();
     window.scrollTo({ top: 0, behavior: 'auto' });
-    window.setTimeout(() => friendNameRefs.current[fresh.key]?.focus(), 60);
   };
 
   const handleStartFresh = () => {
@@ -681,8 +790,11 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
     setMemberName('');
     setAutofillState({ kind: 'idle' });
     setSeatsPrefillNotice('none');
+    setExistingGuestsCount(0);
     nameManuallyEditedRef.current = false;
     seatsManuallyEditedRef.current = false;
+    friendsManuallyEditedRef.current = false;
+    friendsFromLookupRef.current = false;
     lastLookedUpDigitsRef.current = '';
     setIncludeSelf(true);
     setMemberSeats(1);
@@ -779,12 +891,23 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
                   {autofillState.kind === 'applied' && (
                     <div className="mr-autofill-pill" role="status">
                       <CheckCircleIcon size={16} />
-                      <span>{copy.autofillApplied(autofillState.name)}</span>
+                      <span>
+                        {autofillState.source === 'reservation'
+                          ? copy.autofillReservedApplied(autofillState.name, autofillState.guestCount)
+                          : copy.autofillApplied(autofillState.name)}
+                      </span>
                     </div>
                   )}
                   {autofillState.kind === 'suggested' && (
                     <div className="mr-autofill-pill mr-autofill-pill--suggest" role="status">
-                      <span>{copy.autofillSuggestLabel(autofillState.name)}</span>
+                      <span>
+                        {autofillState.source === 'reservation'
+                          ? copy.autofillReservedSuggestLabel(
+                              autofillState.name,
+                              autofillState.guestCount
+                            )
+                          : copy.autofillSuggestLabel(autofillState.name)}
+                      </span>
                       <button
                         type="button"
                         className="mr-autofill-pill__btn"
@@ -794,11 +917,27 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
                           setErrors((prev) => ({ ...prev, memberName: undefined }));
                           setAutofillState({
                             kind: 'applied',
+                            source: autofillState.source,
                             name: autofillState.name,
                             pastSeats: autofillState.pastSeats,
+                            guestCount: autofillState.guestCount,
                           });
-                          if (includeSelf && !seatsManuallyEditedRef.current) {
+                          const existing = autofillState.existingReservation;
+                          if (autofillState.source === 'reservation' && existing) {
+                            if (existing.hasSelf && !seatsManuallyEditedRef.current) {
+                              setIncludeSelf(true);
+                              setMemberSeats(autofillState.pastSeats);
+                              setSeatsPrefillSource('reservation');
+                              setSeatsPrefillNotice('prompt');
+                            }
+                            if (existing.guests.length > 0) {
+                              friendsFromLookupRef.current = true;
+                              friendsManuallyEditedRef.current = false;
+                              setFriends(buildFriendsFromExisting(existing));
+                            }
+                          } else if (includeSelf && !seatsManuallyEditedRef.current) {
                             setMemberSeats(autofillState.pastSeats);
+                            setSeatsPrefillSource('revival');
                             setSeatsPrefillNotice('prompt');
                           }
                           playCinematicSoftTouch(true);
@@ -915,14 +1054,18 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
                       {seatsPrefillNotice === 'prompt' && (
                         <div className="mr-seats-confirm" role="status">
                           <p className="mr-seats-confirm__text">
-                            {copy.revivalSeatsPrompt(pastTicketsCount)}
+                            {seatsPrefillSource === 'reservation'
+                              ? copy.reservedSeatsPrompt(pastTicketsCount, existingGuestsCount)
+                              : copy.revivalSeatsPrompt(pastTicketsCount)}
                           </p>
                           <button
                             type="button"
                             className="mr-seats-confirm__btn"
                             onClick={handleConfirmFamilySeatsAndMove}
                           >
-                            {copy.revivalSeatsConfirmBtn}
+                            {seatsPrefillSource === 'reservation'
+                              ? copy.reservedSeatsConfirmBtn
+                              : copy.revivalSeatsConfirmBtn}
                           </button>
                         </div>
                       )}
@@ -953,11 +1096,29 @@ export function MemberReservePage(_props: MemberReservePageProps = {}) {
                     const nameErrId = `${nameId}-err`;
                     const phoneErrId = `${phoneId}-err`;
 
+                    const isSavedGuest = row.existingId !== undefined;
+                    const hasAnySavedGuests = friends.some((f) => f.existingId !== undefined);
+
                     return (
-                      <div key={row.key} className="mr-soul-card">
+                      <div
+                        key={row.key}
+                        className={`mr-soul-card ${isSavedGuest ? 'mr-soul-card--saved' : ''}`}
+                      >
                         <div className="mr-soul-card__head">
-                          <span className="mr-soul-card__badge">{copy.friendBadge(idx + 1)}</span>
-                          {(friends.length > 1 || includeSelf) && (
+                          <div className="mr-soul-card__badges">
+                            <span className="mr-soul-card__badge">
+                              {!isSavedGuest && hasAnySavedGuests
+                                ? copy.friendNewBadge(idx + 1)
+                                : copy.friendBadge(idx + 1)}
+                            </span>
+                            {isSavedGuest && (
+                              <span className="mr-soul-card__saved-pill">
+                                <CheckCircleIcon size={13} />
+                                <span>{copy.friendSavedTag}</span>
+                              </span>
+                            )}
+                          </div>
+                          {!isSavedGuest && (friends.length > 1 || includeSelf) && (
                             <button
                               type="button"
                               className="mr-soul-card__remove"

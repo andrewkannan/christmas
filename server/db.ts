@@ -3391,6 +3391,7 @@ export class ArcadeDatabase {
 
     interface PlannedRow {
       clientRequestId: string;
+      existingId?: number;
       personType: SoulPersonType;
       soulName: string;
       soulPhoneRaw: string;
@@ -3442,8 +3443,11 @@ export class ArcadeDatabase {
           error: `Please choose between 1 and ${maxSeats} seats for ${name}.`,
         };
       }
+      const existingId =
+        typeof s?.id === 'number' && Number.isInteger(s.id) && s.id > 0 ? s.id : undefined;
       plannedRows.push({
         clientRequestId: `${batchId}-soul-${i}`,
+        existingId,
         personType: 'invited_guest',
         soulName: name,
         soulPhoneRaw: phoneRaw,
@@ -3515,7 +3519,40 @@ export class ArcadeDatabase {
     }
 
     const createdAt = new Date(this.now()).toISOString();
-    const insertedIds: number[] = [];
+    const touchedIds: number[] = [];
+    const extraSyncIds: number[] = [];
+    let anyInserted = false;
+
+    // Look up any existing reservations owned by this church member so returning members
+    // update their family seats / invited guest details in place instead of creating duplicates.
+    const ownedRows = this.db
+      .prepare(
+        `SELECT * FROM soul_registrations
+         WHERE member_normalized_phone = ?
+            OR (soul_normalized_phone = ? AND person_type = 'church_member')
+         ORDER BY id ASC`
+      )
+      .all(
+        memberPhoneRes.normalizedPhone,
+        memberPhoneRes.normalizedPhone
+      ) as unknown as PersistedSoulRegistrationRow[];
+
+    let existingSelfRow: PersistedSoulRegistrationRow | undefined;
+    const existingGuestById = new Map<number, PersistedSoulRegistrationRow>();
+    const existingGuestByPhone = new Map<string, PersistedSoulRegistrationRow>();
+    for (const r of ownedRows) {
+      const pType = this.resolveSoulPersonType(r);
+      if (pType === 'church_member') {
+        existingSelfRow = r;
+      } else if (pType === 'invited_guest' && r.member_normalized_phone === memberPhoneRes.normalizedPhone) {
+        existingGuestById.set(r.id, r);
+        if (r.soul_normalized_phone && !existingGuestByPhone.has(r.soul_normalized_phone)) {
+          existingGuestByPhone.set(r.soul_normalized_phone, r);
+        }
+      }
+    }
+
+    const claimedGuestIds = new Set<number>();
 
     this.db.exec('BEGIN IMMEDIATE');
     try {
@@ -3527,8 +3564,86 @@ export class ArcadeDatabase {
            attended_at, whatsapp_sent, notes, created_at
          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 0, '', 0, ?, ?)`
       );
+      const updateSelfStmt = this.db.prepare(
+        `UPDATE soul_registrations
+         SET person_type = 'church_member',
+             member_name = ?,
+             member_phone = ?,
+             member_normalized_phone = ?,
+             church_zone = ?,
+             soul_name = ?,
+             member_count = ?,
+             soul_phone = ?,
+             soul_normalized_phone = ?
+         WHERE id = ?`
+      );
+      const updateGuestStmt = this.db.prepare(
+        `UPDATE soul_registrations
+         SET person_type = 'invited_guest',
+             member_name = ?,
+             member_phone = ?,
+             church_zone = ?,
+             soul_name = ?,
+             member_count = ?,
+             soul_phone = ?,
+             soul_normalized_phone = ?
+         WHERE id = ?`
+      );
+      const updateMemberNameStmt = this.db.prepare(
+        `UPDATE soul_registrations
+         SET member_name = ?, member_phone = ?
+         WHERE id = ?`
+      );
 
       for (const row of plannedRows) {
+        if (row.personType === 'church_member' && existingSelfRow) {
+          updateSelfStmt.run(
+            memberName,
+            memberPhoneRaw,
+            memberPhoneRes.normalizedPhone,
+            churchZone,
+            row.soulName,
+            row.seats,
+            row.soulPhoneRaw,
+            row.soulNormalizedPhone,
+            existingSelfRow.id
+          );
+          touchedIds.push(existingSelfRow.id);
+          continue;
+        }
+
+        if (row.personType === 'invited_guest') {
+          let matchedGuest: PersistedSoulRegistrationRow | undefined;
+          if (row.existingId !== undefined) {
+            const byId = existingGuestById.get(row.existingId);
+            if (byId && !claimedGuestIds.has(byId.id)) {
+              matchedGuest = byId;
+            }
+          }
+          if (!matchedGuest) {
+            const byPhone = existingGuestByPhone.get(row.soulNormalizedPhone);
+            if (byPhone && !claimedGuestIds.has(byPhone.id)) {
+              matchedGuest = byPhone;
+            }
+          }
+
+          if (matchedGuest) {
+            claimedGuestIds.add(matchedGuest.id);
+            updateGuestStmt.run(
+              memberName,
+              memberPhoneRaw,
+              churchZone,
+              row.soulName,
+              row.seats,
+              row.soulPhoneRaw,
+              row.soulNormalizedPhone,
+              matchedGuest.id
+            );
+            touchedIds.push(matchedGuest.id);
+            continue;
+          }
+        }
+
         const confirmationCode = this.generateUniqueSoulConfirmationCode('CROWN');
         const info = insertStmt.run(
           row.clientRequestId,
@@ -3545,28 +3660,41 @@ export class ArcadeDatabase {
           row.notes,
           createdAt
         );
-        insertedIds.push(Number(info.lastInsertRowid));
+        anyInserted = true;
+        touchedIds.push(Number(info.lastInsertRowid));
       }
+
+      // Keep member_name in sync on any sibling rows owned by this member (e.g. if they fixed a typo in their name)
+      const touchedSet = new Set(touchedIds);
+      for (const sibling of ownedRows) {
+        if (touchedSet.has(sibling.id)) continue;
+        if (sibling.member_normalized_phone !== memberPhoneRes.normalizedPhone) continue;
+        if (sibling.member_name !== memberName) {
+          updateMemberNameStmt.run(memberName, memberPhoneRaw, sibling.id);
+          extraSyncIds.push(sibling.id);
+        }
+      }
+
       this.db.exec('COMMIT');
     } catch (err) {
       this.db.exec('ROLLBACK');
       throw err;
     }
 
-    for (const id of insertedIds) {
+    for (const id of [...touchedIds, ...extraSyncIds]) {
       this.syncSoulRegistrationById(id);
     }
 
-    const idPlaceholders = insertedIds.map(() => '?').join(', ');
-    const createdRows = this.db
+    const idPlaceholders = touchedIds.map(() => '?').join(', ');
+    const affectedRows = this.db
       .prepare(`SELECT * FROM soul_registrations WHERE id IN (${idPlaceholders}) ORDER BY id ASC`)
-      .all(...insertedIds) as unknown as PersistedSoulRegistrationRow[];
+      .all(...touchedIds) as unknown as PersistedSoulRegistrationRow[];
 
     return {
       ok: true,
-      reservation: buildResult(createdRows),
+      reservation: buildResult(affectedRows),
       crownStatus: this.getCrownStatus(),
-      created: true,
+      created: anyInserted,
     };
   }
 
@@ -3655,8 +3783,10 @@ export class ArcadeDatabase {
 
   /**
    * Privacy-preserving exact-phone lookup for /reserve autofill.
-   * Requires a full valid phone number, never returns phone/email/bulk lists,
-   * and skips any phone flagged as bulk-shared.
+   * Requires a full valid phone number and never returns bulk lists.
+   * Priority 1: Existing Christmas Celebration reservation (family seats + invited guests)
+   *             so returning members can update details or add more guests faster.
+   * Priority 2: Past JB Revival Conference directory (name + ticket count), skipping shared phones.
    */
   lookupMemberByPhone(rawPhone: string, countryCode?: string): MemberLookupResult {
     const settings = this.getSettings();
@@ -3664,15 +3794,65 @@ export class ArcadeDatabase {
     const check = normalizePhoneForWhatsApp(rawPhone || '', defaultCc);
     if (!check.valid) return { matched: false };
 
-    const row = this.db
+    const dirRow = this.db
       .prepare('SELECT name, default_seats, shared FROM member_directory WHERE normalized_phone = ?')
       .get(check.normalizedPhone) as { name: string; default_seats: number; shared: number } | undefined;
+    const revivalValid = Boolean(dirRow && !dirRow.shared);
+    const revivalSeats = revivalValid ? Math.max(1, Number(dirRow!.default_seats) || 1) : 1;
 
-    if (!row || row.shared) return { matched: false };
+    const reservedRows = this.db
+      .prepare(
+        `SELECT * FROM soul_registrations
+         WHERE member_normalized_phone = ?
+            OR (soul_normalized_phone = ? AND person_type = 'church_member')
+         ORDER BY id ASC`
+      )
+      .all(
+        check.normalizedPhone,
+        check.normalizedPhone
+      ) as unknown as PersistedSoulRegistrationRow[];
+
+    let selfRow: PersistedSoulRegistrationRow | undefined;
+    const guestRows: PersistedSoulRegistrationRow[] = [];
+    for (const r of reservedRows) {
+      const pType = this.resolveSoulPersonType(r);
+      if (pType === 'church_member') {
+        selfRow = r;
+      } else if (pType === 'invited_guest' && r.member_normalized_phone === check.normalizedPhone) {
+        guestRows.push(r);
+      }
+    }
+
+    if (selfRow || guestRows.length > 0) {
+      const resolvedName =
+        (selfRow?.soul_name || selfRow?.member_name || guestRows[0]?.member_name || '').trim() ||
+        (revivalValid ? dirRow!.name : '');
+      const selfSeats = selfRow ? Math.max(1, Number(selfRow.member_count) || 1) : 0;
+      return {
+        matched: true,
+        source: 'reservation',
+        name: resolvedName,
+        defaultSeats: selfRow ? selfSeats : revivalSeats,
+        existingReservation: {
+          hasSelf: Boolean(selfRow),
+          selfId: selfRow?.id,
+          memberSeats: selfSeats,
+          guests: guestRows.map((g) => ({
+            id: g.id,
+            name: g.soul_name,
+            phone: g.soul_phone,
+            seats: Math.max(1, Number(g.member_count) || 1),
+          })),
+        },
+      };
+    }
+
+    if (!revivalValid || !dirRow) return { matched: false };
     return {
       matched: true,
-      name: row.name,
-      defaultSeats: Math.max(1, Number(row.default_seats) || 1),
+      source: 'revival',
+      name: dirRow.name,
+      defaultSeats: revivalSeats,
     };
   }
 

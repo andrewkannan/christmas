@@ -361,6 +361,7 @@ const GuestSignupSchema = z.object({
 });
 
 const MemberReserveSoulSchema = z.object({
+  id: z.coerce.number().int().positive().optional(),
   name: z
     .string()
     .trim()
