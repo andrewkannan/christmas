@@ -54,6 +54,10 @@ const COPY = {
     ledBy: 'Led by',
     joinedCount: (n: number) => `${n} joined`,
     tbcBadge: 'Arranging',
+    todayBadge: 'TONIGHT · TODAY',
+    todayCardTag: 'Tonight',
+    completedBadge: 'Completed',
+    completedSectionHeading: 'Completed Outreach Nights',
     andrewTreatBadge: 'After-Outreach Treat · Dinner & Snacks on Us!',
     andrewTreatShort: 'Dinner & Snacks on Us After!',
     step2Badge: 'STEP 2',
@@ -113,6 +117,10 @@ const COPY = {
     ledBy: 'தலைவர்:',
     joinedCount: (n: number) => `${n} பேர்`,
     tbcBadge: 'ஏற்பாடு செய்யப்படுகிறது',
+    todayBadge: 'இன்று · இன்றைய ஊழியம்',
+    todayCardTag: 'இன்று',
+    completedBadge: 'முடிந்தது',
+    completedSectionHeading: 'நிறைவடைந்த ஊழிய இரவுகள்',
     andrewTreatBadge: 'ஊழியத்திற்குப் பின் சிறப்பு விருந்து · உணவு & சிற்றுண்டி உண்டு!',
     andrewTreatShort: 'பின்னர் உணவு & சிற்றுண்டி உண்டு!',
     step2Badge: 'படி 2',
@@ -164,6 +172,29 @@ function isPlaceholderText(text: string): boolean {
 
 function isAndrewLedSlot(leaderName: string): boolean {
   return /\bandrew\b/i.test(leaderName || '');
+}
+
+type DayStatus = 'today' | 'upcoming' | 'completed';
+
+/** Returns today's YYYY-MM-DD date in Malaysia Time (Asia/Kuala_Lumpur, GMT+8). */
+function getTodayMalaysiaIso(): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kuala_Lumpur',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+  } catch {
+    const myDate = new Date(Date.now() + 8 * 60 * 60 * 1000);
+    return myDate.toISOString().slice(0, 10);
+  }
+}
+
+function classifyDayStatus(dayDate: string, todayIso: string): DayStatus {
+  if (dayDate === todayIso) return 'today';
+  if (dayDate > todayIso) return 'upcoming';
+  return 'completed';
 }
 
 function getInitials(name: string): string {
@@ -273,28 +304,43 @@ export function EvangelismPage() {
     return () => window.clearTimeout(timer);
   }, [phone]);
 
-  const groupedDays = useMemo(() => {
+  const todayIso = useMemo(() => getTodayMalaysiaIso(), []);
+
+  const { activeDayGroups, completedDayGroups } = useMemo(() => {
     const map = new Map<
       string,
-      { dayDate: string; dayLabel: string; slots: EvangelismSlotPublic[] }
+      { dayDate: string; dayLabel: string; status: DayStatus; slots: EvangelismSlotPublic[] }
     >();
     for (const s of slots) {
       const existing = map.get(s.dayDate);
       if (existing) {
         existing.slots.push(s);
       } else {
-        map.set(s.dayDate, { dayDate: s.dayDate, dayLabel: s.dayLabel, slots: [s] });
+        map.set(s.dayDate, {
+          dayDate: s.dayDate,
+          dayLabel: s.dayLabel,
+          status: classifyDayStatus(s.dayDate, todayIso),
+          slots: [s],
+        });
       }
     }
-    return Array.from(map.values());
-  }, [slots]);
+    const all = Array.from(map.values()).sort((a, b) => a.dayDate.localeCompare(b.dayDate));
+    const todayGroups = all.filter((g) => g.status === 'today');
+    const upcomingGroups = all.filter((g) => g.status === 'upcoming');
+    const pastGroups = all.filter((g) => g.status === 'completed');
+    return {
+      activeDayGroups: [...todayGroups, ...upcomingGroups],
+      completedDayGroups: pastGroups,
+    };
+  }, [slots, todayIso]);
 
   const totalSignupsCount = useMemo(
     () => slots.reduce((sum, s) => sum + (s.volunteerCount || 0), 0),
     [slots]
   );
 
-  const toggleSlot = (slotId: number) => {
+  const toggleSlot = (slotId: number, disabled = false) => {
+    if (disabled) return;
     setFormError('');
     setSelectedIds((prev) =>
       prev.includes(slotId) ? prev.filter((id) => id !== slotId) : [...prev, slotId]
@@ -553,15 +599,27 @@ export function EvangelismPage() {
                 </div>
               ) : (
                 <div className="evang-days-list">
-                  {groupedDays.map((group) => {
+                  {activeDayGroups.map((group) => {
                     const { weekday, dateText } = splitDayBadge(group.dayLabel);
+                    const isToday = group.status === 'today';
                     return (
-                      <div key={group.dayDate} className="evang-day-group">
+                      <div
+                        key={group.dayDate}
+                        className={`evang-day-group${isToday ? ' evang-day-group--today' : ''}`}
+                      >
                         <div className="evang-day-banner">
-                          <span className="evang-day-pill">
+                          <span
+                            className={`evang-day-pill${isToday ? ' evang-day-pill--today' : ''}`}
+                          >
                             <strong>{dateText || weekday}</strong>
                             {dateText && <span>{weekday}</span>}
                           </span>
+                          {isToday && (
+                            <span className="evang-today-live-pill">
+                              <span className="evang-today-live-dot" aria-hidden="true" />
+                              {t.todayBadge}
+                            </span>
+                          )}
                           <span className="evang-day-rule" aria-hidden="true" />
                         </div>
 
@@ -577,7 +635,9 @@ export function EvangelismPage() {
                                 type="button"
                                 className={`evang-slot-btn${
                                   selected ? ' evang-slot-btn--selected' : ''
-                                }${locTbc ? ' evang-slot-btn--tbc' : ''}`}
+                                }${isToday ? ' evang-slot-btn--today' : ''}${
+                                  locTbc ? ' evang-slot-btn--tbc' : ''
+                                }`}
                                 aria-pressed={selected}
                                 onClick={() => toggleSlot(slot.id)}
                               >
@@ -621,6 +681,9 @@ export function EvangelismPage() {
                                     </span>
 
                                     <div className="evang-slot-tags">
+                                      {isToday && (
+                                        <span className="evang-tonight-tag">★ {t.todayCardTag}</span>
+                                      )}
                                       {locTbc && (
                                         <span className="evang-tbc-tag">{t.tbcBadge}</span>
                                       )}
@@ -667,6 +730,111 @@ export function EvangelismPage() {
                       </div>
                     );
                   })}
+
+                  {completedDayGroups.length > 0 && (
+                    <div className="evang-completed-section">
+                      <div className="evang-completed-divider">
+                        <span>✓ {t.completedSectionHeading}</span>
+                      </div>
+
+                      {completedDayGroups.map((group) => {
+                        const { weekday, dateText } = splitDayBadge(group.dayLabel);
+                        return (
+                          <div
+                            key={group.dayDate}
+                            className="evang-day-group evang-day-group--completed"
+                          >
+                            <div className="evang-day-banner">
+                              <span className="evang-day-pill evang-day-pill--completed">
+                                <strong>{dateText || weekday}</strong>
+                                {dateText && <span>{weekday}</span>}
+                              </span>
+                              <span className="evang-completed-pill">✓ {t.completedBadge}</span>
+                              <span className="evang-day-rule" aria-hidden="true" />
+                            </div>
+
+                            <div className="evang-slots-grid">
+                              {group.slots.map((slot) => (
+                                <button
+                                  key={slot.id}
+                                  type="button"
+                                  disabled
+                                  className="evang-slot-btn evang-slot-btn--completed"
+                                  aria-disabled="true"
+                                >
+                                  <span
+                                    className="evang-slot-check evang-slot-check--completed"
+                                    aria-hidden="true"
+                                  >
+                                    ✓
+                                  </span>
+
+                                  <div className="evang-slot-body">
+                                    <div className="evang-slot-top">
+                                      <strong className="evang-slot-location">
+                                        <span className="evang-slot-pin" aria-hidden="true">
+                                          <svg viewBox="0 0 20 20" width="14" height="14" fill="currentColor">
+                                            <path
+                                              fillRule="evenodd"
+                                              d="M10 2a6 6 0 0 0-6 6c0 4.2 5.1 9.1 5.32 9.3a1 1 0 0 0 1.36 0C10.9 17.1 16 12.2 16 8a6 6 0 0 0-6-6Zm0 8.25a2.25 2.25 0 1 1 0-4.5 2.25 2.25 0 0 1 0 4.5Z"
+                                              clipRule="evenodd"
+                                            />
+                                          </svg>
+                                        </span>
+                                        <span className="evang-slot-location__text">
+                                          {slot.location}
+                                        </span>
+                                      </strong>
+                                      <span className="evang-slot-time">{slot.timeLabel}</span>
+                                    </div>
+
+                                    <div className="evang-slot-meta">
+                                      <span className="evang-slot-leader">
+                                        <span className="evang-leader-avatar" aria-hidden="true">
+                                          {getInitials(slot.leaderName)}
+                                        </span>
+                                        <span>
+                                          {t.ledBy} <b>{slot.leaderName}</b>
+                                        </span>
+                                      </span>
+
+                                      <div className="evang-slot-tags">
+                                        <span className="evang-done-tag">✓ {t.completedBadge}</span>
+                                        {slot.volunteerCount > 0 && (
+                                          <span className="evang-joined-tag">
+                                            {t.joinedCount(slot.volunteerCount)}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    {slot.members && slot.members.length > 0 && (
+                                      <div className="evang-slot-roster" aria-label="Members served">
+                                        {slot.members.map((m, mIdx) => (
+                                          <span
+                                            key={`${slot.id}-m-${mIdx}`}
+                                            className="evang-member-chip"
+                                          >
+                                            <span className="evang-member-chip__idx">{mIdx + 1}.</span>
+                                            <span className="evang-member-chip__name">{m.name}</span>
+                                            {m.note && (
+                                              <span className="evang-member-chip__note">
+                                                {m.note}
+                                              </span>
+                                            )}
+                                          </span>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
             </section>

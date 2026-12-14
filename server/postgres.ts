@@ -1130,6 +1130,7 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
          needs_transport, transport_mode, pickup_area, notes, created_at
        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        ON CONFLICT (id) DO UPDATE SET
+         slot_id = EXCLUDED.slot_id,
          volunteer_name = EXCLUDED.volunteer_name,
          phone = EXCLUDED.phone,
          normalized_phone = EXCLUDED.normalized_phone,

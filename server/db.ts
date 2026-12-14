@@ -5119,24 +5119,16 @@ export class ArcadeDatabase {
     {
       dayDate: '2026-12-16',
       dayLabel: 'Wednesday · 16 Dec',
-      location: 'Sutera',
+      location: 'Tampoi',
       timeLabel: '7:30 PM',
-      leaderName: 'Timothy',
+      leaderName: 'David Prakash',
       sortOrder: 1,
       roster: [
+        { name: 'David Prakash' },
         { name: 'Timothy' },
         { name: 'Andrew', note: '7:45pm' },
         { name: 'Keshwin Logaraja', note: '7:45pm' },
       ],
-    },
-    {
-      dayDate: '2026-12-16',
-      dayLabel: 'Wednesday · 16 Dec',
-      location: 'Tampoi',
-      timeLabel: '7:30 PM',
-      leaderName: 'David Prakash',
-      sortOrder: 2,
-      roster: [{ name: 'David Prakash' }],
     },
     {
       dayDate: '2026-12-17',
@@ -5145,25 +5137,7 @@ export class ArcadeDatabase {
       timeLabel: '8:00 PM',
       leaderName: 'Andrew',
       sortOrder: 1,
-      roster: [{ name: 'Andrew' }, { name: 'Keshwin Logaraja' }],
-    },
-    {
-      dayDate: '2026-12-17',
-      dayLabel: 'Thursday · 17 Dec',
-      location: 'Aeon Bukit Indah',
-      timeLabel: '7:45 PM',
-      leaderName: 'Jesse',
-      sortOrder: 2,
-      roster: [{ name: 'Jesse' }],
-    },
-    {
-      dayDate: '2026-12-18',
-      dayLabel: 'Friday · 18 Dec',
-      location: 'Tampoi',
-      timeLabel: '8:00 PM',
-      leaderName: 'David Prakash',
-      sortOrder: 1,
-      roster: [{ name: 'David Prakash' }],
+      roster: [{ name: 'Andrew' }, { name: 'Keshwin Logaraja' }, { name: 'Jesse' }],
     },
     {
       dayDate: '2026-12-18',
@@ -5171,14 +5145,14 @@ export class ArcadeDatabase {
       location: 'Tasek',
       timeLabel: '8:30 PM',
       leaderName: 'Andrew',
-      sortOrder: 2,
-      roster: [{ name: 'Andrew' }],
+      sortOrder: 1,
+      roster: [{ name: 'Andrew' }, { name: 'David Prakash' }],
     },
     {
       dayDate: '2026-12-20',
       dayLabel: 'Sunday Night · 20 Dec',
-      location: 'Tasek',
-      timeLabel: '7:45 PM',
+      location: 'Mid Valley',
+      timeLabel: '7:00 PM',
       leaderName: 'Andrew',
       sortOrder: 1,
       roster: [{ name: 'Andrew' }, { name: 'Keshwin Logaraja' }],
@@ -5187,7 +5161,7 @@ export class ArcadeDatabase {
       dayDate: '2026-12-21',
       dayLabel: 'Monday · 21 Dec',
       location: 'Paradigm Mall',
-      timeLabel: '7:45 PM',
+      timeLabel: '7:30 PM',
       leaderName: 'Andrew',
       sortOrder: 1,
       roster: [{ name: 'Andrew' }, { name: 'Keshwin Logaraja' }],
@@ -5290,6 +5264,91 @@ export class ArcadeDatabase {
       }
     }
 
+    // Merge Dec 16 (Sutera -> Tampoi), Dec 17 (Aeon Bukit Indah -> Tasek), and Dec 18 (Tampoi -> Tasek)
+    // preserving every single volunteer sign-up (deduplicating cleanly when someone signed up for both).
+    const mergePlans: ReadonlyArray<{
+      dayDate: string;
+      fromMatch: string;
+      toMatch: string;
+    }> = [
+      { dayDate: '2026-12-16', fromMatch: 'sutera', toMatch: 'tampoi' },
+      { dayDate: '2026-12-17', fromMatch: 'bukit indah', toMatch: 'tasek' },
+      { dayDate: '2026-12-18', fromMatch: 'tampoi', toMatch: 'tasek' },
+    ];
+
+    for (const plan of mergePlans) {
+      const daySlots = this.db
+        .prepare('SELECT * FROM evangelism_slots WHERE day_date = ? ORDER BY sort_order ASC, id ASC')
+        .all(plan.dayDate) as unknown as PersistedEvangelismSlotRow[];
+      const fromSlot = daySlots.find((s) => s.location.toLowerCase().includes(plan.fromMatch));
+      const toSlot = daySlots.find((s) => s.location.toLowerCase().includes(plan.toMatch));
+      if (!fromSlot || !toSlot || fromSlot.id === toSlot.id) continue;
+
+      const fromSignups = this.db
+        .prepare('SELECT * FROM evangelism_signups WHERE slot_id = ? ORDER BY id ASC')
+        .all(fromSlot.id) as unknown as PersistedEvangelismSignupRow[];
+
+      for (const sg of fromSignups) {
+        const dupInTarget = this.db
+          .prepare(
+            `SELECT * FROM evangelism_signups
+             WHERE slot_id = ?
+               AND (normalized_phone = ? OR LOWER(TRIM(volunteer_name)) = LOWER(TRIM(?)))
+             LIMIT 1`
+          )
+          .get(toSlot.id, sg.normalized_phone, sg.volunteer_name) as
+          | PersistedEvangelismSignupRow
+          | undefined;
+
+        if (dupInTarget) {
+          // Delete source duplicate first to avoid UNIQUE(slot_id, normalized_phone) collision
+          this.db.prepare('DELETE FROM evangelism_signups WHERE id = ?').run(sg.id);
+          deletedSignupIds.push(sg.id);
+
+          // If target row is roster-only and moved row has real contact/transport details, upgrade target row
+          const shouldCopyContact =
+            dupInTarget.normalized_phone.startsWith('roster:') &&
+            !sg.normalized_phone.startsWith('roster:');
+          const mergedNote =
+            dupInTarget.notes && dupInTarget.notes.trim()
+              ? dupInTarget.notes
+              : (sg.notes || '').trim();
+          if (shouldCopyContact) {
+            this.db
+              .prepare(
+                `UPDATE evangelism_signups
+                 SET volunteer_name = ?, phone = ?, normalized_phone = ?,
+                     needs_transport = ?, transport_mode = ?, pickup_area = ?, notes = ?
+                 WHERE id = ?`
+              )
+              .run(
+                sg.volunteer_name,
+                sg.phone,
+                sg.normalized_phone,
+                sg.needs_transport ? 1 : 0,
+                sg.transport_mode || 'own',
+                sg.pickup_area || '',
+                mergedNote,
+                dupInTarget.id
+              );
+          } else if (mergedNote !== (dupInTarget.notes || '')) {
+            this.db
+              .prepare('UPDATE evangelism_signups SET notes = ? WHERE id = ?')
+              .run(mergedNote, dupInTarget.id);
+          }
+        } else {
+          this.db
+            .prepare('UPDATE evangelism_signups SET slot_id = ? WHERE id = ?')
+            .run(toSlot.id, sg.id);
+        }
+      }
+
+      this.db.prepare('UPDATE evangelism_slots SET sort_order = 1 WHERE id = ?').run(toSlot.id);
+      this.db.prepare('DELETE FROM evangelism_slots WHERE id = ?').run(fromSlot.id);
+      deletedSlotIds.push(fromSlot.id);
+      changed = true;
+    }
+
     // Remove retired Dec 22 & Dec 23 placeholder slots from existing live DBs
     const retiredRows = this.db
       .prepare(
@@ -5355,8 +5414,12 @@ export class ArcadeDatabase {
           slot.time_label === '7:00 PM') ||
         (slot.day_date === '2026-12-20' &&
           slot.sort_order === 1 &&
-          slot.location === 'Tasek' &&
-          slot.time_label === '7:30 PM');
+          (slot.location === 'Tasek' ||
+            (slot.location === 'Mid Valley' && slot.time_label === '7:45 PM'))) ||
+        (slot.day_date === '2026-12-21' &&
+          slot.sort_order === 1 &&
+          slot.location === 'Paradigm Mall' &&
+          slot.time_label === '7:45 PM');
 
       if (isOldPlaceholder) {
         updateSlot.run(item.location, item.timeLabel, item.leaderName, slot.id);

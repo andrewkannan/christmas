@@ -1857,9 +1857,9 @@ describe('Christmas Pocket Arcade API & Security', () => {
   });
 
   it('supports /evangelism multi-select volunteer sign-up, idempotent re-sign-up, zero public PII, and admin slot CRUD', async () => {
-    // 1. Public slots list comes pre-seeded with the 12 Dec 14–21 slots & initial confirmed team members
+    // 1. Public slots list comes pre-seeded with the 9 merged Dec 14–21 slots & initial confirmed team members
     const slotsRes = await request(app).get('/api/public/evangelism/slots').expect(200);
-    expect(slotsRes.body.slots).toHaveLength(12);
+    expect(slotsRes.body.slots).toHaveLength(9);
     expect(
       slotsRes.body.slots.some(
         (s: { dayDate: string }) => s.dayDate === '2026-12-22' || s.dayDate === '2026-12-23'
@@ -1870,8 +1870,8 @@ describe('Christmas Pocket Arcade API & Security', () => {
     );
     expect(sundaySlot).toMatchObject({
       dayLabel: 'Sunday Night · 20 Dec',
-      location: 'Tasek',
-      timeLabel: '7:45 PM',
+      location: 'Mid Valley',
+      timeLabel: '7:00 PM',
       leaderName: 'Andrew',
       volunteerCount: 2,
       members: [{ name: 'Andrew' }, { name: 'Keshwin Logaraja' }],
@@ -1882,7 +1882,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
     expect(monday21Slot).toMatchObject({
       dayLabel: 'Monday · 21 Dec',
       location: 'Paradigm Mall',
-      timeLabel: '7:45 PM',
+      timeLabel: '7:30 PM',
       leaderName: 'Andrew',
       volunteerCount: 2,
       members: [{ name: 'Andrew' }, { name: 'Keshwin Logaraja' }],
@@ -1897,12 +1897,14 @@ describe('Christmas Pocket Arcade API & Security', () => {
       (s: { location: string }) => s.location === 'Villa Kristal'
     );
     const beletime = slotsRes.body.slots.find((s: { location: string }) => s.location === 'Beletime');
-    const sutera = slotsRes.body.slots.find((s: { location: string }) => s.location === 'Sutera');
+    const wedTampoi = slotsRes.body.slots.find(
+      (s: { dayDate: string; location: string }) => s.dayDate === '2026-12-16' && s.location === 'Tampoi'
+    );
     const tasek = slotsRes.body.slots.find(
       (s: { dayDate: string; location: string }) => s.dayDate === '2026-12-17' && s.location === 'Tasek'
     );
-    const aeon = slotsRes.body.slots.find((s: { location: string }) =>
-      s.location.includes('Aeon Bukit Indah')
+    const friTasek = slotsRes.body.slots.find(
+      (s: { dayDate: string; location: string }) => s.dayDate === '2026-12-18' && s.location === 'Tasek'
     );
 
     expect(tampoi).toMatchObject({
@@ -1934,23 +1936,23 @@ describe('Christmas Pocket Arcade API & Security', () => {
       leaderName: 'Hannah G',
       volunteerCount: 5,
     });
-    expect(sutera).toMatchObject({
+    expect(wedTampoi).toMatchObject({
       dayLabel: 'Wednesday · 16 Dec',
       timeLabel: '7:30 PM',
-      leaderName: 'Timothy',
-      volunteerCount: 3,
+      leaderName: 'David Prakash',
+      volunteerCount: 4,
     });
     expect(tasek).toMatchObject({
       dayLabel: 'Thursday · 17 Dec',
       timeLabel: '8:00 PM',
       leaderName: 'Andrew',
-      volunteerCount: 2,
+      volunteerCount: 3,
     });
-    expect(aeon).toMatchObject({
-      dayLabel: 'Thursday · 17 Dec',
-      timeLabel: '7:45 PM',
-      leaderName: 'Jesse',
-      volunteerCount: 1,
+    expect(friTasek).toMatchObject({
+      dayLabel: 'Friday · 18 Dec',
+      timeLabel: '8:30 PM',
+      leaderName: 'Andrew',
+      volunteerCount: 2,
     });
 
     // 2. Reject empty slotIds
@@ -2022,7 +2024,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
     expect(adminOverview.body).toMatchObject({
       totalSlotSignups: 28, // 25 pre-seeded roster entries + 3 Esther Tan sign-ups
       totalNeedTransport: 1,
-      activeSlotsCount: 12,
+      activeSlotsCount: 9,
     });
 
     const tbcSlot = adminOverview.body.slots.find(
@@ -2335,6 +2337,91 @@ describe('Christmas Pocket Arcade API & Security', () => {
       phone: '016-333 9999',
       seats: 3,
     });
+  });
+
+  it('migrates live DB merging Dec 16 Sutera->Tampoi, Dec 17 Aeon->Tasek, Dec 18 Tampoi->Tasek, and updates Dec 20-21 while preserving all volunteers', async () => {
+    const deletedSlotIds: number[] = [];
+    const deletedSignupIds: number[] = [];
+    const mockAdapter = {
+      loadSnapshot: async () => ({
+        settings: null,
+        leads: [],
+        events: [],
+        runs: [],
+        teamUsers: [],
+        boothWinners: [],
+        soulRegistrations: [],
+        memberDirectory: [],
+        pageVisits: [],
+        deletedBackups: [],
+        evangelismSlots: [
+          { id: 1, day_date: '2026-12-16', day_label: 'Wednesday · 16 Dec', location: 'Sutera', time_label: '7:30 PM', leader_name: 'Timothy', sort_order: 1, is_active: 1, created_at: '2026-12-09T00:00:00.000Z' },
+          { id: 2, day_date: '2026-12-16', day_label: 'Wednesday · 16 Dec', location: 'Tampoi', time_label: '7:30 PM', leader_name: 'David Prakash', sort_order: 2, is_active: 1, created_at: '2026-12-09T00:00:00.000Z' },
+          { id: 3, day_date: '2026-12-17', day_label: 'Thursday · 17 Dec', location: 'Tasek', time_label: '8:00 PM', leader_name: 'Andrew', sort_order: 1, is_active: 1, created_at: '2026-12-09T00:00:00.000Z' },
+          { id: 4, day_date: '2026-12-17', day_label: 'Thursday · 17 Dec', location: 'Aeon Bukit Indah', time_label: '7:45 PM', leader_name: 'Jesse', sort_order: 2, is_active: 1, created_at: '2026-12-09T00:00:00.000Z' },
+          { id: 5, day_date: '2026-12-18', day_label: 'Friday · 18 Dec', location: 'Tampoi', time_label: '8:00 PM', leader_name: 'David Prakash', sort_order: 1, is_active: 1, created_at: '2026-12-09T00:00:00.000Z' },
+          { id: 6, day_date: '2026-12-18', day_label: 'Friday · 18 Dec', location: 'Tasek', time_label: '8:30 PM', leader_name: 'Andrew', sort_order: 2, is_active: 1, created_at: '2026-12-09T00:00:00.000Z' },
+          { id: 7, day_date: '2026-12-20', day_label: 'Sunday Night · 20 Dec', location: 'Tasek', time_label: '7:45 PM', leader_name: 'Andrew', sort_order: 1, is_active: 1, created_at: '2026-12-09T00:00:00.000Z' },
+          { id: 8, day_date: '2026-12-21', day_label: 'Monday · 21 Dec', location: 'Paradigm Mall', time_label: '7:45 PM', leader_name: 'Andrew', sort_order: 1, is_active: 1, created_at: '2026-12-09T00:00:00.000Z' },
+        ],
+        evangelismSignups: [
+          { id: 101, slot_id: 1, volunteer_name: 'Timothy', phone: '', normalized_phone: 'roster:timothy', needs_transport: 0, transport_mode: 'own', pickup_area: '', notes: '', created_at: '2026-12-09T00:00:00.000Z' },
+          { id: 102, slot_id: 1, volunteer_name: 'Rachel Ong', phone: '012-111 2222', normalized_phone: '60121112222', needs_transport: 1, transport_mode: 'need_ride', pickup_area: 'Skudai', notes: '', created_at: '2026-12-10T00:00:00.000Z' },
+          { id: 103, slot_id: 2, volunteer_name: 'David Prakash', phone: '', normalized_phone: 'roster:david-prakash', needs_transport: 0, transport_mode: 'own', pickup_area: '', notes: '', created_at: '2026-12-09T00:00:00.000Z' },
+          { id: 104, slot_id: 3, volunteer_name: 'Andrew', phone: '', normalized_phone: 'roster:andrew', needs_transport: 0, transport_mode: 'own', pickup_area: '', notes: '', created_at: '2026-12-09T00:00:00.000Z' },
+          { id: 105, slot_id: 4, volunteer_name: 'Jesse', phone: '', normalized_phone: 'roster:jesse', needs_transport: 0, transport_mode: 'own', pickup_area: '', notes: '', created_at: '2026-12-09T00:00:00.000Z' },
+          { id: 106, slot_id: 4, volunteer_name: 'Samuel Lim', phone: '016-999 0000', normalized_phone: '60169990000', needs_transport: 0, transport_mode: 'own', pickup_area: '', notes: '', created_at: '2026-12-10T00:00:00.000Z' },
+          { id: 107, slot_id: 5, volunteer_name: 'David Prakash', phone: '', normalized_phone: 'roster:david-prakash', needs_transport: 0, transport_mode: 'own', pickup_area: '', notes: '', created_at: '2026-12-09T00:00:00.000Z' },
+          { id: 108, slot_id: 6, volunteer_name: 'Andrew', phone: '', normalized_phone: 'roster:andrew', needs_transport: 0, transport_mode: 'own', pickup_area: '', notes: '', created_at: '2026-12-09T00:00:00.000Z' },
+        ],
+      }),
+      upsertSettings: async () => {},
+      upsertLead: async () => {},
+      insertAnalyticsEvent: async () => {},
+      upsertBoothClaim: async () => {},
+      upsertRegistration: async () => {},
+      deleteEvangelismSlot: async (id: number) => {
+        deletedSlotIds.push(id);
+      },
+      deleteEvangelismSignup: async (id: number) => {
+        deletedSignupIds.push(id);
+      },
+      upsertEvangelismSlot: async () => {},
+      upsertEvangelismSignup: async () => {},
+      linkVisitorToLead: async () => {},
+    };
+
+    await db.attachRemoteAdapter(mockAdapter as never);
+
+    expect(deletedSlotIds.sort((a, b) => a - b)).toEqual([1, 4, 5]);
+    expect(deletedSignupIds).toEqual([]);
+
+    const slots = db.listPublicEvangelismSlots();
+    expect(slots).toHaveLength(5);
+
+    const wed = slots.find((s) => s.dayDate === '2026-12-16');
+    expect(wed).toMatchObject({ location: 'Tampoi', timeLabel: '7:30 PM' });
+    expect(wed?.members.map((m) => m.name)).toEqual(
+      expect.arrayContaining(['David Prakash', 'Timothy', 'Rachel Ong'])
+    );
+
+    const thu = slots.find((s) => s.dayDate === '2026-12-17');
+    expect(thu).toMatchObject({ location: 'Tasek', timeLabel: '8:00 PM' });
+    expect(thu?.members.map((m) => m.name)).toEqual(
+      expect.arrayContaining(['Andrew', 'Jesse', 'Samuel Lim'])
+    );
+
+    const fri = slots.find((s) => s.dayDate === '2026-12-18');
+    expect(fri).toMatchObject({ location: 'Tasek', timeLabel: '8:30 PM' });
+    expect(fri?.members.map((m) => m.name)).toEqual(
+      expect.arrayContaining(['Andrew', 'David Prakash'])
+    );
+
+    const sun = slots.find((s) => s.dayDate === '2026-12-20');
+    expect(sun).toMatchObject({ location: 'Mid Valley', timeLabel: '7:00 PM' });
+
+    const mon21 = slots.find((s) => s.dayDate === '2026-12-21');
+    expect(mon21).toMatchObject({ location: 'Paradigm Mall', timeLabel: '7:30 PM' });
   });
 });
 
