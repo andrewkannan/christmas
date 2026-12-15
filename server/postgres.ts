@@ -103,6 +103,8 @@ export interface PersistedSoulRegistrationRow {
   soul_phone: string;
   soul_normalized_phone: string;
   address: string;
+  needs_transport?: number;
+  pickup_area?: string;
   attended: number;
   attended_at: string;
   whatsapp_sent: number;
@@ -349,6 +351,8 @@ export const POSTGRES_SCHEMA_SQL = `
     soul_phone TEXT NOT NULL,
     soul_normalized_phone TEXT NOT NULL,
     address TEXT NOT NULL DEFAULT '',
+    needs_transport INTEGER NOT NULL DEFAULT 0,
+    pickup_area TEXT NOT NULL DEFAULT '',
     attended INTEGER NOT NULL DEFAULT 0,
     attended_at TEXT NOT NULL DEFAULT '',
     whatsapp_sent INTEGER NOT NULL DEFAULT 0,
@@ -357,6 +361,8 @@ export const POSTGRES_SCHEMA_SQL = `
   );
 
   ALTER TABLE soul_registrations ADD COLUMN IF NOT EXISTS person_type TEXT NOT NULL DEFAULT '';
+  ALTER TABLE soul_registrations ADD COLUMN IF NOT EXISTS needs_transport INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE soul_registrations ADD COLUMN IF NOT EXISTS pickup_area TEXT NOT NULL DEFAULT '';
 
   CREATE INDEX IF NOT EXISTS idx_pg_soul_registrations_created_at ON soul_registrations(created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_pg_soul_registrations_zone ON soul_registrations(church_zone);
@@ -657,6 +663,8 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       soul_phone: String(r.soul_phone),
       soul_normalized_phone: String(r.soul_normalized_phone),
       address: String(r.address ?? ''),
+      needs_transport: r.needs_transport ? 1 : 0,
+      pickup_area: String(r.pickup_area ?? ''),
       attended: r.attended ? 1 : 0,
       attended_at: String(r.attended_at ?? ''),
       whatsapp_sent: r.whatsapp_sent ? 1 : 0,
@@ -953,13 +961,13 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       `INSERT INTO soul_registrations (
          id, client_request_id, confirmation_code, person_type, member_name, member_phone,
          member_normalized_phone, church_zone, soul_name, member_count,
-         soul_phone, soul_normalized_phone, address, attended,
+         soul_phone, soul_normalized_phone, address, needs_transport, pickup_area, attended,
          attended_at, whatsapp_sent, notes, created_at
        ) VALUES (
          $1, $2, $3, $4, $5, $6,
          $7, $8, $9, $10,
-         $11, $12, $13, $14,
-         $15, $16, $17, $18
+         $11, $12, $13, $14, $15, $16,
+         $17, $18, $19, $20
        )
        ON CONFLICT (id) DO UPDATE SET
          person_type = EXCLUDED.person_type,
@@ -972,6 +980,8 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
          soul_phone = EXCLUDED.soul_phone,
          soul_normalized_phone = EXCLUDED.soul_normalized_phone,
          address = EXCLUDED.address,
+         needs_transport = EXCLUDED.needs_transport,
+         pickup_area = EXCLUDED.pickup_area,
          attended = EXCLUDED.attended,
          attended_at = EXCLUDED.attended_at,
          whatsapp_sent = EXCLUDED.whatsapp_sent,
@@ -990,6 +1000,8 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
         row.soul_phone,
         row.soul_normalized_phone,
         row.address,
+        row.needs_transport ? 1 : 0,
+        row.pickup_area || '',
         row.attended,
         row.attended_at,
         row.whatsapp_sent,

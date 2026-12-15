@@ -351,6 +351,8 @@ const GuestSignupSchema = z.object({
       `You can reserve up to ${KING_OF_GLORY_INVITE.maxSeatsPerRegistration} seats per registration.`
     ),
   invitedBy: z.string().trim().max(80, 'Name must be 80 characters or fewer.').optional().default(''),
+  needsTransport: z.boolean().optional().default(false),
+  pickupArea: z.string().trim().max(200, 'Pickup area must be 200 characters or fewer.').optional().default(''),
   countryCode: z
     .string()
     .trim()

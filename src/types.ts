@@ -790,6 +790,8 @@ export interface GuestSignupInput {
   guestPhone: string;
   seats: number;
   invitedBy?: string;
+  needsTransport?: boolean;
+  pickupArea?: string;
   countryCode?: string;
   clientRequestId?: string;
 }
@@ -800,6 +802,8 @@ export interface GuestSignupResult {
   guestPhone: string;
   seats: number;
   invitedBy: string;
+  needsTransport: boolean;
+  pickupArea: string;
   createdAt: string;
 }
 
@@ -829,6 +833,8 @@ export interface SoulRegistrationRecord {
   soulPhone: string;
   soulNormalizedPhone: string;
   address: string;
+  needsTransport: boolean;
+  pickupArea: string;
   attended: boolean;
   attendedAt: string;
   whatsappSent: boolean;
@@ -926,6 +932,8 @@ export interface AdminUnifiedRecord {
   soulNormalizedPhone: string;
   memberCount: number;
   address: string;
+  needsTransport?: boolean;
+  pickupArea?: string;
   memberName: string;
   memberPhone: string;
   memberNormalizedPhone: string;

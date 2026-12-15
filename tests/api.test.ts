@@ -2423,6 +2423,62 @@ describe('Christmas Pocket Arcade API & Security', () => {
     const mon21 = slots.find((s) => s.dayDate === '2026-12-21');
     expect(mon21).toMatchObject({ location: 'Paradigm Mall', timeLabel: '7:30 PM' });
   });
+
+  it('supports transport request and pickup area on /register, surfaces it in /admin and CSV export', async () => {
+    // Reject needsTransport=true without pickupArea
+    await request(app)
+      .post('/api/public/guest-signup')
+      .send({
+        guestName: 'Meera Devi',
+        guestPhone: '016-888 1234',
+        seats: 3,
+        needsTransport: true,
+        pickupArea: '',
+        clientRequestId: 'guest-transport-invalid-1',
+      })
+      .expect(400);
+
+    // Valid guest signup requesting free transport
+    const created = await request(app)
+      .post('/api/public/guest-signup')
+      .send({
+        guestName: 'Meera Devi',
+        guestPhone: '016-888 1234',
+        seats: 3,
+        needsTransport: true,
+        pickupArea: 'Taman Universiti, Skudai',
+        clientRequestId: 'guest-transport-valid-1',
+      })
+      .expect(201);
+
+    expect(created.body.guest).toMatchObject({
+      guestName: 'Meera Devi',
+      seats: 3,
+      needsTransport: true,
+      pickupArea: 'Taman Universiti, Skudai',
+    });
+
+    // Verify in /admin overview and CSV export
+    const adminAgent = request.agent(app);
+    await adminAgent
+      .post('/api/team/login')
+      .set('X-Forwarded-For', '203.0.113.155')
+      .send({ pin: '7788' })
+      .expect(200);
+
+    const overview = await adminAgent.get('/api/team/admin-overview').expect(200);
+    const rec = overview.body.records.find((r: { soulName: string }) => r.soulName === 'Meera Devi');
+    expect(rec).toMatchObject({
+      needsTransport: true,
+      pickupArea: 'Taman Universiti, Skudai',
+    });
+    expect(decodeURIComponent(rec.soulWhatsappUrl)).toContain('Taman Universiti, Skudai');
+
+    const csvRes = await adminAgent.get('/api/team/admin-export.csv').expect(200);
+    expect(csvRes.text).toContain('Needs Transport');
+    expect(csvRes.text).toContain('Pickup Area');
+    expect(csvRes.text).toContain('Taman Universiti, Skudai');
+  });
 });
 
 

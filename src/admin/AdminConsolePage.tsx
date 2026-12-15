@@ -50,7 +50,14 @@ interface AdminConsolePageProps {
   onLoggedOut: () => void;
 }
 
-type RoleFilter = 'all' | 'church_member' | 'invited_guest' | 'direct_guest' | 'new_guests' | 'arcade_guest';
+type RoleFilter =
+  | 'all'
+  | 'church_member'
+  | 'invited_guest'
+  | 'direct_guest'
+  | 'new_guests'
+  | 'needs_transport'
+  | 'arcade_guest';
 type AttendanceFilter = 'all' | 'attended' | 'pending';
 type ListArrangement = 'grouped' | 'flat';
 
@@ -500,6 +507,7 @@ export function AdminConsolePage({
       if (roleFilter === 'direct_guest' && r.personType !== 'direct_guest') return false;
       if (roleFilter === 'arcade_guest' && r.personType !== 'arcade_guest') return false;
       if (roleFilter === 'new_guests' && r.personType === 'church_member') return false;
+      if (roleFilter === 'needs_transport' && !r.needsTransport) return false;
 
       if (attendanceFilter === 'attended' && !r.attended) return false;
       if (attendanceFilter === 'pending' && r.attended) return false;
@@ -1205,6 +1213,18 @@ export function AdminConsolePage({
             </button>
             <button
               type="button"
+              className={`btn btn--sm ${roleFilter === 'needs_transport' ? 'btn--primary' : 'btn--ghost'}`}
+              onClick={() => setRoleFilter('needs_transport')}
+            >
+              🚐 Needs Transport (
+              {(data?.records ?? []).filter((r) => r.needsTransport).length} ·{' '}
+              {(data?.records ?? [])
+                .filter((r) => r.needsTransport)
+                .reduce((s, r) => s + r.memberCount, 0)}{' '}
+              pax)
+            </button>
+            <button
+              type="button"
               className={`btn btn--sm ${roleFilter === 'arcade_guest' ? 'btn--primary' : 'btn--ghost'}`}
               onClick={() => setRoleFilter('arcade_guest')}
             >
@@ -1385,7 +1405,12 @@ export function AdminConsolePage({
                               })}
                             </span>
                           </div>
-                          {rec.address && (
+                          {rec.needsTransport && (
+                            <div className="admin-transport-badge">
+                              🚐 Needs Transport{rec.pickupArea ? ` · ${rec.pickupArea}` : ''}
+                            </div>
+                          )}
+                          {rec.address && rec.address !== rec.pickupArea && (
                             <div className="admin-soul-address">📍 {rec.address}</div>
                           )}
                           {rec.notes &&

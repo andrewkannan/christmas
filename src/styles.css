@@ -9450,6 +9450,117 @@ body:has(.app-shell--invite) {
   to { transform: scale(1); opacity: 1; }
 }
 
+.rg-transport__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin-block-start: 0.25rem;
+}
+
+.rg-transport__opt {
+  appearance: none;
+  cursor: pointer;
+  text-align: left;
+  padding: 0.78rem 0.85rem;
+  border-radius: 0.95rem;
+  border: 1.5px solid #dfd3c6;
+  background: #fffdf9;
+  color: var(--rg-ink);
+  display: grid;
+  gap: 0.14rem;
+  transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease, transform 140ms ease;
+}
+
+.rg-transport__opt:hover {
+  border-color: #b7791f;
+  background: #fffaf0;
+}
+
+.rg-transport__opt.is-selected {
+  border-color: var(--rg-green);
+  background: linear-gradient(135deg, #ecfdf5 0%, #fefce8 100%);
+  box-shadow: 0 0 0 2.5px rgba(5, 150, 105, 0.2);
+}
+
+.rg-transport__opt--need.is-selected {
+  border-color: #b45309;
+  background: linear-gradient(135deg, #fff7ed 0%, #fef3c7 100%);
+  box-shadow: 0 0 0 2.5px rgba(217, 119, 6, 0.22);
+}
+
+.rg-transport__icon {
+  font-size: 1.25rem;
+  line-height: 1;
+  margin-block-end: 0.12rem;
+}
+
+.rg-transport__opt strong {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--rg-ink);
+}
+
+.rg-transport__opt small {
+  font-size: 0.78rem;
+  color: #6b5d52;
+  line-height: 1.3;
+}
+
+.rg-transport__pickup {
+  display: grid;
+  gap: 0.35rem;
+  margin-block-start: 0.55rem;
+  padding: 0.85rem 0.95rem;
+  border-radius: 0.95rem;
+  background: #fffbeb;
+  border: 1.5px solid rgba(217, 119, 6, 0.38);
+}
+
+.rg-ticket__transport {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  margin: 0.7rem 0 0.85rem;
+  padding: 0.78rem 0.95rem;
+  border-radius: 0.95rem;
+  background: linear-gradient(135deg, #fff7ed 0%, #fef3c7 100%);
+  border: 1.5px solid rgba(217, 119, 6, 0.45);
+  color: #7c2d12;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.rg-ticket__transport > span {
+  font-size: 1.25rem;
+  line-height: 1.1;
+  flex-shrink: 0;
+}
+
+.rg-ticket__transport > div {
+  display: grid;
+  gap: 0.12rem;
+}
+
+.rg-ticket__transport strong {
+  font-weight: 800;
+  color: #7c2d12;
+}
+
+.admin-transport-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.26rem;
+  padding: 0.18rem 0.62rem;
+  border-radius: 999px;
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+  font-size: 0.76rem;
+  font-weight: 800;
+  width: fit-content;
+}
+
 .rg-invited {
   border-radius: 1rem;
   border: 1.5px dashed #d6cbc0;

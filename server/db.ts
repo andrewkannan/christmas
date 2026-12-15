@@ -464,9 +464,9 @@ export class ArcadeDatabase {
           INSERT INTO soul_registrations (
             id, client_request_id, confirmation_code, person_type, member_name, member_phone,
             member_normalized_phone, church_zone, soul_name, member_count,
-            soul_phone, soul_normalized_phone, address, attended,
+            soul_phone, soul_normalized_phone, address, needs_transport, pickup_area, attended,
             attended_at, whatsapp_sent, notes, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
         for (const sr of snapSoulRegistrations) {
           insertSoulReg.run(
@@ -483,6 +483,8 @@ export class ArcadeDatabase {
             sr.soul_phone,
             sr.soul_normalized_phone,
             sr.address || '',
+            sr.needs_transport ? 1 : 0,
+            sr.pickup_area || '',
             sr.attended ? 1 : 0,
             sr.attended_at || '',
             sr.whatsapp_sent ? 1 : 0,
@@ -1047,6 +1049,8 @@ export class ArcadeDatabase {
         soul_phone TEXT NOT NULL,
         soul_normalized_phone TEXT NOT NULL,
         address TEXT NOT NULL DEFAULT '',
+        needs_transport INTEGER NOT NULL DEFAULT 0,
+        pickup_area TEXT NOT NULL DEFAULT '',
         attended INTEGER NOT NULL DEFAULT 0,
         attended_at TEXT NOT NULL DEFAULT '',
         whatsapp_sent INTEGER NOT NULL DEFAULT 0,
@@ -1156,6 +1160,12 @@ export class ArcadeDatabase {
     const soulCols = this.db.prepare('PRAGMA table_info(soul_registrations)').all() as Array<{ name: string }>;
     if (!soulCols.some((c) => c.name === 'person_type')) {
       this.db.exec("ALTER TABLE soul_registrations ADD COLUMN person_type TEXT NOT NULL DEFAULT ''");
+    }
+    if (!soulCols.some((c) => c.name === 'needs_transport')) {
+      this.db.exec('ALTER TABLE soul_registrations ADD COLUMN needs_transport INTEGER NOT NULL DEFAULT 0');
+    }
+    if (!soulCols.some((c) => c.name === 'pickup_area')) {
+      this.db.exec("ALTER TABLE soul_registrations ADD COLUMN pickup_area TEXT NOT NULL DEFAULT ''");
     }
 
     const dirCols = this.db.prepare('PRAGMA table_info(member_directory)').all() as Array<{ name: string }>;
@@ -3276,7 +3286,13 @@ export class ArcadeDatabase {
     const isGuestSignup = personType === 'direct_guest';
     const isMemberSelfSeat = personType === 'church_member';
 
-    const soulMessage = isGuestSignup
+    const needsTransport = Boolean(row.needs_transport);
+    const pickupArea = (row.pickup_area || '').trim();
+    const transportNote = needsTransport
+      ? `\n\n🚐 *Transport Arrangement:* We noted that you need transport${pickupArea ? ` (Pickup: ${pickupArea})` : ''} — our church team will coordinate your pickup time with you soon!`
+      : '';
+
+    const baseSoulMessage = isGuestSignup
       ? buildGuestConfirmationMessage({
           guestName: row.soul_name,
           seats: Math.max(1, Number(row.member_count) || 1),
@@ -3295,6 +3311,7 @@ export class ArcadeDatabase {
           `📍 *Venue:* ${settings.venueName} (${settings.venueAddress})\n\n` +
           `🕹️ Preview the Christmas Arcade & E-Invitation here:\n${guestInviteLink}\n\n` +
           `We cannot wait to welcome you this Christmas!`;
+    const soulMessage = `${baseSoulMessage}${transportNote}`;
 
     const memberMessage =
       `Hi ${row.member_name}! 👑🎄\n\n` +
@@ -3316,6 +3333,8 @@ export class ArcadeDatabase {
       soulPhone: row.soul_phone,
       soulNormalizedPhone: row.soul_normalized_phone,
       address: row.address || '',
+      needsTransport,
+      pickupArea,
       attended: Boolean(row.attended),
       attendedAt: row.attended_at || '',
       whatsappSent: Boolean(row.whatsapp_sent),
@@ -3890,6 +3909,18 @@ export class ArcadeDatabase {
     }
 
     const invitedBy = (input.invitedBy || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+    const needsTransport = Boolean(input.needsTransport);
+    const pickupArea = needsTransport
+      ? (input.pickupArea || '').trim().replace(/\s+/g, ' ').slice(0, 200)
+      : '';
+    if (needsTransport && pickupArea.length < 2) {
+      return {
+        ok: false,
+        status: 400,
+        error: 'Please enter your pickup area or address so we can arrange transport for you.',
+      };
+    }
+
     const clientRequestId =
       (input.clientRequestId || '').trim().slice(0, 80) || `guest-${crypto.randomUUID()}`;
 
@@ -3899,6 +3930,8 @@ export class ArcadeDatabase {
       guestPhone: row.soul_phone,
       seats: Math.max(1, Number(row.member_count) || 1),
       invitedBy: row.member_name === GUEST_SIGNUP_DEFAULT_INVITER ? '' : row.member_name,
+      needsTransport: Boolean(row.needs_transport),
+      pickupArea: row.pickup_area || '',
       createdAt: row.created_at,
     });
 
@@ -3922,9 +3955,9 @@ export class ArcadeDatabase {
         `INSERT INTO soul_registrations (
            client_request_id, confirmation_code, person_type, member_name, member_phone,
            member_normalized_phone, church_zone, soul_name, member_count,
-           soul_phone, soul_normalized_phone, address, attended,
+           soul_phone, soul_normalized_phone, address, needs_transport, pickup_area, attended,
            attended_at, whatsapp_sent, notes, created_at
-         ) VALUES (?, ?, 'direct_guest', ?, '', '', ?, ?, ?, ?, ?, '', 0, '', 0, '', ?)`
+         ) VALUES (?, ?, 'direct_guest', ?, '', '', ?, ?, ?, ?, ?, ?, ?, ?, 0, '', 0, '', ?)`
       )
       .run(
         clientRequestId,
@@ -3935,6 +3968,9 @@ export class ArcadeDatabase {
         seats,
         (input.guestPhone || '').trim().slice(0, 30),
         phoneRes.normalizedPhone,
+        pickupArea,
+        needsTransport ? 1 : 0,
+        pickupArea,
         createdAt
       );
 
@@ -4693,6 +4729,8 @@ export class ArcadeDatabase {
         soulNormalizedPhone: rec.soulNormalizedPhone,
         memberCount: rec.memberCount,
         address: rec.address,
+        needsTransport: rec.needsTransport,
+        pickupArea: rec.pickupArea,
         memberName: rec.memberName,
         memberPhone: rec.memberPhone,
         memberNormalizedPhone: rec.memberNormalizedPhone,
@@ -4946,6 +4984,8 @@ export class ArcadeDatabase {
       'No of Members',
       'New Soul Phone',
       'Address',
+      'Needs Transport',
+      'Pickup Area',
       'Church Member / Evangelist',
       'Church Member Phone',
       'Home Church Zone',
@@ -4976,6 +5016,8 @@ export class ArcadeDatabase {
         String(r.memberCount),
         r.soulNormalizedPhone || r.soulPhone,
         r.address,
+        r.needsTransport ? 'YES' : 'NO',
+        r.pickupArea || '',
         r.memberName,
         r.memberNormalizedPhone || r.memberPhone,
         r.churchZone,

@@ -32,9 +32,15 @@ const MAX_SEATS = KING_OF_GLORY_INVITE.maxSeatsPerRegistration;
 const MAX_PEOPLE_GLYPHS = 8;
 const { venue } = KING_OF_GLORY_INVITE;
 
-type FieldName = 'guestName' | 'guestPhone' | 'seats';
+type FieldName = 'guestName' | 'guestPhone' | 'seats' | 'pickupArea';
 type FieldErrors = Partial<Record<FieldName, string>>;
-type FormValues = { guestName: string; guestPhone: string; seats: number };
+type FormValues = {
+  guestName: string;
+  guestPhone: string;
+  seats: number;
+  needsTransport: boolean;
+  pickupArea: string;
+};
 
 function loadSavedPass(): GuestSignupResult | null {
   try {
@@ -48,6 +54,8 @@ function loadSavedPass(): GuestSignupResult | null {
         guestPhone: typeof p.guestPhone === 'string' ? p.guestPhone : '',
         seats: p.seats,
         invitedBy: typeof p.invitedBy === 'string' ? p.invitedBy : '',
+        needsTransport: Boolean(p.needsTransport),
+        pickupArea: typeof p.pickupArea === 'string' ? p.pickupArea : '',
         createdAt: typeof p.createdAt === 'string' ? p.createdAt : '',
       };
     }
@@ -86,6 +94,10 @@ function validate(field: FieldName, v: FormValues): string | undefined {
     case 'seats':
       return !Number.isInteger(v.seats) || v.seats < 1 || v.seats > MAX_SEATS
         ? `Please choose between 1 and ${MAX_SEATS} seats.`
+        : undefined;
+    case 'pickupArea':
+      return v.needsTransport && v.pickupArea.trim().length < 2
+        ? 'Please enter your pickup area or address so we can arrange transport for you.'
         : undefined;
   }
 }
@@ -256,6 +268,8 @@ export function GuestSignupPage({
   const [guestName, setGuestName] = useState('');
   const [guestPhone, setGuestPhone] = useState('');
   const [seats, setSeats] = useState<number>(1);
+  const [needsTransport, setNeedsTransport] = useState(false);
+  const [pickupArea, setPickupArea] = useState('');
   const [invitedBy, setInvitedBy] = useState('');
 
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -269,11 +283,12 @@ export function GuestSignupPage({
   const nameRef = useRef<HTMLInputElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
   const seatsRef = useRef<HTMLInputElement>(null);
+  const pickupRef = useRef<HTMLInputElement>(null);
   const doneHeadingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => () => window.clearTimeout(announceTimerRef.current), []);
 
-  const values: FormValues = { guestName, guestPhone, seats };
+  const values: FormValues = { guestName, guestPhone, seats, needsTransport, pickupArea };
 
   const markInteracted = (field: FieldName) => {
     if (!interacted[field]) setInteracted((prev) => ({ ...prev, [field]: true }));
@@ -314,14 +329,16 @@ export function GuestSignupPage({
       guestName: validate('guestName', values),
       guestPhone: validate('guestPhone', values),
       seats: validate('seats', values),
+      pickupArea: validate('pickupArea', values),
     };
     setErrors(nextErrors);
-    setInteracted({ guestName: true, guestPhone: true, seats: true });
+    setInteracted({ guestName: true, guestPhone: true, seats: true, pickupArea: needsTransport });
 
     // Focus moves to the first invalid field so its error is read out with it.
     if (nextErrors.guestName) return nameRef.current?.focus();
     if (nextErrors.guestPhone) return phoneRef.current?.focus();
     if (nextErrors.seats) return seatsRef.current?.focus();
+    if (nextErrors.pickupArea) return pickupRef.current?.focus();
 
     setSubmitting(true);
     try {
@@ -330,6 +347,8 @@ export function GuestSignupPage({
         guestPhone: guestPhone.trim(),
         seats,
         invitedBy: invitedBy.trim(),
+        needsTransport,
+        pickupArea: needsTransport ? pickupArea.trim() : '',
         clientRequestId: requestIdRef.current,
       });
       savePass(guest);
@@ -357,6 +376,8 @@ export function GuestSignupPage({
     setGuestName('');
     setGuestPhone('');
     setSeats(1);
+    setNeedsTransport(false);
+    setPickupArea('');
     setInvitedBy('');
     setErrors({});
     setInteracted({});
@@ -522,6 +543,91 @@ export function GuestSignupPage({
                 )}
               </div>
 
+              {/* Free Transport Option */}
+              <div className="rg-field rg-transport">
+                <span className="rg-label" id="rg-transport-label">
+                  Need transport to the celebration?
+                </span>
+                <span className="rg-hint">
+                  We’re happy to arrange a free ride for you &amp; your family.
+                </span>
+                <div
+                  className="rg-transport__grid"
+                  role="radiogroup"
+                  aria-labelledby="rg-transport-label"
+                >
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={!needsTransport}
+                    className={`rg-transport__opt${!needsTransport ? ' is-selected' : ''}`}
+                    onClick={() => {
+                      setNeedsTransport(false);
+                      setErrors((prev) => ({ ...prev, pickupArea: undefined }));
+                      playCinematicSoftTouch(false);
+                    }}
+                  >
+                    <span className="rg-transport__icon" aria-hidden="true">🚗</span>
+                    <strong>Own transport</strong>
+                    <small>I can get there myself</small>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={needsTransport}
+                    className={`rg-transport__opt rg-transport__opt--need${
+                      needsTransport ? ' is-selected' : ''
+                    }`}
+                    onClick={() => {
+                      setNeedsTransport(true);
+                      playCinematicSoftTouch(true);
+                      window.setTimeout(() => pickupRef.current?.focus(), 60);
+                    }}
+                  >
+                    <span className="rg-transport__icon" aria-hidden="true">🚐</span>
+                    <strong>Need transport</strong>
+                    <small>Please arrange a ride</small>
+                  </button>
+                </div>
+
+                {needsTransport && (
+                  <div className="rg-transport__pickup">
+                    <label htmlFor="rg-pickupArea" className="rg-label">
+                      Pickup area / address
+                    </label>
+                    <span id="rg-pickupArea-hint" className="rg-hint">
+                      Share your taman, landmark, or address so our team can coordinate your ride.
+                    </span>
+                    <input
+                      ref={pickupRef}
+                      id="rg-pickupArea"
+                      name="pickupArea"
+                      type="text"
+                      required
+                      maxLength={200}
+                      autoComplete="street-address"
+                      enterKeyHint="next"
+                      placeholder="e.g. Taman Universiti, Skudai, Tampoi, or full address"
+                      className="rg-input"
+                      value={pickupArea}
+                      aria-invalid={errors.pickupArea ? 'true' : 'false'}
+                      aria-describedby={describedBy('pickupArea', 'rg-pickupArea-hint')}
+                      onChange={(e) => {
+                        setPickupArea(e.target.value);
+                        markInteracted('pickupArea');
+                      }}
+                      onBlur={() => handleBlur('pickupArea', 'Pickup area')}
+                    />
+                    {errors.pickupArea && (
+                      <p id="rg-pickupArea-error" className="rg-error">
+                        <span role="img" aria-label="Error">⚠</span> {errors.pickupArea}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+
               <details className="rg-invited">
                 <summary>
                   <UserPlusIcon size={16} />
@@ -633,6 +739,19 @@ function GuestDone({ pass, justRegistered = false, headingRef, onRegisterAnother
                 <p className="rg-ticket__lead">
                   We’ve saved <strong>{seatsLabel(pass.seats)}</strong> for you. See you at our Christmas Celebration!
                 </p>
+                {pass.needsTransport && (
+                  <div className="rg-ticket__transport" role="status">
+                    <span aria-hidden="true">🚐</span>
+                    <div>
+                      <strong>Free transport requested</strong>
+                      <span>
+                        {pass.pickupArea
+                          ? `Pickup: ${pass.pickupArea} · Our church team will contact you on WhatsApp with pickup details.`
+                          : 'Our church team will contact you on WhatsApp to arrange your ride.'}
+                      </span>
+                    </div>
+                  </div>
+                )}
                 <EventFacts variant="ticket" />
               </div>
             </div>
