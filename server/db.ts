@@ -5121,11 +5121,11 @@ export class ArcadeDatabase {
       dayLabel: 'Wednesday · 16 Dec',
       location: 'Tampoi',
       timeLabel: '7:30 PM',
-      leaderName: 'David Prakash',
+      leaderName: 'Timothy',
       sortOrder: 1,
       roster: [
-        { name: 'David Prakash' },
         { name: 'Timothy' },
+        { name: 'David Prakash' },
         { name: 'Andrew', note: '7:45pm' },
         { name: 'Keshwin Logaraja', note: '7:45pm' },
       ],
@@ -5404,6 +5404,10 @@ export class ArcadeDatabase {
         (slot.day_date === '2026-12-15' &&
           slot.sort_order === 1 &&
           slot.location.toLowerCase().includes('ebi shop')) ||
+        (slot.day_date === '2026-12-16' &&
+          slot.sort_order === 1 &&
+          slot.location === 'Tampoi' &&
+          slot.leader_name.toLowerCase().includes('david')) ||
         (slot.day_date === '2026-12-17' &&
           slot.sort_order === 1 &&
           slot.location === 'Tasek' &&

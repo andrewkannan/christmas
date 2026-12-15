@@ -1939,7 +1939,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
     expect(wedTampoi).toMatchObject({
       dayLabel: 'Wednesday · 16 Dec',
       timeLabel: '7:30 PM',
-      leaderName: 'David Prakash',
+      leaderName: 'Timothy',
       volunteerCount: 4,
     });
     expect(tasek).toMatchObject({
@@ -2400,7 +2400,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
     expect(slots).toHaveLength(5);
 
     const wed = slots.find((s) => s.dayDate === '2026-12-16');
-    expect(wed).toMatchObject({ location: 'Tampoi', timeLabel: '7:30 PM' });
+    expect(wed).toMatchObject({ location: 'Tampoi', timeLabel: '7:30 PM', leaderName: 'Timothy' });
     expect(wed?.members.map((m) => m.name)).toEqual(
       expect.arrayContaining(['David Prakash', 'Timothy', 'Rachel Ong'])
     );
