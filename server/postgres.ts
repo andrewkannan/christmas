@@ -152,6 +152,9 @@ export interface PersistedEvangelismSlotRow {
   location: string;
   time_label: string;
   leader_name: string;
+  meeting_point?: string;
+  cards_planted?: number;
+  highlight_note?: string;
   sort_order: number;
   is_active: number;
   created_at: string;
@@ -414,10 +417,17 @@ export const POSTGRES_SCHEMA_SQL = `
     location TEXT NOT NULL,
     time_label TEXT NOT NULL,
     leader_name TEXT NOT NULL,
+    meeting_point TEXT NOT NULL DEFAULT '',
+    cards_planted INTEGER NOT NULL DEFAULT 0,
+    highlight_note TEXT NOT NULL DEFAULT '',
     sort_order INTEGER NOT NULL DEFAULT 0,
     is_active INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL
   );
+
+  ALTER TABLE evangelism_slots ADD COLUMN IF NOT EXISTS meeting_point TEXT NOT NULL DEFAULT '';
+  ALTER TABLE evangelism_slots ADD COLUMN IF NOT EXISTS cards_planted INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE evangelism_slots ADD COLUMN IF NOT EXISTS highlight_note TEXT NOT NULL DEFAULT '';
 
   CREATE TABLE IF NOT EXISTS evangelism_signups (
     id INTEGER PRIMARY KEY,
@@ -716,6 +726,9 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       location: String(r.location ?? ''),
       time_label: String(r.time_label ?? ''),
       leader_name: String(r.leader_name ?? ''),
+      meeting_point: String(r.meeting_point ?? ''),
+      cards_planted: Math.max(0, Number(r.cards_planted ?? 0)),
+      highlight_note: String(r.highlight_note ?? ''),
       sort_order: Number(r.sort_order ?? 0),
       is_active: r.is_active ? 1 : 0,
       created_at: String(r.created_at ?? ''),
@@ -1104,14 +1117,18 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
     await this.pool.query(
       `INSERT INTO evangelism_slots (
          id, day_date, day_label, location, time_label, leader_name,
+         meeting_point, cards_planted, highlight_note,
          sort_order, is_active, created_at
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
        ON CONFLICT (id) DO UPDATE SET
          day_date = EXCLUDED.day_date,
          day_label = EXCLUDED.day_label,
          location = EXCLUDED.location,
          time_label = EXCLUDED.time_label,
          leader_name = EXCLUDED.leader_name,
+         meeting_point = EXCLUDED.meeting_point,
+         cards_planted = EXCLUDED.cards_planted,
+         highlight_note = EXCLUDED.highlight_note,
          sort_order = EXCLUDED.sort_order,
          is_active = EXCLUDED.is_active`,
       [
@@ -1121,6 +1138,9 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
         row.location,
         row.time_label,
         row.leader_name,
+        row.meeting_point || '',
+        Math.max(0, Number(row.cards_planted ?? 0)),
+        row.highlight_note || '',
         row.sort_order,
         row.is_active,
         row.created_at,

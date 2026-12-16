@@ -545,8 +545,9 @@ export class ArcadeDatabase {
         const insertEvangSlot = this.db.prepare(`
           INSERT INTO evangelism_slots (
             id, day_date, day_label, location, time_label, leader_name,
+            meeting_point, cards_planted, highlight_note,
             sort_order, is_active, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
         for (const es of snapEvangSlots) {
           insertEvangSlot.run(
@@ -556,6 +557,9 @@ export class ArcadeDatabase {
             es.location,
             es.time_label,
             es.leader_name,
+            es.meeting_point || '',
+            Math.max(0, Number(es.cards_planted ?? 0)),
+            es.highlight_note || '',
             Number(es.sort_order) || 0,
             es.is_active ? 1 : 0,
             es.created_at || ''
@@ -1106,6 +1110,9 @@ export class ArcadeDatabase {
         location TEXT NOT NULL,
         time_label TEXT NOT NULL,
         leader_name TEXT NOT NULL,
+        meeting_point TEXT NOT NULL DEFAULT '',
+        cards_planted INTEGER NOT NULL DEFAULT 0,
+        highlight_note TEXT NOT NULL DEFAULT '',
         sort_order INTEGER NOT NULL DEFAULT 0,
         is_active INTEGER NOT NULL DEFAULT 1,
         created_at TEXT NOT NULL
@@ -1140,6 +1147,19 @@ export class ArcadeDatabase {
 
       CREATE INDEX IF NOT EXISTS idx_hc_newcomers_slug ON home_church_newcomers(group_slug);
     `);
+
+    const evangSlotCols = this.db.prepare('PRAGMA table_info(evangelism_slots)').all() as Array<{
+      name: string;
+    }>;
+    if (!evangSlotCols.some((c) => c.name === 'meeting_point')) {
+      this.db.exec("ALTER TABLE evangelism_slots ADD COLUMN meeting_point TEXT NOT NULL DEFAULT ''");
+    }
+    if (!evangSlotCols.some((c) => c.name === 'cards_planted')) {
+      this.db.exec('ALTER TABLE evangelism_slots ADD COLUMN cards_planted INTEGER NOT NULL DEFAULT 0');
+    }
+    if (!evangSlotCols.some((c) => c.name === 'highlight_note')) {
+      this.db.exec("ALTER TABLE evangelism_slots ADD COLUMN highlight_note TEXT NOT NULL DEFAULT ''");
+    }
 
     const evangCols = this.db.prepare('PRAGMA table_info(evangelism_signups)').all() as Array<{
       name: string;
@@ -5105,6 +5125,9 @@ export class ArcadeDatabase {
     location: string;
     timeLabel: string;
     leaderName: string;
+    meetingPoint?: string;
+    cardsPlanted?: number;
+    highlightNote?: string;
     sortOrder: number;
     roster: ReadonlyArray<{ name: string; note?: string }>;
   }> = [
@@ -5112,13 +5135,19 @@ export class ArcadeDatabase {
       dayDate: '2026-12-14',
       dayLabel: 'Monday · 14 Dec',
       location: 'Tampoi',
-      timeLabel: '7:00 PM',
+      timeLabel: '7:30 PM',
       leaderName: 'David Prakash',
+      meetingPoint: 'Kip Mall Parking',
+      cardsPlanted: 51,
+      highlightNote: 'Day 1 Revival Christmas kick-off — 51 invitation cards planted across Tampoi!',
       sortOrder: 1,
       roster: [
+        { name: 'Keshwin Logaraja' },
         { name: 'David Prakash' },
-        { name: 'Andrew', note: '7:45pm' },
-        { name: 'Keshwin Logaraja', note: '7:45pm' },
+        { name: 'Andrew' },
+        { name: 'Roshan Mahen' },
+        { name: 'Surendran' },
+        { name: 'Reuben' },
       ],
     },
     {
@@ -5128,19 +5157,27 @@ export class ArcadeDatabase {
       timeLabel: '6:00 PM',
       leaderName: 'Jesse',
       sortOrder: 2,
-      roster: [{ name: 'Jesse' }],
+      roster: [{ name: 'Jesse' }, { name: 'Esther Steven' }],
     },
     {
       dayDate: '2026-12-15',
       dayLabel: 'Tuesday · 15 Dec',
       location: 'Villa Kristal',
       timeLabel: '7:30 PM',
-      leaderName: 'Jesse',
+      leaderName: 'Andrew',
+      meetingPoint: 'Apartment Entrance',
+      cardsPlanted: 54,
+      highlightNote: 'Prayed for an aunty’s newly opened makan business & kids joined to share gifts!',
       sortOrder: 1,
       roster: [
+        { name: 'Keshwin Logaraja' },
         { name: 'Jesse' },
-        { name: 'Andrew', note: '7:45pm' },
-        { name: 'Keshwin Logaraja', note: '7:45pm' },
+        { name: 'Andrew' },
+        { name: 'Roshan Mahen' },
+        { name: 'Jerry' },
+        { name: 'Sam' },
+        { name: 'Isaac' },
+        { name: 'Reuben' },
       ],
     },
     {
@@ -5149,6 +5186,9 @@ export class ArcadeDatabase {
       location: 'Beletime',
       timeLabel: '7:00 PM',
       leaderName: 'Hannah G',
+      meetingPoint: 'Beletime Entrance',
+      cardsPlanted: 40,
+      highlightNote: 'Met 50+ people, played Christmas games & prayed in a nearby home for a sick aunty!',
       sortOrder: 2,
       roster: [
         { name: 'Hannah G' },
@@ -5156,6 +5196,8 @@ export class ArcadeDatabase {
         { name: 'Rebecca' },
         { name: 'Jayden' },
         { name: 'Michelle K' },
+        { name: 'Pastor Justin' },
+        { name: 'Pastor James' },
       ],
     },
     {
@@ -5163,13 +5205,19 @@ export class ArcadeDatabase {
       dayLabel: 'Wednesday · 16 Dec',
       location: 'Tampoi',
       timeLabel: '7:30 PM',
-      leaderName: 'Timothy',
+      leaderName: 'Andrew',
+      meetingPoint: 'Kip Mall Parking',
       sortOrder: 1,
       roster: [
-        { name: 'Timothy' },
+        { name: 'Keshwin Logaraja' },
         { name: 'David Prakash' },
-        { name: 'Andrew', note: '7:45pm' },
-        { name: 'Keshwin Logaraja', note: '7:45pm' },
+        { name: 'Andrew' },
+        { name: 'Roshan Mahen' },
+        { name: 'Surendran' },
+        { name: 'Reuben' },
+        { name: 'Jesse' },
+        { name: 'Gabriel Raj' },
+        { name: 'Sheela' },
       ],
     },
     {
@@ -5219,11 +5267,24 @@ export class ArcadeDatabase {
     const createdAt = new Date(this.now()).toISOString();
     const stmt = this.db.prepare(
       `INSERT INTO evangelism_slots (
-         day_date, day_label, location, time_label, leader_name, sort_order, is_active, created_at
-       ) VALUES (?, ?, ?, ?, ?, ?, 1, ?)`
+         day_date, day_label, location, time_label, leader_name,
+         meeting_point, cards_planted, highlight_note,
+         sort_order, is_active, created_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
     );
     for (const d of ArcadeDatabase.CONFIRMED_EVANGELISM_SCHEDULE) {
-      stmt.run(d.dayDate, d.dayLabel, d.location, d.timeLabel, d.leaderName, d.sortOrder, createdAt);
+      stmt.run(
+        d.dayDate,
+        d.dayLabel,
+        d.location,
+        d.timeLabel,
+        d.leaderName,
+        d.meetingPoint || '',
+        d.cardsPlanted || 0,
+        d.highlightNote || '',
+        d.sortOrder,
+        createdAt
+      );
     }
   }
 
@@ -5442,14 +5503,16 @@ export class ArcadeDatabase {
         (slot.day_date === '2026-12-14' &&
           slot.sort_order === 1 &&
           slot.location === 'Tampoi' &&
-          slot.time_label === '7:30 PM') ||
+          slot.time_label === '7:00 PM') ||
         (slot.day_date === '2026-12-15' &&
           slot.sort_order === 1 &&
-          slot.location.toLowerCase().includes('ebi shop')) ||
+          (slot.location.toLowerCase().includes('ebi shop') ||
+            slot.leader_name.toLowerCase() === 'jesse')) ||
         (slot.day_date === '2026-12-16' &&
           slot.sort_order === 1 &&
           slot.location === 'Tampoi' &&
-          slot.leader_name.toLowerCase().includes('david')) ||
+          (slot.leader_name.toLowerCase().includes('david') ||
+            slot.leader_name.toLowerCase() === 'timothy')) ||
         (slot.day_date === '2026-12-17' &&
           slot.sort_order === 1 &&
           slot.location === 'Tasek' &&
@@ -5472,8 +5535,39 @@ export class ArcadeDatabase {
         changed = true;
       }
 
-      // Seed initial roster rows once, or whenever a newly assigned leader slot (like Sunday 20 Dec -> Andrew) was just upgraded from TBC
-      if (hasRosterAlready === 0 || isOldPlaceholder) {
+      // Idempotently populate confirmed meeting point, cards planted & highlight testimony from group reports
+      const needCardsSync = Boolean(item.cardsPlanted && item.cardsPlanted > 0 && !(slot.cards_planted && slot.cards_planted > 0));
+      const needMeetSync = Boolean(item.meetingPoint && !(slot.meeting_point || '').trim());
+      const needHighlightSync = Boolean(item.highlightNote && !(slot.highlight_note || '').trim());
+      if (needCardsSync || needMeetSync || needHighlightSync) {
+        this.db
+          .prepare(
+            `UPDATE evangelism_slots
+             SET meeting_point = CASE WHEN TRIM(meeting_point) = '' THEN ? ELSE meeting_point END,
+                 cards_planted = CASE WHEN cards_planted = 0 THEN ? ELSE cards_planted END,
+                 highlight_note = CASE WHEN TRIM(highlight_note) = '' THEN ? ELSE highlight_note END
+             WHERE id = ?`
+          )
+          .run(item.meetingPoint || '', item.cardsPlanted || 0, item.highlightNote || '', slot.id);
+        changed = true;
+      }
+
+      // Sync roster members for Dec 14–16 confirmed group reports (deduplicating against existing website sign-ups)
+      const shouldSyncRoster =
+        hasRosterAlready === 0 ||
+        isOldPlaceholder ||
+        needCardsSync ||
+        needMeetSync ||
+        item.dayDate === '2026-12-14' ||
+        item.dayDate === '2026-12-15' ||
+        item.dayDate === '2026-12-16';
+      if (shouldSyncRoster) {
+        const existingNamesOnSlot = (
+          this.db
+            .prepare('SELECT volunteer_name FROM evangelism_signups WHERE slot_id = ?')
+            .all(slot.id) as Array<{ volunteer_name: string }>
+        ).map((r) => r.volunteer_name.trim().toLowerCase());
+
         for (const member of item.roster) {
           const slug = member.name
             .toLowerCase()
@@ -5482,7 +5576,18 @@ export class ArcadeDatabase {
           const rosterPhone = `roster:${slug}`;
           const existsPhone = findMemberByPhone.get(slot.id, rosterPhone);
           const existsName = findMemberByName.get(slot.id, member.name);
-          if (!existsPhone && !existsName) {
+          const targetLower = member.name.trim().toLowerCase();
+          const targetFirst = targetLower.split(/\s+/)[0];
+          const fuzzyMatch = existingNamesOnSlot.some((existingName) => {
+            if (existingName === targetLower) return true;
+            // Avoid duplicating "Reuben" when "Reuben Nathan" already signed up, or "Sheela" vs "Sis Sheela"
+            const existingTokens = existingName.replace(/^(sis|bro|ps|pastor|mdm)\.?\s+/i, '').split(/\s+/);
+            const targetTokens = targetLower.replace(/^(sis|bro|ps|pastor|mdm)\.?\s+/i, '').split(/\s+/);
+            if (targetTokens.length === 1 && existingTokens[0] === targetTokens[0]) return true;
+            if (existingTokens.length === 1 && targetTokens[0] === existingTokens[0]) return true;
+            return targetFirst.length >= 4 && existingName.includes(targetLower);
+          });
+          if (!existsPhone && !existsName && !fuzzyMatch) {
             insertRosterMember.run(
               slot.id,
               member.name,
@@ -5490,6 +5595,7 @@ export class ArcadeDatabase {
               member.note || '',
               createdAt
             );
+            existingNamesOnSlot.push(targetLower);
             changed = true;
           }
         }
@@ -5538,6 +5644,9 @@ export class ArcadeDatabase {
         location: r.location,
         timeLabel: r.time_label,
         leaderName: r.leader_name,
+        meetingPoint: r.meeting_point || '',
+        cardsPlanted: Math.max(0, Number(r.cards_planted ?? 0)),
+        highlightNote: r.highlight_note || '',
         sortOrder: Number(r.sort_order) || 0,
         isActive: Boolean(r.is_active),
         volunteerCount: members.length,
@@ -5771,6 +5880,9 @@ export class ArcadeDatabase {
         location: r.location,
         timeLabel: r.time_label,
         leaderName: r.leader_name,
+        meetingPoint: r.meeting_point || '',
+        cardsPlanted: Math.max(0, Number(r.cards_planted ?? 0)),
+        highlightNote: r.highlight_note || '',
         sortOrder: Number(r.sort_order) || 0,
         isActive: Boolean(r.is_active),
         volunteerCount: volunteers.length,
@@ -5779,10 +5891,13 @@ export class ArcadeDatabase {
       };
     });
 
+    const totalCardsPlanted = slots.reduce((sum, s) => sum + (s.cardsPlanted || 0), 0);
+
     return {
       totalUniqueVolunteers: uniqueVolunteers.size,
       totalSlotSignups: signupRows.length,
       totalNeedTransport: transportVolunteers.size,
+      totalCardsPlanted,
       activeSlotsCount: slots.filter((s) => s.isActive).length,
       slots,
     };
@@ -5794,6 +5909,11 @@ export class ArcadeDatabase {
     const location = (input.location || '').trim().slice(0, 100);
     const timeLabel = (input.timeLabel || '').trim().slice(0, 40) || '7:30 PM';
     const leaderName = (input.leaderName || '').trim().slice(0, 80) || 'Leader TBC';
+    const meetingPoint = (input.meetingPoint || '').trim().slice(0, 120);
+    const cardsPlanted = Number.isFinite(Number(input.cardsPlanted))
+      ? Math.max(0, Math.round(Number(input.cardsPlanted)))
+      : 0;
+    const highlightNote = (input.highlightNote || '').trim().slice(0, 240);
     const sortOrder = Number.isFinite(Number(input.sortOrder)) ? Math.round(Number(input.sortOrder)) : 1;
     const isActive = input.isActive !== false ? 1 : 0;
     const createdAt = new Date(this.now()).toISOString();
@@ -5801,10 +5921,24 @@ export class ArcadeDatabase {
     const info = this.db
       .prepare(
         `INSERT INTO evangelism_slots (
-           day_date, day_label, location, time_label, leader_name, sort_order, is_active, created_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+           day_date, day_label, location, time_label, leader_name,
+           meeting_point, cards_planted, highlight_note,
+           sort_order, is_active, created_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
-      .run(dayDate, dayLabel, location, timeLabel, leaderName, sortOrder, isActive, createdAt);
+      .run(
+        dayDate,
+        dayLabel,
+        location,
+        timeLabel,
+        leaderName,
+        meetingPoint,
+        cardsPlanted,
+        highlightNote,
+        sortOrder,
+        isActive,
+        createdAt
+      );
     const id = Number(info.lastInsertRowid);
     this.syncEvangelismSlotById(id);
 
@@ -5815,6 +5949,9 @@ export class ArcadeDatabase {
       location,
       timeLabel,
       leaderName,
+      meetingPoint,
+      cardsPlanted,
+      highlightNote,
       sortOrder,
       isActive: Boolean(isActive),
       volunteerCount: 0,
@@ -5852,6 +5989,18 @@ export class ArcadeDatabase {
       typeof patch.leaderName === 'string' && patch.leaderName.trim()
         ? patch.leaderName.trim().slice(0, 80)
         : existing.leader_name;
+    const meetingPoint =
+      typeof patch.meetingPoint === 'string'
+        ? patch.meetingPoint.trim().slice(0, 120)
+        : existing.meeting_point || '';
+    const cardsPlanted =
+      typeof patch.cardsPlanted === 'number' && Number.isFinite(patch.cardsPlanted)
+        ? Math.max(0, Math.round(patch.cardsPlanted))
+        : Math.max(0, Number(existing.cards_planted ?? 0));
+    const highlightNote =
+      typeof patch.highlightNote === 'string'
+        ? patch.highlightNote.trim().slice(0, 240)
+        : existing.highlight_note || '';
     const sortOrder =
       typeof patch.sortOrder === 'number' && Number.isFinite(patch.sortOrder)
         ? Math.round(patch.sortOrder)
@@ -5863,10 +6012,23 @@ export class ArcadeDatabase {
       .prepare(
         `UPDATE evangelism_slots
          SET day_date = ?, day_label = ?, location = ?, time_label = ?, leader_name = ?,
+             meeting_point = ?, cards_planted = ?, highlight_note = ?,
              sort_order = ?, is_active = ?
          WHERE id = ?`
       )
-      .run(dayDate, dayLabel, location, timeLabel, leaderName, sortOrder, isActive, id);
+      .run(
+        dayDate,
+        dayLabel,
+        location,
+        timeLabel,
+        leaderName,
+        meetingPoint,
+        cardsPlanted,
+        highlightNote,
+        sortOrder,
+        isActive,
+        id
+      );
 
     this.syncEvangelismSlotById(id);
     const overview = this.getEvangelismAdminOverview();

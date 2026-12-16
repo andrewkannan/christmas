@@ -23,6 +23,9 @@ export function AdminEvangelismPanel({ isAdminUser }: AdminEvangelismPanelProps)
     location: '',
     timeLabel: '',
     leaderName: '',
+    meetingPoint: '',
+    cardsPlanted: 0,
+    highlightNote: '',
     isActive: true,
   });
   const [showAddForm, setShowAddForm] = useState(false);
@@ -59,6 +62,9 @@ export function AdminEvangelismPanel({ isAdminUser }: AdminEvangelismPanelProps)
       location: slot.location,
       timeLabel: slot.timeLabel,
       leaderName: slot.leaderName,
+      meetingPoint: slot.meetingPoint || '',
+      cardsPlanted: slot.cardsPlanted || 0,
+      highlightNote: slot.highlightNote || '',
       isActive: slot.isActive,
     });
     setFeedback('');
@@ -166,6 +172,9 @@ export function AdminEvangelismPanel({ isAdminUser }: AdminEvangelismPanelProps)
 
       {data && (
         <div className="admin-evang-stats">
+          <span className="admin-evang-stat-pill admin-evang-stat-pill--transport">
+            <strong>🔥 {data.totalCardsPlanted}</strong> Cards Planted
+          </span>
           <span className="admin-evang-stat-pill">
             <strong>{data.totalUniqueVolunteers}</strong> Unique Volunteers
           </span>
@@ -304,6 +313,37 @@ export function AdminEvangelismPanel({ isAdminUser }: AdminEvangelismPanelProps)
                         placeholder="Leader"
                         aria-label="Team leader"
                       />
+                      <input
+                        type="text"
+                        className="form-input"
+                        value={editDraft.meetingPoint}
+                        onChange={(e) => setEditDraft((d) => ({ ...d, meetingPoint: e.target.value }))}
+                        placeholder="Meeting point (e.g. Kip Mall Parking)"
+                        aria-label="Meeting point"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        max={50000}
+                        className="form-input"
+                        value={editDraft.cardsPlanted}
+                        onChange={(e) =>
+                          setEditDraft((d) => ({
+                            ...d,
+                            cardsPlanted: Math.max(0, Number.parseInt(e.target.value || '0', 10) || 0),
+                          }))
+                        }
+                        placeholder="Cards planted"
+                        aria-label="Cards planted"
+                      />
+                      <input
+                        type="text"
+                        className="form-input"
+                        value={editDraft.highlightNote}
+                        onChange={(e) => setEditDraft((d) => ({ ...d, highlightNote: e.target.value }))}
+                        placeholder="Highlight / testimony (optional)"
+                        aria-label="Highlight or testimony"
+                      />
                       <label className="admin-evang-active-toggle">
                         <input
                           type="checkbox"
@@ -339,7 +379,13 @@ export function AdminEvangelismPanel({ isAdminUser }: AdminEvangelismPanelProps)
                         <strong className="admin-evang-loc">{slot.location}</strong>
                         <span className="admin-evang-meta">
                           {slot.timeLabel} · Led by <strong>{slot.leaderName}</strong>
+                          {slot.meetingPoint ? ` · 📌 ${slot.meetingPoint}` : ''}
                         </span>
+                        {slot.cardsPlanted > 0 && (
+                          <span className="admin-evang-ride-badge admin-evang-ride-badge--need">
+                            🔥 {slot.cardsPlanted} cards planted
+                          </span>
+                        )}
                         {!slot.isActive && <span className="admin-evang-hidden-badge">Hidden</span>}
                       </div>
 

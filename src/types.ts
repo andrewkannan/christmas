@@ -1036,6 +1036,9 @@ export interface EvangelismSlotPublic {
   location: string;
   timeLabel: string;
   leaderName: string;
+  meetingPoint: string;
+  cardsPlanted: number;
+  highlightNote: string;
   sortOrder: number;
   isActive: boolean;
   volunteerCount: number;
@@ -1066,6 +1069,7 @@ export interface EvangelismAdminResponse {
   totalUniqueVolunteers: number;
   totalSlotSignups: number;
   totalNeedTransport: number;
+  totalCardsPlanted: number;
   activeSlotsCount: number;
   slots: EvangelismSlotAdmin[];
 }
@@ -1099,6 +1103,9 @@ export interface EvangelismSlotMutationInput {
   location: string;
   timeLabel: string;
   leaderName: string;
+  meetingPoint?: string;
+  cardsPlanted?: number;
+  highlightNote?: string;
   sortOrder?: number;
   isActive?: boolean;
 }

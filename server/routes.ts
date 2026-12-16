@@ -1696,6 +1696,9 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
     location: z.string().trim().min(2, 'Location is required.').max(100),
     timeLabel: z.string().trim().min(1, 'Time is required.').max(40),
     leaderName: z.string().trim().min(1, 'Leader is required.').max(80),
+    meetingPoint: z.string().trim().max(120).optional(),
+    cardsPlanted: z.coerce.number().int().min(0).max(50000).optional(),
+    highlightNote: z.string().trim().max(240).optional(),
     sortOrder: z.coerce.number().int().min(0).max(999).optional(),
     isActive: z.boolean().optional(),
   });

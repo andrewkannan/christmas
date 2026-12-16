@@ -1909,38 +1909,50 @@ describe('Christmas Pocket Arcade API & Security', () => {
 
     expect(tampoi).toMatchObject({
       dayLabel: 'Monday · 14 Dec',
-      timeLabel: '7:00 PM',
+      timeLabel: '7:30 PM',
       leaderName: 'David Prakash',
-      volunteerCount: 3,
-      members: [
-        { name: 'David Prakash' },
-        { name: 'Andrew', note: '7:45pm' },
-        { name: 'Keshwin Logaraja', note: '7:45pm' },
-      ],
+      meetingPoint: 'Kip Mall Parking',
+      cardsPlanted: 51,
+      volunteerCount: 6,
     });
+    expect(tampoi.members.map((m: { name: string }) => m.name)).toEqual(
+      expect.arrayContaining([
+        'Keshwin Logaraja',
+        'David Prakash',
+        'Andrew',
+        'Roshan Mahen',
+        'Surendran',
+        'Reuben',
+      ])
+    );
     expect(larkin).toMatchObject({
       dayLabel: 'Monday · 14 Dec',
       timeLabel: '6:00 PM',
       leaderName: 'Jesse',
-      volunteerCount: 1,
+      volunteerCount: 2,
     });
     expect(villaKristal).toMatchObject({
       dayLabel: 'Tuesday · 15 Dec',
       timeLabel: '7:30 PM',
-      leaderName: 'Jesse',
-      volunteerCount: 3,
+      leaderName: 'Andrew',
+      meetingPoint: 'Apartment Entrance',
+      cardsPlanted: 54,
+      volunteerCount: 8,
     });
     expect(beletime).toMatchObject({
       dayLabel: 'Tuesday · 15 Dec',
       timeLabel: '7:00 PM',
       leaderName: 'Hannah G',
-      volunteerCount: 5,
+      meetingPoint: 'Beletime Entrance',
+      cardsPlanted: 40,
+      volunteerCount: 7,
     });
     expect(wedTampoi).toMatchObject({
       dayLabel: 'Wednesday · 16 Dec',
       timeLabel: '7:30 PM',
-      leaderName: 'Timothy',
-      volunteerCount: 4,
+      leaderName: 'Andrew',
+      meetingPoint: 'Kip Mall Parking',
+      volunteerCount: 9,
     });
     expect(tasek).toMatchObject({
       dayLabel: 'Thursday · 17 Dec',
@@ -2006,7 +2018,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
     const publicAfter = await request(app).get('/api/public/evangelism/slots').expect(200);
     expect(JSON.stringify(publicAfter.body)).not.toContain('7778899');
     const tampoiAfter = publicAfter.body.slots.find((s: { id: number }) => s.id === tampoi.id);
-    expect(tampoiAfter.volunteerCount).toBe(4);
+    expect(tampoiAfter.volunteerCount).toBe(7);
     expect(tampoiAfter.members.some((m: { name: string }) => m.name === 'Esther Tan')).toBe(true);
 
     // 5. Unauthenticated admin access rejected
@@ -2022,8 +2034,9 @@ describe('Christmas Pocket Arcade API & Security', () => {
 
     const adminOverview = await adminAgent.get('/api/team/evangelism').expect(200);
     expect(adminOverview.body).toMatchObject({
-      totalSlotSignups: 28, // 25 pre-seeded roster entries + 3 Esther Tan sign-ups
+      totalSlotSignups: 44, // 41 pre-seeded confirmed roster entries + 3 Esther Tan sign-ups
       totalNeedTransport: 1,
+      totalCardsPlanted: 145, // 51 (Tampoi) + 54 (Villa Kristal) + 40 (Beletime)
       activeSlotsCount: 9,
     });
 
@@ -2162,7 +2175,10 @@ describe('Christmas Pocket Arcade API & Security', () => {
     const tampoi = slots.find((s) => s.id === 1);
     const tasek = slots.find((s) => s.id === 2);
 
-    expect(tampoi?.members).toEqual([{ name: 'Keshwin Logaraja', note: '7:45pm' }]);
+    expect(tampoi?.members.filter((m) => m.name.toLowerCase().includes('keshwin'))).toEqual([
+      { name: 'Keshwin Logaraja', note: '7:45pm' },
+    ]);
+    expect(tampoi?.cardsPlanted).toBe(51);
     expect(tasek?.members).toEqual([{ name: 'Keshwin Logaraja' }]);
     expect(upsertedSignups.find((r) => r.id === 11)).toMatchObject({
       volunteer_name: 'Keshwin Logaraja',
@@ -2400,7 +2416,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
     expect(slots).toHaveLength(5);
 
     const wed = slots.find((s) => s.dayDate === '2026-12-16');
-    expect(wed).toMatchObject({ location: 'Tampoi', timeLabel: '7:30 PM', leaderName: 'Timothy' });
+    expect(wed).toMatchObject({ location: 'Tampoi', timeLabel: '7:30 PM', leaderName: 'Andrew', meetingPoint: 'Kip Mall Parking' });
     expect(wed?.members.map((m) => m.name)).toEqual(
       expect.arrayContaining(['David Prakash', 'Timothy', 'Rachel Ong'])
     );

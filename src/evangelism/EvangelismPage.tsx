@@ -46,6 +46,16 @@ const COPY = {
     statDates: 'Dec 14 – 21',
     statSlots: (n: number) => `${n} Outreach Slots`,
     statJoined: (n: number) => `${n} Sign-Ups`,
+    statCards: (n: number) => `${n} Cards Planted`,
+    progressEyebrow: 'LIVE OUTREACH PROGRESS',
+    progressTitle: 'God Is Moving Across Johor Bahru!',
+    progressSub:
+      'Every card planted is a seed of hope. Join tonight’s team and help reach even more families this Christmas!',
+    progressCardsLabel: 'Invitation Cards Planted',
+    progressSessionsLabel: 'Outreach Sessions Done',
+    progressTeamLabel: 'Team Sign-Ups',
+    cardsPlantedPill: (n: number) => `${n} cards planted`,
+    meetingPointLabel: 'Meet:',
     step1Badge: 'STEP 1',
     step1Title: 'Choose Your Outreach Night(s)',
     step1Hint: 'Tap as many nights and locations as you can join.',
@@ -109,6 +119,16 @@ const COPY = {
     statDates: 'டிச 14 – 21',
     statSlots: (n: number) => `${n} ஊழிய இடங்கள்`,
     statJoined: (n: number) => `${n} பதிவுகள்`,
+    statCards: (n: number) => `${n} அழைப்பிதழ்கள் வழங்கப்பட்டன`,
+    progressEyebrow: 'நேரடி நற்செய்தி முன்னேற்றம்',
+    progressTitle: 'ஜொகூர் பாருவில் தேவன் செயல்படுகிறார்!',
+    progressSub:
+      'வழங்கப்படும் ஒவ்வொரு அழைப்பிதழும் நம்பிக்கையின் விதை. இன்றைய குழுவுடன் இணைந்து மேலும் பல குடும்பங்களைச் சென்றடையுங்கள்!',
+    progressCardsLabel: 'வழங்கப்பட்ட அழைப்பிதழ்கள்',
+    progressSessionsLabel: 'நிறைவடைந்த ஊழியங்கள்',
+    progressTeamLabel: 'குழு பதிவுகள்',
+    cardsPlantedPill: (n: number) => `${n} அழைப்பிதழ்கள்`,
+    meetingPointLabel: 'சந்திப்பு இடம்:',
     step1Badge: 'படி 1',
     step1Title: 'உங்கள் நாட்களைத் தேர்ந்தெடுக்கவும்',
     step1Hint: 'நீங்கள் இணைய விரும்பும் அனைத்து நாட்களையும் தட்டவும்.',
@@ -339,6 +359,21 @@ export function EvangelismPage() {
     [slots]
   );
 
+  const totalCardsPlanted = useMemo(
+    () => slots.reduce((sum, s) => sum + (s.cardsPlanted || 0), 0),
+    [slots]
+  );
+
+  const completedSessionsCount = useMemo(
+    () => completedDayGroups.reduce((sum, g) => sum + g.slots.length, 0),
+    [completedDayGroups]
+  );
+
+  const impactSlots = useMemo(
+    () => slots.filter((s) => (s.cardsPlanted || 0) > 0),
+    [slots]
+  );
+
   const toggleSlot = (slotId: number, disabled = false) => {
     if (disabled) return;
     setFormError('');
@@ -484,15 +519,62 @@ export function EvangelismPage() {
               <span aria-hidden="true">📅</span> {t.statDates}
             </span>
             <span className="evang-hero-chip">
-              <span aria-hidden="true">📍</span> {t.statSlots(slots.length || 12)}
+              <span aria-hidden="true">📍</span> {t.statSlots(slots.length || 9)}
             </span>
-            {totalSignupsCount > 0 && (
+            {totalCardsPlanted > 0 && (
               <span className="evang-hero-chip evang-hero-chip--gold">
-                <span aria-hidden="true">✨</span> {t.statJoined(totalSignupsCount)}
+                <span aria-hidden="true">🔥</span> {t.statCards(totalCardsPlanted)}
+              </span>
+            )}
+            {totalSignupsCount > 0 && (
+              <span className="evang-hero-chip">
+                <span aria-hidden="true">🙌</span> {t.statJoined(totalSignupsCount)}
               </span>
             )}
           </div>
         </header>
+
+        {/* Live Evangelism Impact & Progress Board (visible to everyone signing up) */}
+        {!confirmation && totalCardsPlanted > 0 && (
+          <section className="evang-progress-board" aria-label="Christmas Evangelism Live Progress">
+            <div className="evang-progress-head">
+              <span className="evang-progress-eyebrow">🔥 {t.progressEyebrow}</span>
+              <h2 className="evang-progress-title">{t.progressTitle}</h2>
+              <p className="evang-progress-sub">{t.progressSub}</p>
+            </div>
+
+            <div className="evang-progress-metrics">
+              <div className="evang-progress-stat evang-progress-stat--cards">
+                <strong>{totalCardsPlanted}</strong>
+                <span>{t.progressCardsLabel}</span>
+              </div>
+              <div className="evang-progress-stat">
+                <strong>
+                  {completedSessionsCount}/{slots.length || 9}
+                </strong>
+                <span>{t.progressSessionsLabel}</span>
+              </div>
+              <div className="evang-progress-stat">
+                <strong>{totalSignupsCount}</strong>
+                <span>{t.progressTeamLabel}</span>
+              </div>
+            </div>
+
+            {impactSlots.length > 0 && (
+              <div className="evang-progress-pills">
+                {impactSlots.map((s) => (
+                  <span key={`impact-${s.id}`} className="evang-impact-chip">
+                    <strong>{s.location}</strong>
+                    <span className="evang-impact-chip__date">{splitDayBadge(s.dayLabel).dateText}</span>
+                    <span className="evang-impact-chip__count">
+                      🔥 {t.cardsPlantedPill(s.cardsPlanted)}
+                    </span>
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
         {/* Keepsake Outreach Team Confirmation Pass */}
         {confirmation ? (
@@ -695,6 +777,15 @@ export function EvangelismPage() {
                                     </div>
                                   </div>
 
+                                  {slot.meetingPoint && (
+                                    <div className="evang-slot-meet">
+                                      <span aria-hidden="true">📌</span>
+                                      <span>
+                                        {t.meetingPointLabel} <b>{slot.meetingPoint}</b>
+                                      </span>
+                                    </div>
+                                  )}
+
                                   {hasFoodTreat && (
                                     <div className="evang-slot-perk">
                                       <span className="evang-slot-perk__icon" aria-hidden="true">
@@ -799,6 +890,11 @@ export function EvangelismPage() {
                                       </span>
 
                                       <div className="evang-slot-tags">
+                                        {slot.cardsPlanted > 0 && (
+                                          <span className="evang-cards-tag">
+                                            🔥 {t.cardsPlantedPill(slot.cardsPlanted)}
+                                          </span>
+                                        )}
                                         <span className="evang-done-tag">✓ {t.completedBadge}</span>
                                         {slot.volunteerCount > 0 && (
                                           <span className="evang-joined-tag">
@@ -807,6 +903,10 @@ export function EvangelismPage() {
                                         )}
                                       </div>
                                     </div>
+
+                                    {slot.highlightNote && (
+                                      <p className="evang-slot-highlight">✨ {slot.highlightNote}</p>
+                                    )}
 
                                     {slot.members && slot.members.length > 0 && (
                                       <div className="evang-slot-roster" aria-label="Members served">

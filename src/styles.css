@@ -16281,6 +16281,192 @@ body:has(.evang-page) {
   font-weight: 800;
 }
 
+/* Live Evangelism Outreach Progress Board */
+.evang-progress-board {
+  padding: 1.15rem 1.15rem 1.1rem;
+  border-radius: 1.35rem;
+  background:
+    radial-gradient(circle at 12% 16%, rgba(251, 191, 36, 0.2), transparent 50%),
+    linear-gradient(155deg, #5d080c 0%, #7f1015 54%, #4c070a 100%);
+  border: 1.5px solid rgba(251, 191, 36, 0.45);
+  color: #fff8eb;
+  box-shadow:
+    0 18px 40px rgba(38, 4, 6, 0.36),
+    inset 0 1px 0 rgba(254, 243, 199, 0.2);
+  display: grid;
+  gap: 0.9rem;
+}
+
+.evang-progress-head {
+  display: grid;
+  gap: 0.22rem;
+}
+
+.evang-progress-eyebrow {
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: #fde68a;
+  text-transform: uppercase;
+}
+
+.evang-progress-title {
+  margin: 0;
+  font-size: clamp(1.18rem, 3.4vw, 1.45rem);
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.2;
+}
+
+.evang-progress-sub {
+  margin: 0;
+  font-size: 0.85rem;
+  color: rgba(255, 244, 224, 0.86);
+  line-height: 1.42;
+}
+
+.evang-progress-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.evang-progress-stat {
+  padding: 0.72rem 0.6rem;
+  border-radius: 0.95rem;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(254, 243, 199, 0.2);
+  text-align: center;
+  display: grid;
+  gap: 0.12rem;
+}
+
+.evang-progress-stat--cards {
+  background: linear-gradient(135deg, rgba(254, 240, 138, 0.24) 0%, rgba(245, 158, 11, 0.28) 100%);
+  border-color: rgba(253, 224, 71, 0.58);
+}
+
+.evang-progress-stat strong {
+  font-size: clamp(1.4rem, 4.2vw, 1.85rem);
+  font-weight: 900;
+  line-height: 1.05;
+  color: #fde68a;
+  font-variant-numeric: tabular-nums;
+}
+
+.evang-progress-stat--cards strong {
+  color: #ffffff;
+  text-shadow: 0 2px 12px rgba(245, 158, 11, 0.45);
+}
+
+.evang-progress-stat span {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: rgba(255, 248, 235, 0.88);
+  line-height: 1.25;
+}
+
+.evang-progress-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.42rem;
+}
+
+.evang-impact-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36rem;
+  padding: 0.28rem 0.68rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(253, 224, 71, 0.34);
+  font-size: 0.78rem;
+  color: #fff8eb;
+}
+
+.evang-impact-chip strong {
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.evang-impact-chip__date {
+  font-size: 0.72rem;
+  color: rgba(254, 243, 199, 0.78);
+}
+
+.evang-impact-chip__count {
+  padding: 0.08rem 0.48rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fde68a 0%, #f59e0b 100%);
+  color: #450a0a;
+  font-size: 0.72rem;
+  font-weight: 900;
+}
+
+.evang-slot-meet {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  font-size: 0.8rem;
+  color: #57534e;
+  margin-top: 0.06rem;
+}
+
+.evang-slot-meet b {
+  color: #1c1917;
+  font-weight: 800;
+}
+
+.evang-cards-tag {
+  padding: 0.16rem 0.58rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  border: 1px solid rgba(217, 119, 6, 0.5);
+  color: #7c2d12;
+  font-size: 0.74rem;
+  font-weight: 900;
+}
+
+.evang-slot-highlight {
+  margin: 0.22rem 0 0;
+  padding: 0.36rem 0.62rem;
+  border-radius: 0.65rem;
+  background: #ffffff;
+  border: 1px solid #e7e5e4;
+  color: #44403c;
+  font-size: 0.78rem;
+  line-height: 1.38;
+  font-style: italic;
+}
+
+/* Keep the Cards Planted celebratory pill colorful inside greyed-out completed slots */
+.evang-slot-btn--completed {
+  filter: none;
+  background: #f5f5f4;
+  border-color: #e7e5e4;
+}
+
+.evang-slot-btn--completed .evang-leader-avatar {
+  background: #a8a29e;
+  color: #f5f5f4;
+}
+
+.evang-slot-btn--completed .evang-joined-tag {
+  background: #e7e5e4;
+  border-color: #d6d3d1;
+  color: #57534e;
+}
+
+.evang-slot-btn--completed .evang-member-chip {
+  background: #fafaf9;
+  border-color: #e7e5e4;
+  color: #57534e;
+}
+
+.evang-slot-btn--completed .evang-member-chip__idx {
+  color: #78716c;
+}
+
 .evang-slot-check {
   flex-shrink: 0;
   width: 1.8rem;
