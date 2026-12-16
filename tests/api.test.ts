@@ -1958,8 +1958,11 @@ describe('Christmas Pocket Arcade API & Security', () => {
       dayLabel: 'Thursday · 17 Dec',
       timeLabel: '8:00 PM',
       leaderName: 'Andrew',
-      volunteerCount: 3,
+      volunteerCount: 6,
     });
+    expect(tasek.members.map((m: { name: string }) => m.name)).toEqual(
+      expect.arrayContaining(['Michelle K', 'Raveena', 'Hannah G'])
+    );
     expect(friTasek).toMatchObject({
       dayLabel: 'Friday · 18 Dec',
       timeLabel: '8:30 PM',
@@ -2034,7 +2037,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
 
     const adminOverview = await adminAgent.get('/api/team/evangelism').expect(200);
     expect(adminOverview.body).toMatchObject({
-      totalSlotSignups: 44, // 41 pre-seeded confirmed roster entries + 3 Esther Tan sign-ups
+      totalSlotSignups: 47, // 44 pre-seeded confirmed roster entries + 3 Esther Tan sign-ups
       totalNeedTransport: 1,
       totalCardsPlanted: 145, // 51 (Tampoi) + 54 (Villa Kristal) + 40 (Beletime)
       activeSlotsCount: 9,
@@ -2179,7 +2182,12 @@ describe('Christmas Pocket Arcade API & Security', () => {
       { name: 'Keshwin Logaraja', note: '7:45pm' },
     ]);
     expect(tampoi?.cardsPlanted).toBe(51);
-    expect(tasek?.members).toEqual([{ name: 'Keshwin Logaraja' }]);
+    expect(tasek?.members.filter((m) => m.name.toLowerCase().includes('keshwin'))).toEqual([
+      { name: 'Keshwin Logaraja' },
+    ]);
+    expect(tasek?.members.map((m) => m.name)).toEqual(
+      expect.arrayContaining(['Michelle K', 'Raveena', 'Hannah G'])
+    );
     expect(upsertedSignups.find((r) => r.id === 11)).toMatchObject({
       volunteer_name: 'Keshwin Logaraja',
       normalized_phone: '60123456789',

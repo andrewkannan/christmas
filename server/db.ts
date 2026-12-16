@@ -5227,7 +5227,14 @@ export class ArcadeDatabase {
       timeLabel: '8:00 PM',
       leaderName: 'Andrew',
       sortOrder: 1,
-      roster: [{ name: 'Andrew' }, { name: 'Keshwin Logaraja' }, { name: 'Jesse' }],
+      roster: [
+        { name: 'Andrew' },
+        { name: 'Keshwin Logaraja' },
+        { name: 'Jesse' },
+        { name: 'Michelle K' },
+        { name: 'Raveena' },
+        { name: 'Hannah G' },
+      ],
     },
     {
       dayDate: '2026-12-18',
@@ -5552,7 +5559,7 @@ export class ArcadeDatabase {
         changed = true;
       }
 
-      // Sync roster members for Dec 14–16 confirmed group reports (deduplicating against existing website sign-ups)
+      // Sync roster members for Dec 14–17 confirmed group rosters (deduplicating against existing website sign-ups)
       const shouldSyncRoster =
         hasRosterAlready === 0 ||
         isOldPlaceholder ||
@@ -5560,7 +5567,8 @@ export class ArcadeDatabase {
         needMeetSync ||
         item.dayDate === '2026-12-14' ||
         item.dayDate === '2026-12-15' ||
-        item.dayDate === '2026-12-16';
+        item.dayDate === '2026-12-16' ||
+        item.dayDate === '2026-12-17';
       if (shouldSyncRoster) {
         const existingNamesOnSlot = (
           this.db
