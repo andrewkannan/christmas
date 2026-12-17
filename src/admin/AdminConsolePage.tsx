@@ -5,6 +5,7 @@ import {
   GUEST_SIGNUP_DEFAULT_INVITER,
   MEMBER_SELF_NOTE,
   MEMBER_SOUL_NOTE,
+  SG_GUEST_SIGNUP_ZONE,
   type AdminOverviewResponse,
   type AdminPersonType,
   type AdminUnifiedRecord,
@@ -50,6 +51,8 @@ interface AdminConsolePageProps {
   onLoggedOut: () => void;
 }
 
+type AdminTab = 'registrations' | 'evangelism' | 'homechurch' | 'visits' | 'settings';
+type CampusFilter = 'all' | 'jb' | 'sg';
 type RoleFilter =
   | 'all'
   | 'church_member'
@@ -60,6 +63,14 @@ type RoleFilter =
   | 'arcade_guest';
 type AttendanceFilter = 'all' | 'attended' | 'pending';
 type ListArrangement = 'grouped' | 'flat';
+
+function isSingaporeRecord(rec: AdminUnifiedRecord): boolean {
+  return (
+    rec.churchZone === SG_GUEST_SIGNUP_ZONE ||
+    /^SG-/i.test(rec.code || '') ||
+    /^singapore\b/i.test((rec.memberName || '').trim())
+  );
+}
 
 function getMemberGroupKey(rec: AdminUnifiedRecord): string {
   if (rec.personType === 'church_member') {
@@ -115,7 +126,9 @@ export function AdminConsolePage({
   const [savingCrown, setSavingCrown] = useState(false);
   const [crownSaveMsg, setCrownSaveMsg] = useState('');
 
-  // Filters & Arrangement
+  // Workspace tab & Filters
+  const [activeTab, setActiveTab] = useState<AdminTab>('registrations');
+  const [campusFilter, setCampusFilter] = useState<CampusFilter>('all');
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
   const [arrangement, setArrangement] = useState<ListArrangement>('grouped');
   const [attendanceFilter, setAttendanceFilter] = useState<AttendanceFilter>('all');
@@ -497,11 +510,91 @@ export function AdminConsolePage({
     return map;
   }, [data?.records]);
 
-  const filteredRecords = useMemo(() => {
+  const campusRecords = useMemo(() => {
     const records = data?.records ?? [];
+    if (campusFilter === 'sg') return records.filter((r) => isSingaporeRecord(r));
+    if (campusFilter === 'jb') return records.filter((r) => !isSingaporeRecord(r));
+    return records;
+  }, [data?.records, campusFilter]);
+
+  const campusCounts = useMemo(() => {
+    const records = data?.records ?? [];
+    let sgRecs = 0;
+    let sgPax = 0;
+    let jbRecs = 0;
+    let jbPax = 0;
+    for (const r of records) {
+      if (isSingaporeRecord(r)) {
+        sgRecs += 1;
+        sgPax += r.memberCount;
+      } else {
+        jbRecs += 1;
+        jbPax += r.memberCount;
+      }
+    }
+    return {
+      allRecs: records.length,
+      allPax: sgPax + jbPax,
+      jbRecs,
+      jbPax,
+      sgRecs,
+      sgPax,
+    };
+  }, [data?.records]);
+
+  const roleCounts = useMemo(() => {
+    let churchMembers = 0;
+    let churchMemberPax = 0;
+    let invited = 0;
+    let invitedPax = 0;
+    let direct = 0;
+    let directPax = 0;
+    let arcade = 0;
+    let transport = 0;
+    let transportPax = 0;
+    let allPax = 0;
+
+    for (const r of campusRecords) {
+      allPax += r.memberCount;
+      if (r.personType === 'church_member') {
+        churchMembers += 1;
+        churchMemberPax += r.memberCount;
+      } else if (r.personType === 'invited_guest') {
+        invited += 1;
+        invitedPax += r.memberCount;
+      } else if (r.personType === 'direct_guest') {
+        direct += 1;
+        directPax += r.memberCount;
+      } else {
+        arcade += 1;
+      }
+      if (r.needsTransport) {
+        transport += 1;
+        transportPax += r.memberCount;
+      }
+    }
+
+    return {
+      all: campusRecords.length,
+      allPax,
+      churchMembers,
+      churchMemberPax,
+      invited,
+      invitedPax,
+      direct,
+      directPax,
+      newGuests: invited + direct + arcade,
+      newGuestsPax: invitedPax + directPax + arcade,
+      arcade,
+      transport,
+      transportPax,
+    };
+  }, [campusRecords]);
+
+  const filteredRecords = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
 
-    return records.filter((r) => {
+    return campusRecords.filter((r) => {
       if (roleFilter === 'church_member' && r.personType !== 'church_member') return false;
       if (roleFilter === 'invited_guest' && r.personType !== 'invited_guest') return false;
       if (roleFilter === 'direct_guest' && r.personType !== 'direct_guest') return false;
@@ -531,7 +624,7 @@ export function AdminConsolePage({
       }
       return true;
     });
-  }, [data?.records, roleFilter, attendanceFilter, zoneFilter, searchQuery]);
+  }, [campusRecords, roleFilter, attendanceFilter, zoneFilter, searchQuery]);
 
   type DisplayTableItem =
     | { kind: 'section'; key: string; title: string; subtitle: string; tone: 'member' | 'guest' | 'direct' | 'arcade' }
@@ -642,69 +735,56 @@ export function AdminConsolePage({
   }, [pageVisits?.pages]);
 
   return (
-    <div className="admin-console-stage">
-      {/* Top Admin Header */}
-      <header className="card-panel admin-hero">
-        <div className="admin-hero__top">
-          <div>
-            <div className="admin-hero__badges">
-              <span className="eyebrow-pill">
-                <CrownIcon size={14} />
-                <span>{settings.churchName} · Unified Christmas Admin</span>
+    <div className="admin-console-stage adm-v2">
+      {/* Compact Executive Header + 4-Card KPI Strip */}
+      <header className="card-panel adm-topbar">
+        <div className="adm-topbar__row">
+          <div className="adm-topbar__brand">
+            <div className="adm-topbar__title-row">
+              <span className="adm-topbar__logo" aria-hidden="true">
+                <img src="/favicon.svg" alt="" width="30" height="30" />
               </span>
-              {currentUser && (
-                <span className="badge badge--gold">
-                  Signed in: {currentUser.name} ({currentUser.role})
-                </span>
-              )}
+              <div>
+                <h1 className="adm-topbar__title">Christmas Command Center</h1>
+                <div className="adm-topbar__meta">
+                  <span className="adm-topbar__church">{settings.churchName}</span>
+                  {currentUser && (
+                    <span className="adm-topbar__user">
+                      · {currentUser.name} ({currentUser.role})
+                    </span>
+                  )}
+                </div>
+              </div>
             </div>
-            <h1 className="hero-title">
-              King of Glory Crown, Soul Registrations &amp; Christmas Attendance
-            </h1>
-            <p className="hero-subtitle">
-              Track every New Soul registered by Church Members on <code>/register</code> alongside
-              every guest from the Christmas Arcade Game, set the Final Full Crown number for{' '}
-              <code>/present</code>, record Christmas attendance, and WhatsApp guests in one tap.
-            </p>
           </div>
 
-          <div className="admin-hero__actions">
+          <div className="adm-topbar__actions">
             <button
               type="button"
               className="btn btn--primary btn--sm"
               onClick={onOpenPresent}
             >
-              <CrownIcon size={15} />
-              <span>Launch /present Crown Screen</span>
+              <CrownIcon size={14} />
+              <span>TV Screen</span>
             </button>
             <button
               type="button"
               className="btn btn--subtle btn--sm"
-              onClick={onOpenRegister}
-            >
-              <SparkleIcon size={15} />
-              <span>Open /register Form</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn--ghost btn--sm"
               onClick={onOpenTeamConsole}
             >
-              <span>/team Analytics</span>
+              <span>Arcade Stats</span>
             </button>
-            <a
-              href="/api/team/admin-export.csv"
-              className="btn btn--ghost btn--sm"
-            >
-              <DownloadIcon size={15} />
-              <span>Export CSV</span>
+            <a href="/api/team/admin-export.csv" className="btn btn--subtle btn--sm">
+              <DownloadIcon size={14} />
+              <span>CSV</span>
             </a>
             <button
               type="button"
               className="btn btn--ghost btn--sm"
               onClick={() => void loadOverview()}
+              aria-label="Refresh admin data"
             >
-              <RefreshIcon size={15} />
+              <RefreshIcon size={14} />
               <span>Refresh</span>
             </button>
             <button
@@ -719,76 +799,151 @@ export function AdminConsolePage({
           </div>
         </div>
 
-        {/* Live KPI Summary Cards */}
-        <div className="admin-kpi-grid">
-          <div className="admin-kpi-card admin-kpi-card--gold">
-            <span className="admin-kpi-card__label">👑 King of Glory Crown Progress</span>
-            <strong className="admin-kpi-card__value">
-              {(stats?.crownProgressSouls ?? 0).toLocaleString()} /{' '}
-              {(stats?.crownTargetSouls ?? 500).toLocaleString()}
-            </strong>
-            <span className="admin-kpi-card__sub">
-              {stats?.crownFillPercentage ?? 0}% of Final Full Crown
-            </span>
-          </div>
+        {/* Compact Quick Page Links Strip */}
+        <div className="adm-quicklinks" aria-label="Quick campaign page links">
+          <span className="adm-quicklinks__label">Pages:</span>
+          <a href="/reserve" target="_blank" rel="noopener noreferrer">/reserve</a>
+          <a href="/register" target="_blank" rel="noopener noreferrer">/register</a>
+          <a href="/evangelism" target="_blank" rel="noopener noreferrer">/evangelism</a>
+          <a href="/poster" target="_blank" rel="noopener noreferrer">/poster</a>
+          <a href="/sgregister" target="_blank" rel="noopener noreferrer">🇸🇬 /sgregister</a>
+          <a href="/sggame" target="_blank" rel="noopener noreferrer">🇸🇬 /sggame</a>
+          <a href="/sggame/poster" target="_blank" rel="noopener noreferrer">🇸🇬 SG Poster</a>
+          <a href="/homechurchselesajaya" target="_blank" rel="noopener noreferrer">/homechurchselesajaya</a>
+        </div>
 
-          <div className="admin-kpi-card admin-kpi-card--member">
-            <span className="admin-kpi-card__label">⛪ Church Members &amp; Family</span>
-            <strong className="admin-kpi-card__value">
-              {(stats?.churchMemberHeadcount ?? 0).toLocaleString()} Seats
+        {/* 4 High-Signal KPI Cards */}
+        <div className="adm-kpis">
+          <button
+            type="button"
+            className="adm-kpi adm-kpi--gold"
+            onClick={() => {
+              setActiveTab('registrations');
+              setRoleFilter('all');
+            }}
+          >
+            <span className="adm-kpi__label">Total Reserved Seats</span>
+            <strong className="adm-kpi__value">
+              {(stats?.totalCombinedHeadcount ?? 0).toLocaleString()}
             </strong>
-            <span className="admin-kpi-card__sub">
-              Across {stats?.churchMemberRecordsCount ?? 0} church member{' '}
-              {(stats?.churchMemberRecordsCount ?? 0) === 1 ? 'entry' : 'entries'}
+            <span className="adm-kpi__sub">
+              {(stats?.churchMemberHeadcount ?? 0).toLocaleString()} members ·{' '}
+              {(stats?.newGuestsTotalHeadcount ?? 0).toLocaleString()} guests
             </span>
-          </div>
+          </button>
 
-          <div className="admin-kpi-card admin-kpi-card--guest">
-            <span className="admin-kpi-card__label">✨ New Guests &amp; Invited Friends</span>
-            <strong className="admin-kpi-card__value">
-              {(stats?.newGuestsTotalHeadcount ?? 0).toLocaleString()} Guests
+          <button
+            type="button"
+            className="adm-kpi adm-kpi--guest"
+            onClick={() => {
+              setActiveTab('registrations');
+              setRoleFilter('new_guests');
+            }}
+          >
+            <span className="adm-kpi__label">New Guests &amp; Friends</span>
+            <strong className="adm-kpi__value">
+              {(stats?.newGuestsTotalHeadcount ?? 0).toLocaleString()}
             </strong>
-            <span className="admin-kpi-card__sub">
-              {stats?.invitedGuestHeadcount ?? 0} brought by members ·{' '}
-              {stats?.directGuestHeadcount ?? 0} via /register ·{' '}
-              {stats?.arcadeRecordsCount ?? 0} Arcade
+            <span className="adm-kpi__sub">
+              {stats?.invitedGuestHeadcount ?? 0} invited · {stats?.directGuestHeadcount ?? 0} RSVP ·{' '}
+              {stats?.arcadeRecordsCount ?? 0} arcade
             </span>
-          </div>
+          </button>
 
-          <div className="admin-kpi-card admin-kpi-card--green">
-            <span className="admin-kpi-card__label">✅ Attended on Christmas</span>
-            <strong className="admin-kpi-card__value">
-              {(stats?.attendedHeadcount ?? 0).toLocaleString()} Souls Present
+          <button
+            type="button"
+            className="adm-kpi adm-kpi--green"
+            onClick={() => {
+              setActiveTab('registrations');
+              setAttendanceFilter('attended');
+            }}
+          >
+            <span className="adm-kpi__label">Checked In (Christmas)</span>
+            <strong className="adm-kpi__value">
+              {(stats?.attendedHeadcount ?? 0).toLocaleString()}
             </strong>
-            <span className="admin-kpi-card__sub">
-              {stats?.attendedRecordsCount ?? 0} groups / guests checked in
+            <span className="adm-kpi__sub">
+              {stats?.attendedRecordsCount ?? 0} checked in · {stats?.whatsappSentCount ?? 0} WhatsApped
             </span>
-          </div>
+          </button>
 
-          <div className="admin-kpi-card">
-            <span className="admin-kpi-card__label">💬 WhatsApp Contacted</span>
-            <strong className="admin-kpi-card__value">
-              {(stats?.whatsappSentCount ?? 0).toLocaleString()}
-            </strong>
-            <span className="admin-kpi-card__sub">
-              of {stats?.totalUnifiedRecords ?? 0} total registrations
-            </span>
-          </div>
-
-          <div className="admin-kpi-card">
-            <span className="admin-kpi-card__label">👁️ Total Page Visits</span>
-            <strong className="admin-kpi-card__value">
+          <button
+            type="button"
+            className="adm-kpi adm-kpi--slate"
+            onClick={() => setActiveTab('visits')}
+          >
+            <span className="adm-kpi__label">Page Visits</span>
+            <strong className="adm-kpi__value">
               {(pageVisits?.totalVisits ?? 0).toLocaleString()}
             </strong>
-            <span className="admin-kpi-card__sub">
+            <span className="adm-kpi__sub">
               {(pageVisits?.uniqueVisitors ?? 0).toLocaleString()} unique ·{' '}
               {(pageVisits?.visitsToday ?? 0).toLocaleString()} today
             </span>
-          </div>
+          </button>
         </div>
       </header>
 
-      {/* Section 0.5: Per-Page Visit Counter */}
+      {/* Clean Sticky 5-Tab Workspace Navigation */}
+      <nav className="adm-tabs" aria-label="Admin workspace sections" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'registrations'}
+          className={`adm-tab${activeTab === 'registrations' ? ' is-active' : ''}`}
+          onClick={() => setActiveTab('registrations')}
+        >
+          <span>📋 Registrations</span>
+          <span className="adm-tab__count">{stats?.totalUnifiedRecords ?? 0}</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'evangelism'}
+          className={`adm-tab${activeTab === 'evangelism' ? ' is-active' : ''}`}
+          onClick={() => setActiveTab('evangelism')}
+        >
+          <span>🔥 Evangelism</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'homechurch'}
+          className={`adm-tab${activeTab === 'homechurch' ? ' is-active' : ''}`}
+          onClick={() => setActiveTab('homechurch')}
+        >
+          <span>🏠 Home Church</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'visits'}
+          className={`adm-tab${activeTab === 'visits' ? ' is-active' : ''}`}
+          onClick={() => setActiveTab('visits')}
+        >
+          <span>📊 Page Visits</span>
+          <span className="adm-tab__count">{(pageVisits?.totalVisits ?? 0).toLocaleString()}</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'settings'}
+          className={`adm-tab${activeTab === 'settings' ? ' is-active' : ''}`}
+          onClick={() => setActiveTab('settings')}
+        >
+          <span>⚙️ Settings &amp; Backups</span>
+          {deletedBackups.length > 0 && (
+            <span className="adm-tab__count">{deletedBackups.length}</span>
+          )}
+        </button>
+      </nav>
+
+      {/* TAB: Page Visits & Analytics */}
+      {activeTab === 'visits' && (
       <section className="card-panel admin-visits-panel" aria-labelledby="admin-visits-heading">
         <div className="admin-visits-panel__head">
           <div>
@@ -796,20 +951,25 @@ export function AdminConsolePage({
               📊 Page Visits by Page
             </h2>
             <p className="muted-text">
-              Live visit counts recorded automatically across every page — stored permanently in your
-              server database.
+              Live visit counts recorded across JB and Singapore campaign pages.
             </p>
           </div>
           <div className="admin-visits-panel__summary">
-            <span className="admin-visits-pill">
-              Total visits: <strong>{(pageVisits?.totalVisits ?? 0).toLocaleString()}</strong>
-            </span>
-            <span className="admin-visits-pill">
-              Unique visitors: <strong>{(pageVisits?.uniqueVisitors ?? 0).toLocaleString()}</strong>
-            </span>
-            <span className="admin-visits-pill admin-visits-pill--gold">
-              Today: <strong>{(pageVisits?.visitsToday ?? 0).toLocaleString()}</strong>
-            </span>
+            <button
+              type="button"
+              className="btn btn--subtle btn--sm"
+              onClick={onOpenTeamConsole}
+            >
+              <span>Open /team Arcade Analytics</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              onClick={onOpenRegister}
+            >
+              <SparkleIcon size={14} />
+              <span>Open /register</span>
+            </button>
             {isAdminUser && (
               <button
                 type="button"
@@ -879,8 +1039,10 @@ export function AdminConsolePage({
           </table>
         </div>
       </section>
+      )}
 
-      {/* Section 1: Final Full Crown Target & Home Church Zones Controller */}
+      {/* TAB: Settings — Crown Target & Private Autofill Directory */}
+      {activeTab === 'settings' && (
       <section className="card-panel admin-crown-config" aria-labelledby="crown-config-heading">
         <div className="admin-crown-config__grid">
           <div className="admin-crown-config__main">
@@ -1001,9 +1163,10 @@ export function AdminConsolePage({
           </div>
         </div>
       </section>
+      )}
 
-      {/* Section 1.5: Private Past JB Member Autofill Directory (/reserve) — hidden by default */}
-      {isAdminUser && showAutofillPanel && (
+      {/* Settings: Private Past JB Member Autofill Directory (/reserve) */}
+      {activeTab === 'settings' && isAdminUser && showAutofillPanel && (
         <section className="card-panel admin-autofill-panel" aria-labelledby="admin-autofill-heading">
           <div className="admin-autofill-panel__head">
             <div>
@@ -1111,32 +1274,55 @@ export function AdminConsolePage({
         </section>
       )}
 
-      {/* Section 2: Unified Registration & Christmas Attendance Tracker */}
+      {/* TAB: Registrations — Clean, Scannable Church Members & Guests Directory */}
+      {activeTab === 'registrations' && (
       <section className="card-panel admin-directory-panel" aria-labelledby="admin-directory-heading">
-        <div className="admin-directory-header">
-          <div>
+        <div className="adm-reg-head">
+          <div className="adm-reg-head__left">
             <h2 id="admin-directory-heading" className="section-title">
-              Registered List — Church Members &amp; Guests ({filteredRecords.length})
+              Registered List
+              <span className="adm-count-chip">
+                {filteredRecords.length} {filteredRecords.length === 1 ? 'entry' : 'entries'} ·{' '}
+                {filteredRecords.reduce((s, r) => s + r.memberCount, 0).toLocaleString()} pax
+              </span>
             </h2>
-            <p className="muted-text">
-              Clearly separated into <strong>Church Members &amp; Family</strong> (<code>/reserve</code>),{' '}
-              <strong>People Brought by Church Members</strong>, <strong>Direct New Guests</strong> (<code>/register</code>),
-              and <strong>Arcade Guests</strong>. You can switch mistakenly registered guests into Church Members
-              or permanently delete entries with admin password protection.
-            </p>
+            {/* Campus Switcher: All / JB / Singapore */}
+            <div className="adm-campus-pills" role="group" aria-label="Filter by campus">
+              <button
+                type="button"
+                className={`adm-campus-pill${campusFilter === 'all' ? ' is-active' : ''}`}
+                onClick={() => setCampusFilter('all')}
+              >
+                All ({campusCounts.allPax})
+              </button>
+              <button
+                type="button"
+                className={`adm-campus-pill${campusFilter === 'jb' ? ' is-active' : ''}`}
+                onClick={() => setCampusFilter('jb')}
+              >
+                🇲🇾 Johor Bahru ({campusCounts.jbPax})
+              </button>
+              <button
+                type="button"
+                className={`adm-campus-pill${campusFilter === 'sg' ? ' is-active' : ''}`}
+                onClick={() => setCampusFilter('sg')}
+              >
+                🇸🇬 Singapore ({campusCounts.sgPax})
+              </button>
+            </div>
           </div>
 
-          <div className="admin-arrangement-switch" role="group" aria-label="List arrangement mode">
+          <div className="adm-seg-switch" role="group" aria-label="List arrangement mode">
             <button
               type="button"
-              className={`btn btn--sm ${arrangement === 'grouped' ? 'btn--primary' : 'btn--ghost'}`}
+              className={`adm-seg-btn${arrangement === 'grouped' ? ' is-active' : ''}`}
               onClick={() => setArrangement('grouped')}
             >
-              Grouped (Member → Guests)
+              Grouped
             </button>
             <button
               type="button"
-              className={`btn btn--sm ${arrangement === 'flat' ? 'btn--primary' : 'btn--ghost'}`}
+              className={`adm-seg-btn${arrangement === 'flat' ? ' is-active' : ''}`}
               onClick={() => setArrangement('flat')}
             >
               Newest First
@@ -1144,143 +1330,108 @@ export function AdminConsolePage({
           </div>
         </div>
 
-        {/* Separated Headcount Summary Strip */}
-        <div className="admin-split-counts" aria-label="Headcount breakdown">
-          <div className="admin-split-pill admin-split-pill--member">
-            <span>⛪ Church Members:</span>
-            <strong>
-              {(stats?.churchMemberHeadcount ?? 0).toLocaleString()} seats ({stats?.churchMemberRecordsCount ?? 0}{' '}
-              {(stats?.churchMemberRecordsCount ?? 0) === 1 ? 'entry' : 'entries'})
-            </strong>
-          </div>
-          <div className="admin-split-pill admin-split-pill--invited">
-            <span>✨ Brought by Members:</span>
-            <strong>
-              {(stats?.invitedGuestHeadcount ?? 0).toLocaleString()} guests ({stats?.invitedGuestRecordsCount ?? 0}{' '}
-              {(stats?.invitedGuestRecordsCount ?? 0) === 1 ? 'entry' : 'entries'})
-            </strong>
-          </div>
-          <div className="admin-split-pill admin-split-pill--direct">
-            <span>🎟️ Direct /register:</span>
-            <strong>
-              {(stats?.directGuestHeadcount ?? 0).toLocaleString()} guests ({stats?.directGuestRecordsCount ?? 0}{' '}
-              {(stats?.directGuestRecordsCount ?? 0) === 1 ? 'entry' : 'entries'})
-            </strong>
-          </div>
-          <div className="admin-split-pill admin-split-pill--arcade">
-            <span>🕹️ Arcade:</span>
-            <strong>{(stats?.arcadeRecordsCount ?? 0).toLocaleString()} guests</strong>
-          </div>
-        </div>
-
-        {/* Search & Filter Controls wrapped in <search> landmark */}
-        <search className="admin-filter-bar" aria-label="Filter registrations and guests">
-          <div className="admin-source-tabs" role="group" aria-label="Filter by attendee role">
+        {/* Clean Single-Toolbar Filter Bar */}
+        <search className="adm-toolbar" aria-label="Filter registrations and guests">
+          <div className="adm-role-pills" role="group" aria-label="Filter by attendee role">
             <button
               type="button"
-              className={`btn btn--sm ${roleFilter === 'all' ? 'btn--primary' : 'btn--ghost'}`}
+              className={`adm-pill${roleFilter === 'all' ? ' is-active' : ''}`}
               onClick={() => setRoleFilter('all')}
             >
-              All ({stats?.totalUnifiedRecords ?? 0} · {stats?.totalCombinedHeadcount ?? 0} pax)
+              <span>All</span>
+              <b>{roleCounts.allPax}</b>
             </button>
             <button
               type="button"
-              className={`btn btn--sm ${roleFilter === 'church_member' ? 'btn--primary' : 'btn--ghost'}`}
+              className={`adm-pill adm-pill--member${roleFilter === 'church_member' ? ' is-active' : ''}`}
               onClick={() => setRoleFilter('church_member')}
             >
-              ⛪ Church Members ({stats?.churchMemberRecordsCount ?? 0} · {stats?.churchMemberHeadcount ?? 0} seats)
+              <span>⛪ Members</span>
+              <b>{roleCounts.churchMemberPax}</b>
             </button>
             <button
               type="button"
-              className={`btn btn--sm ${roleFilter === 'invited_guest' ? 'btn--primary' : 'btn--ghost'}`}
+              className={`adm-pill adm-pill--invited${roleFilter === 'invited_guest' ? ' is-active' : ''}`}
               onClick={() => setRoleFilter('invited_guest')}
             >
-              ✨ Invited by Members ({stats?.invitedGuestRecordsCount ?? 0} · {stats?.invitedGuestHeadcount ?? 0} guests)
+              <span>✨ Invited</span>
+              <b>{roleCounts.invitedPax}</b>
             </button>
             <button
               type="button"
-              className={`btn btn--sm ${roleFilter === 'direct_guest' ? 'btn--primary' : 'btn--ghost'}`}
+              className={`adm-pill adm-pill--direct${roleFilter === 'direct_guest' ? ' is-active' : ''}`}
               onClick={() => setRoleFilter('direct_guest')}
             >
-              🎟️ Direct /register ({stats?.directGuestRecordsCount ?? 0} · {stats?.directGuestHeadcount ?? 0} guests)
+              <span>🎟️ Direct RSVP</span>
+              <b>{roleCounts.directPax}</b>
             </button>
             <button
               type="button"
-              className={`btn btn--sm ${roleFilter === 'new_guests' ? 'btn--primary' : 'btn--ghost'}`}
+              className={`adm-pill${roleFilter === 'new_guests' ? ' is-active' : ''}`}
               onClick={() => setRoleFilter('new_guests')}
             >
-              All New Guests ({stats?.newGuestsTotalRecordsCount ?? 0} · {stats?.newGuestsTotalHeadcount ?? 0} guests)
+              <span>All Guests</span>
+              <b>{roleCounts.newGuestsPax}</b>
             </button>
             <button
               type="button"
-              className={`btn btn--sm ${roleFilter === 'needs_transport' ? 'btn--primary' : 'btn--ghost'}`}
+              className={`adm-pill adm-pill--transport${roleFilter === 'needs_transport' ? ' is-active' : ''}`}
               onClick={() => setRoleFilter('needs_transport')}
             >
-              🚐 Needs Transport (
-              {(data?.records ?? []).filter((r) => r.needsTransport).length} ·{' '}
-              {(data?.records ?? [])
-                .filter((r) => r.needsTransport)
-                .reduce((s, r) => s + r.memberCount, 0)}{' '}
-              pax)
+              <span>🚐 Transport</span>
+              <b>{roleCounts.transportPax}</b>
             </button>
             <button
               type="button"
-              className={`btn btn--sm ${roleFilter === 'arcade_guest' ? 'btn--primary' : 'btn--ghost'}`}
+              className={`adm-pill adm-pill--arcade${roleFilter === 'arcade_guest' ? ' is-active' : ''}`}
               onClick={() => setRoleFilter('arcade_guest')}
             >
-              🕹️ Arcade ({stats?.arcadeRecordsCount ?? 0})
+              <span>🕹️ Arcade</span>
+              <b>{roleCounts.arcade}</b>
             </button>
           </div>
 
-          <div className="admin-filter-inputs">
-            <div className="form-field">
+          <div className="adm-search-row">
+            <div className="adm-search-field">
               <label htmlFor="admin-search-input" className="visually-hidden">
                 Search by name, phone, church member, zone, or code
               </label>
               <input
                 id="admin-search-input"
                 type="search"
-                placeholder="Search attendee, phone, inviting Church Member, or notes…"
+                placeholder="Search name, phone, inviter, or notes…"
                 className="form-input"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
             </div>
 
-            <div className="form-field">
-              <label htmlFor="admin-attendance-filter" className="visually-hidden">
-                Filter by Christmas Attendance
-              </label>
-              <select
-                id="admin-attendance-filter"
-                className="form-input form-select"
-                value={attendanceFilter}
-                onChange={(e) => setAttendanceFilter(e.target.value as AttendanceFilter)}
-              >
-                <option value="all">All Attendance Statuses</option>
-                <option value="attended">✅ Attended on Christmas</option>
-                <option value="pending">⏳ Not Checked In Yet</option>
-              </select>
-            </div>
+            <select
+              id="admin-attendance-filter"
+              aria-label="Filter by Christmas Attendance"
+              className="form-input form-select adm-select"
+              value={attendanceFilter}
+              onChange={(e) => setAttendanceFilter(e.target.value as AttendanceFilter)}
+            >
+              <option value="all">All Attendance</option>
+              <option value="attended">✅ Checked In</option>
+              <option value="pending">⏳ Not Checked In</option>
+            </select>
 
-            <div className="form-field">
-              <label htmlFor="admin-zone-filter" className="visually-hidden">
-                Filter by Category / Zone
-              </label>
-              <select
-                id="admin-zone-filter"
-                className="form-input form-select"
-                value={zoneFilter}
-                onChange={(e) => setZoneFilter(e.target.value)}
-              >
-                <option value="ALL">All Zones / Sources</option>
-                {availableZones.map((z) => (
-                  <option key={z} value={z}>
-                    {z}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <select
+              id="admin-zone-filter"
+              aria-label="Filter by Zone or Source"
+              className="form-input form-select adm-select"
+              value={zoneFilter}
+              onChange={(e) => setZoneFilter(e.target.value)}
+            >
+              <option value="ALL">All Sources</option>
+              {availableZones.map((z) => (
+                <option key={z} value={z}>
+                  {z}
+                </option>
+              ))}
+            </select>
           </div>
         </search>
 
@@ -1391,6 +1542,9 @@ export function AdminConsolePage({
                               </span>
                             )}
                             <span className={roleMeta.className}>{roleMeta.label}</span>
+                            {isSingaporeRecord(rec) && (
+                              <span className="adm-sg-badge">🇸🇬 SG</span>
+                            )}
                             <strong className="admin-soul-name">{rec.soulName}</strong>
                           </div>
                           <div className="admin-soul-meta">
@@ -1648,8 +1802,10 @@ export function AdminConsolePage({
           </div>
         )}
       </section>
+      )}
 
-      {/* Section 3: Deleted Records Backup Log + Discreet Autofill Directory Toggle */}
+      {/* TAB: Settings — Deleted Records Backup Log + Autofill Directory Toggle */}
+      {activeTab === 'settings' && (
       <section className="card-panel admin-backup-panel" aria-labelledby="admin-backup-heading">
         <div className="admin-backup-panel__head">
           <div>
@@ -1741,12 +1897,13 @@ export function AdminConsolePage({
           )
         )}
       </section>
+      )}
 
-      {/* Christmas @ Home Church (Selesa Jaya) Newcomers */}
-      <AdminHomeChurchPanel isAdminUser={isAdminUser} />
+      {/* TAB: Christmas @ Home Church (Selesa Jaya) Newcomers */}
+      {activeTab === 'homechurch' && <AdminHomeChurchPanel isAdminUser={isAdminUser} />}
 
-      {/* Christmas Evangelism Slots & Volunteers Manager */}
-      <AdminEvangelismPanel isAdminUser={isAdminUser} />
+      {/* TAB: Christmas Evangelism Slots & Volunteers Manager */}
+      {activeTab === 'evangelism' && <AdminEvangelismPanel isAdminUser={isAdminUser} />}
 
       {/* Password-Protected Delete Confirmation Modal */}
       {deleteTarget && (

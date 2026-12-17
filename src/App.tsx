@@ -499,8 +499,8 @@ export function App() {
         Skip to main content
       </a>
 
-      {/* /register, /reserve, /poster, and /present own their full-bleed header/chrome. */}
-      {!isGuestInviteRoute && routeMode !== 'present' && (
+      {/* /register, /reserve, /poster, /present, and /admin own their full-bleed header/chrome. */}
+      {!isGuestInviteRoute && routeMode !== 'present' && routeMode !== 'admin' && (
       <header className="top-bar no-print">
         <a
           href={`${routeMode === 'sggame' ? '/sggame' : '/'}${window.location.search}`}
@@ -521,11 +521,9 @@ export function App() {
                 ? 'Promo Storyboard'
                 : routeMode === 'winners'
                   ? 'Church Booth · Win a Seat'
-                  : routeMode === 'admin'
-                    ? 'Unified Soul & Attendance Admin'
-                    : routeMode === 'sggame'
-                      ? 'Singapore Christmas Arcade'
-                      : 'Christmas Arcade'}
+                  : routeMode === 'sggame'
+                    ? 'Singapore Christmas Arcade'
+                    : 'Christmas Arcade'}
             </span>
           </span>
         </a>
@@ -570,7 +568,7 @@ export function App() {
               </button>
             </>
           )}
-          {(routeMode === 'team' || routeMode === 'admin') && (
+          {routeMode === 'team' && (
             <>
               <button
                 type="button"
