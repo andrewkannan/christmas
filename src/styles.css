@@ -10372,6 +10372,24 @@ body:has(.app-shell--invite) {
   .rg-map-frame { aspect-ratio: 4 / 3; }
 }
 
+/* Inside the narrow WinnerPass wallet card (/ and /sggame), always stack map above steps cleanly */
+.pass-route-card__body .rg-tour-layout {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.85rem;
+}
+.pass-route-card__body .rg-map-frame {
+  inline-size: 100%;
+  aspect-ratio: 4 / 3;
+  min-block-size: 15.5rem;
+  max-block-size: 22rem;
+}
+.pass-route-card__body .rg-tour {
+  gap: 0.55rem;
+}
+.pass-route-card__body .rg-tour__stop {
+  padding: 0.72rem 0.85rem;
+}
+
 /* Keep the invitation in view beside a long form, only when it fully fits the screen */
 @media (min-width: 960px) and (min-height: 820px) {
   .rg-hero {
