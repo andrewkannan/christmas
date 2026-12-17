@@ -226,7 +226,7 @@ export function WinnerPass({
   const [markingClaim, setMarkingClaim] = useState(false);
   const [savingPass, setSavingPass] = useState(false);
   const [passSavedNotice, setPassSavedNotice] = useState(false);
-  const [showRouteMap, setShowRouteMap] = useState(true);
+  const [showRouteMap, setShowRouteMap] = useState(false);
   const [nowDate, setNowDate] = useState(() => new Date());
   const [boards, setBoards] = useState<GameLeaderboard[] | null>(null);
   const [boardsError, setBoardsError] = useState(false);
@@ -564,15 +564,13 @@ export function WinnerPass({
           <div className="wallet-pass__org">
             <img src="/favicon.svg" alt="" width="18" height="18" className="wallet-pass__org-icon" />
             <span>
-              {isSg
-                ? `${SINGAPORE_INVITE.churchShortName} · ${SINGAPORE_INVITE.churchFullName}`
-                : `${KING_OF_GLORY_INVITE.churchShortName} · ${KING_OF_GLORY_INVITE.churchFullName}`}
+              {isSg ? SINGAPORE_INVITE.churchShortName : KING_OF_GLORY_INVITE.churchShortName}
             </span>
           </div>
         </div>
 
         <div className="wallet-pass__top">
-          <div className="wallet-pass__eyebrow">Personal Christmas Invitation &amp; Winner Pass</div>
+          <div className="wallet-pass__eyebrow">Personal VIP Invitation</div>
           <h1 id="winner-pass-heading" className="wallet-pass__guest">
             {claim.name}
           </h1>
@@ -629,7 +627,7 @@ export function WinnerPass({
 
                   <div className="vip-invitation__crest-row">
                     <span className="vip-invitation__badge">
-                      <span>{isSg ? 'Christmas · Singapore' : KING_OF_GLORY_INVITE.tagline}</span>
+                      <span>{isSg ? 'Christmas · Singapore' : 'Christmas · Johor Bahru'}</span>
                     </span>
                     <span className="vip-invitation__free-tag">Free Entry</span>
                   </div>
@@ -639,48 +637,28 @@ export function WinnerPass({
                   </div>
 
                   <h2 className="vip-invitation__title">
-                    {isSg ? SINGAPORE_INVITE.title : 'Come celebrate Christmas with us'}
+                    {isSg ? SINGAPORE_INVITE.title : KING_OF_GLORY_INVITE.title}
                   </h2>
                   <p className="vip-invitation__subtitle">
                     {isSg
                       ? 'Singapore, come celebrate Christmas with us!'
-                      : 'You’re warmly invited to a Christmas Celebration evening with us. Bring your loved ones — we’ll save a place for you!'}
+                      : 'Come celebrate Christmas with us!'}
                   </p>
-
-                  {!isSg && (
-                    <div className="vip-invitation__promise">
-                      <SparkleIcon size={15} />
-                      <span>
-                        Join our <strong>Celebration Service</strong> &amp; receive the{' '}
-                        <strong>Greatest Gift</strong> there.
-                      </span>
-                    </div>
-                  )}
 
                   <dl className="vip-invitation__facts">
                     <div className="vip-invitation__fact-row">
                       <dt>
                         <CalendarIcon size={17} />
-                        <span className="visually-hidden">Date</span>
+                        <span className="visually-hidden">Date and Time</span>
                       </dt>
                       <dd>
                         <strong>{dateText}</strong>
-                        <span>{isSg ? `${timeText} · Arrive by ${SINGAPORE_INVITE.arriveByLabel}` : 'Christmas Celebration'}</span>
+                        <span>
+                          {timeText} · Arrive by{' '}
+                          {isSg ? SINGAPORE_INVITE.arriveByLabel : KING_OF_GLORY_INVITE.arriveByLabel}
+                        </span>
                       </dd>
                     </div>
-
-                    {!isSg && (
-                      <div className="vip-invitation__fact-row">
-                        <dt>
-                          <TimerClockIcon size={17} />
-                          <span className="visually-hidden">Time</span>
-                        </dt>
-                        <dd>
-                          <strong>{timeText}</strong>
-                          <span>Please arrive by {KING_OF_GLORY_INVITE.arriveByLabel}</span>
-                        </dd>
-                      </div>
-                    )}
 
                     <div className="vip-invitation__fact-row">
                       <dt>
@@ -810,12 +788,12 @@ export function WinnerPass({
             <div className="pass-route-card__head">
               <div className="pass-route-card__copy">
                 <strong>
-                  Your way to {isSg ? SINGAPORE_INVITE.venue.building : KING_OF_GLORY_INVITE.venue.building}
+                  3D Directions to {isSg ? SINGAPORE_INVITE.venue.building : KING_OF_GLORY_INVITE.venue.building}
                 </strong>
                 <span>
                   {isSg
-                    ? 'Step-by-step 3D map guide from MacPherson MRT (200 m) to #01-01A'
-                    : `Step-by-step 3D map guide to ${KING_OF_GLORY_INVITE.venue.floor}, ${KING_OF_GLORY_INVITE.venue.room}`}
+                    ? 'MacPherson MRT (200 m) → #01-01A'
+                    : 'Level 3+ Parking → Lift to Level 8, Auditorium 3'}
                 </span>
               </div>
               <button
@@ -824,7 +802,7 @@ export function WinnerPass({
                 aria-expanded={showRouteMap}
                 onClick={() => setShowRouteMap((prev) => !prev)}
               >
-                {showRouteMap ? 'Hide Map' : '3D Route Guide'}
+                {showRouteMap ? 'Hide Map' : 'Open 3D Map'}
               </button>
             </div>
             {showRouteMap && (
@@ -849,8 +827,8 @@ export function WinnerPass({
               <strong>Challenge Friends to Play</strong>
               <span>
                 {bestGameSummary.topScore > 0
-                  ? `Share your ${bestGameSummary.topScore} pts record so friends play & unlock their VIP Invite`
-                  : 'Send the arcade link on WhatsApp so friends play & win their VIP Invite'}
+                  ? `Share your ${bestGameSummary.topScore} pts score on WhatsApp`
+                  : 'Invite friends to play & unlock their VIP Pass'}
               </span>
             </span>
             <span className="friend-challenge-card__go">
@@ -865,9 +843,7 @@ export function WinnerPass({
             onClick={onKeepPlayingSamePlayer}
           >
             <PlayTriangleIcon size={14} />
-            <span>
-              Play More Arcade Games ({Math.max(1, claim.totalGamesPlayed || rankedCount)} Played)
-            </span>
+            <span>Play More Arcade Games</span>
           </button>
         </div>
       </div>
