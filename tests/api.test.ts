@@ -1175,9 +1175,22 @@ describe('Christmas Pocket Arcade API & Security', () => {
       newGuestsTotalRecordsCount: 2,
       newGuestsTotalHeadcount: 5,
       arcadeRecordsCount: 1,
+      mergedArcadeLeadsCount: 0,
       attendedRecordsCount: 2,
       attendedHeadcount: 5,
       whatsappSentCount: 2,
+      jbRecordsCount: 2,
+      jbHeadcount: 5,
+      jbChurchMemberHeadcount: 0,
+      jbGuestHeadcount: 5,
+      jbAttendedHeadcount: 5,
+      jbTransportCount: 0,
+      sgRecordsCount: 0,
+      sgHeadcount: 0,
+      sgDirectGuestHeadcount: 0,
+      sgArcadeHeadcount: 0,
+      sgAttendedHeadcount: 0,
+      sgTransportCount: 0,
     });
     expect(overviewRes.body.records).toHaveLength(2);
 
@@ -2669,6 +2682,107 @@ describe('Christmas Pocket Arcade API & Security', () => {
     const kavithaRemoved = afterRemove.body.records.find((r: { soulName: string }) => r.soulName === 'Kavitha Raj');
     expect(sureshRemoved).toMatchObject({ needsTransport: false, pickupArea: '' });
     expect(kavithaRemoved).toMatchObject({ needsTransport: false, pickupArea: '' });
+  });
+
+  it('merges arcade plays by registered church members without duplicating seats and splits JB vs Singapore counts', async () => {
+    // 1. Church member reserves 4 family seats on /reserve
+    await request(app)
+      .post('/api/public/member-reserve')
+      .send({
+        memberName: 'David Prakash',
+        memberPhone: '012-888 9900',
+        countryCode: '60',
+        memberSeats: 4,
+        souls: [],
+        clientRequestId: 'merge-member-reserve-1',
+      })
+      .expect(201);
+
+    // 2. That SAME church member also plays the Street Arcade game with the same phone number
+    await request(app)
+      .post('/api/leads')
+      .send({
+        name: 'David Prakash',
+        phone: '012-888 9900',
+        countryCode: '60',
+        gamePlayed: 'gift-breaker',
+        score: 160,
+        targetScore: 100,
+        volunteerName: 'Direct Arcade Scan',
+        clientRequestId: 'merge-member-arcade-1',
+        visitorId: 'vis-merge-member-1',
+      })
+      .expect(201);
+
+    // 3. Singapore registrations: 2 seats via /sgregister + 1 seat via /sggame
+    await request(app)
+      .post('/api/public/guest-signup')
+      .send({
+        guestName: 'Esther Ng',
+        guestPhone: '9222 3344',
+        seats: 2,
+        campus: 'sg',
+        clientRequestId: 'merge-sg-guest-1',
+      })
+      .expect(201);
+
+    await request(app)
+      .post('/api/leads')
+      .send({
+        name: 'Benjamin Koh',
+        phone: '8333 4455',
+        countryCode: '65',
+        gamePlayed: 'santa-dash',
+        score: 42,
+        targetScore: 18,
+        volunteerName: 'Singapore',
+        clientRequestId: 'merge-sg-arcade-1',
+        visitorId: 'vis-merge-sg-1',
+      })
+      .expect(201);
+
+    // Crown status must NOT double-count David Prakash (4 JB + 2 SG + 1 SG arcade = 7, NOT 8)
+    const crownRes = await request(app).get('/api/public/crown-status').expect(200);
+    expect(crownRes.body.totalProgressSouls).toBe(7);
+    expect(crownRes.body.arcadeLeadsCount).toBe(1);
+
+    // Admin overview merges David Prakash's arcade play into his church member row & splits JB vs SG
+    const adminAgent = request.agent(app);
+    await adminAgent
+      .post('/api/team/login')
+      .set('X-Forwarded-For', '203.0.113.211')
+      .send({ pin: '7788' })
+      .expect(200);
+
+    const overview = await adminAgent.get('/api/team/admin-overview').expect(200);
+    expect(overview.body.records).toHaveLength(3); // David (merged), Esther (SG), Benjamin (SG)
+    expect(overview.body.stats).toMatchObject({
+      totalUnifiedRecords: 3,
+      totalCombinedHeadcount: 7,
+      churchMemberRecordsCount: 1,
+      churchMemberHeadcount: 4,
+      arcadeRecordsCount: 1,
+      mergedArcadeLeadsCount: 1,
+      jbRecordsCount: 1,
+      jbHeadcount: 4,
+      jbChurchMemberHeadcount: 4,
+      jbGuestHeadcount: 0,
+      sgRecordsCount: 2,
+      sgHeadcount: 3,
+      sgDirectGuestHeadcount: 2,
+      sgArcadeHeadcount: 1,
+    });
+
+    const david = overview.body.records.find((r: { soulName: string }) => r.soulName === 'David Prakash');
+    expect(david).toMatchObject({
+      source: 'register',
+      campus: 'jb',
+      personType: 'church_member',
+      memberCount: 4,
+      arcadeMerged: true,
+      gamePlayed: 'gift-breaker',
+      score: 160,
+    });
   });
 });
 

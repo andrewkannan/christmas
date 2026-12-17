@@ -4291,6 +4291,55 @@ export class ArcadeDatabase {
 
     this.syncSoulRegistrationById(id);
 
+    // Keep any merged arcade lead row with the same phone in sync for attendance & transport
+    if (
+      patch.attended !== undefined ||
+      patch.needsTransport !== undefined ||
+      patch.pickupArea !== undefined
+    ) {
+      const phonesToSync = Array.from(
+        new Set(
+          [
+            existing.soul_normalized_phone,
+            nextPersonType === 'church_member' ? nextMemberNormPhone : '',
+          ]
+            .map((p) => (p || '').trim())
+            .filter((p) => p.length >= 8)
+        )
+      );
+      for (const normPhone of phonesToSync) {
+        const matchedLeads = this.db
+          .prepare('SELECT id, attended, attended_at, needs_transport, pickup_area FROM leads WHERE normalized_phone = ?')
+          .all(normPhone) as Array<{
+          id: number;
+          attended: number;
+          attended_at: string;
+          needs_transport: number;
+          pickup_area: string;
+        }>;
+        for (const ml of matchedLeads) {
+          const leadAtt = patch.attended !== undefined ? nextAttended : ml.attended;
+          const leadAttAt = patch.attended !== undefined ? nextAttendedAt : ml.attended_at;
+          const leadNeedsTrans =
+            patch.needsTransport !== undefined ? nextNeedsTransport : ml.needs_transport;
+          const leadPickup =
+            patch.needsTransport === false
+              ? ''
+              : patch.pickupArea !== undefined
+                ? nextPickupArea
+                : ml.pickup_area;
+          this.db
+            .prepare(
+              `UPDATE leads
+               SET attended = ?, attended_at = ?, needs_transport = ?, pickup_area = ?
+               WHERE id = ?`
+            )
+            .run(leadAtt, leadAttAt, leadNeedsTrans, leadPickup, ml.id);
+          this.syncLeadById(ml.id);
+        }
+      }
+    }
+
     const updated = this.db
       .prepare('SELECT * FROM soul_registrations WHERE id = ?')
       .get(id) as unknown as PersistedSoulRegistrationRow;
@@ -4449,7 +4498,19 @@ export class ArcadeDatabase {
         `SELECT
            COUNT(*) AS leads_cnt,
            COALESCE(SUM(CASE WHEN attended = 1 THEN 1 ELSE 0 END), 0) AS attended_leads
-         FROM leads`
+         FROM leads l
+         WHERE NOT EXISTS (
+           SELECT 1
+           FROM soul_registrations sr
+           WHERE (
+             (sr.soul_normalized_phone != '' AND sr.soul_normalized_phone = l.normalized_phone)
+             OR (
+               sr.person_type = 'church_member'
+               AND sr.member_normalized_phone != ''
+               AND sr.member_normalized_phone = l.normalized_phone
+             )
+           )
+         )`
       )
       .get() as {
       leads_cnt: number;
@@ -4771,40 +4832,29 @@ export class ArcadeDatabase {
       .all() as unknown as RawLeadRow[];
 
     const unified: AdminUnifiedRecord[] = [];
-    let registerHeadcount = 0;
-    let churchMemberRecordsCount = 0;
-    let churchMemberHeadcount = 0;
-    let invitedGuestRecordsCount = 0;
-    let invitedGuestHeadcount = 0;
-    let directGuestRecordsCount = 0;
-    let directGuestHeadcount = 0;
-    let attendedRecordsCount = 0;
-    let attendedHeadcount = 0;
-    let whatsappSentCount = 0;
+    const soulByPhone = new Map<string, AdminUnifiedRecord>();
+    const phonePriority = (type: AdminUnifiedRecord['personType']): number => {
+      if (type === 'church_member') return 3;
+      if (type === 'direct_guest') return 2;
+      return 1;
+    };
+    const registerPhoneIndex = (phone: string, record: AdminUnifiedRecord) => {
+      const clean = (phone || '').trim();
+      if (clean.length < 8) return;
+      const existing = soulByPhone.get(clean);
+      if (!existing || phonePriority(record.personType) > phonePriority(existing.personType)) {
+        soulByPhone.set(clean, record);
+      }
+    };
 
     for (const sr of soulRows) {
       const rec = this.toSoulRegistrationRecord(sr, settings, publicBaseUrl);
-      registerHeadcount += rec.memberCount;
-      if (rec.personType === 'church_member') {
-        churchMemberRecordsCount += 1;
-        churchMemberHeadcount += rec.memberCount;
-      } else if (rec.personType === 'direct_guest') {
-        directGuestRecordsCount += 1;
-        directGuestHeadcount += rec.memberCount;
-      } else {
-        invitedGuestRecordsCount += 1;
-        invitedGuestHeadcount += rec.memberCount;
-      }
-      if (rec.attended) {
-        attendedRecordsCount += 1;
-        attendedHeadcount += rec.memberCount;
-      }
-      if (rec.whatsappSent) {
-        whatsappSentCount += 1;
-      }
-      unified.push({
+      const isSgSoul =
+        rec.churchZone === SG_GUEST_SIGNUP_ZONE || /^SG-/i.test(rec.confirmationCode || '');
+      const item: AdminUnifiedRecord = {
         uid: `register-${rec.id}`,
         source: 'register',
+        campus: isSgSoul ? 'sg' : 'jb',
         personType: rec.personType,
         recordId: rec.id,
         code: rec.confirmationCode,
@@ -4821,6 +4871,7 @@ export class ArcadeDatabase {
         churchZone: rec.churchZone,
         gamePlayed: '',
         score: 0,
+        arcadeMerged: false,
         attended: rec.attended,
         attendedAt: rec.attendedAt,
         whatsappSent: rec.whatsappSent,
@@ -4829,19 +4880,56 @@ export class ArcadeDatabase {
         createdAt: rec.createdAt,
         soulWhatsappUrl: rec.soulWhatsappUrl,
         memberWhatsappUrl: rec.memberWhatsappUrl,
-      });
+      };
+      unified.push(item);
+      registerPhoneIndex(rec.soulNormalizedPhone, item);
+      if (rec.personType === 'church_member') {
+        registerPhoneIndex(rec.memberNormalizedPhone, item);
+      }
     }
 
+    let mergedArcadeLeadsCount = 0;
+
     for (const l of leadRows) {
+      const cleanLeadPhone = (l.normalized_phone || '').trim();
+      const matchedSoul = cleanLeadPhone.length >= 8 ? soulByPhone.get(cleanLeadPhone) : undefined;
+
+      if (matchedSoul) {
+        // Merge arcade participation into the existing registration instead of duplicating seats
+        mergedArcadeLeadsCount += 1;
+        matchedSoul.arcadeMerged = true;
+        matchedSoul.mergedLeadId = l.id;
+        if (!matchedSoul.gamePlayed || l.score > matchedSoul.score) {
+          matchedSoul.gamePlayed = l.game_played;
+          matchedSoul.score = l.score;
+        }
+        matchedSoul.giftClaimed = matchedSoul.giftClaimed || Boolean(l.gift_claimed);
+        if (!matchedSoul.attended && Boolean(l.attended)) {
+          matchedSoul.attended = true;
+          matchedSoul.attendedAt = l.attended_at || matchedSoul.attendedAt;
+        }
+        matchedSoul.whatsappSent = matchedSoul.whatsappSent || Boolean(l.whatsapp_sent);
+        if (!matchedSoul.needsTransport && Boolean(l.needs_transport)) {
+          matchedSoul.needsTransport = true;
+          matchedSoul.pickupArea = matchedSoul.pickupArea || l.pickup_area || '';
+        } else if (matchedSoul.needsTransport && !matchedSoul.pickupArea && l.pickup_area) {
+          matchedSoul.pickupArea = l.pickup_area;
+        }
+        const leadNote = (l.notes || '').trim();
+        if (leadNote && !matchedSoul.notes.includes(leadNote)) {
+          const baseNote =
+            matchedSoul.notes &&
+            matchedSoul.notes !== MEMBER_SELF_NOTE &&
+            matchedSoul.notes !== MEMBER_SOUL_NOTE
+              ? matchedSoul.notes
+              : '';
+          matchedSoul.notes = baseNote ? `${baseNote} · ${leadNote}` : leadNote;
+        }
+        continue;
+      }
+
       const isAttended = Boolean(l.attended);
       const isWaSent = Boolean(l.whatsapp_sent);
-      if (isAttended) {
-        attendedRecordsCount += 1;
-        attendedHeadcount += 1;
-      }
-      if (isWaSent) {
-        whatsappSentCount += 1;
-      }
       const isSgLead = /^singapore\b/i.test((l.volunteer_name || '').trim());
       const waBaseUrl = isSgLead
         ? `${publicBaseUrl.replace(/\/+$/, '')}/sggame`
@@ -4857,6 +4945,7 @@ export class ArcadeDatabase {
       unified.push({
         uid: `arcade-${l.id}`,
         source: 'arcade',
+        campus: isSgLead ? 'sg' : 'jb',
         personType: 'arcade_guest',
         recordId: l.id,
         code: l.redemption_code,
@@ -4870,9 +4959,10 @@ export class ArcadeDatabase {
         memberName: l.volunteer_name || 'Direct Arcade Scan',
         memberPhone: '',
         memberNormalizedPhone: '',
-        churchZone: 'Arcade Outreach',
+        churchZone: isSgLead ? 'Singapore Arcade' : 'Arcade Outreach',
         gamePlayed: l.game_played,
         score: l.score,
+        arcadeMerged: false,
         attended: isAttended,
         attendedAt: l.attended_at || '',
         whatsappSent: isWaSent,
@@ -4886,10 +4976,88 @@ export class ArcadeDatabase {
 
     unified.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
+    // Compute all summary and per-campus (JB vs SG) stats from the deduplicated unified list
+    let registerRecordsCount = 0;
+    let registerHeadcount = 0;
+    let churchMemberRecordsCount = 0;
+    let churchMemberHeadcount = 0;
+    let invitedGuestRecordsCount = 0;
+    let invitedGuestHeadcount = 0;
+    let directGuestRecordsCount = 0;
+    let directGuestHeadcount = 0;
+    let arcadeRecordsCount = 0;
+    let attendedRecordsCount = 0;
+    let attendedHeadcount = 0;
+    let whatsappSentCount = 0;
+
+    let jbRecordsCount = 0;
+    let jbHeadcount = 0;
+    let jbChurchMemberHeadcount = 0;
+    let jbGuestHeadcount = 0;
+    let jbAttendedHeadcount = 0;
+    let jbTransportCount = 0;
+
+    let sgRecordsCount = 0;
+    let sgHeadcount = 0;
+    let sgDirectGuestHeadcount = 0;
+    let sgArcadeHeadcount = 0;
+    let sgAttendedHeadcount = 0;
+    let sgTransportCount = 0;
+
+    for (const r of unified) {
+      if (r.source === 'register') {
+        registerRecordsCount += 1;
+        registerHeadcount += r.memberCount;
+      } else {
+        arcadeRecordsCount += 1;
+      }
+
+      if (r.personType === 'church_member') {
+        churchMemberRecordsCount += 1;
+        churchMemberHeadcount += r.memberCount;
+      } else if (r.personType === 'invited_guest') {
+        invitedGuestRecordsCount += 1;
+        invitedGuestHeadcount += r.memberCount;
+      } else if (r.personType === 'direct_guest') {
+        directGuestRecordsCount += 1;
+        directGuestHeadcount += r.memberCount;
+      }
+
+      if (r.attended) {
+        attendedRecordsCount += 1;
+        attendedHeadcount += r.memberCount;
+      }
+      if (r.whatsappSent) {
+        whatsappSentCount += 1;
+      }
+
+      if (r.campus === 'sg') {
+        sgRecordsCount += 1;
+        sgHeadcount += r.memberCount;
+        if (r.personType === 'arcade_guest') {
+          sgArcadeHeadcount += r.memberCount;
+        } else {
+          sgDirectGuestHeadcount += r.memberCount;
+        }
+        if (r.attended) sgAttendedHeadcount += r.memberCount;
+        if (r.needsTransport) sgTransportCount += r.memberCount;
+      } else {
+        jbRecordsCount += 1;
+        jbHeadcount += r.memberCount;
+        if (r.personType === 'church_member') {
+          jbChurchMemberHeadcount += r.memberCount;
+        } else {
+          jbGuestHeadcount += r.memberCount;
+        }
+        if (r.attended) jbAttendedHeadcount += r.memberCount;
+        if (r.needsTransport) jbTransportCount += r.memberCount;
+      }
+    }
+
     const newGuestsTotalRecordsCount =
-      invitedGuestRecordsCount + directGuestRecordsCount + leadRows.length;
+      invitedGuestRecordsCount + directGuestRecordsCount + arcadeRecordsCount;
     const newGuestsTotalHeadcount =
-      invitedGuestHeadcount + directGuestHeadcount + leadRows.length;
+      invitedGuestHeadcount + directGuestHeadcount + arcadeRecordsCount;
 
     return {
       stats: {
@@ -4898,8 +5066,8 @@ export class ArcadeDatabase {
         crownProgressSouls: crownStatus.totalProgressSouls,
         crownFillPercentage: crownStatus.fillPercentage,
         totalUnifiedRecords: unified.length,
-        totalCombinedHeadcount: registerHeadcount + leadRows.length,
-        registerRecordsCount: soulRows.length,
+        totalCombinedHeadcount: registerHeadcount + arcadeRecordsCount,
+        registerRecordsCount,
         registerHeadcount,
         churchMemberRecordsCount,
         churchMemberHeadcount,
@@ -4909,10 +5077,23 @@ export class ArcadeDatabase {
         directGuestHeadcount,
         newGuestsTotalRecordsCount,
         newGuestsTotalHeadcount,
-        arcadeRecordsCount: leadRows.length,
+        arcadeRecordsCount,
+        mergedArcadeLeadsCount,
         attendedRecordsCount,
         attendedHeadcount,
         whatsappSentCount,
+        jbRecordsCount,
+        jbHeadcount,
+        jbChurchMemberHeadcount,
+        jbGuestHeadcount,
+        jbAttendedHeadcount,
+        jbTransportCount,
+        sgRecordsCount,
+        sgHeadcount,
+        sgDirectGuestHeadcount,
+        sgArcadeHeadcount,
+        sgAttendedHeadcount,
+        sgTransportCount,
       },
       crownStatus,
       pageVisits: this.getPageVisitSummary(),

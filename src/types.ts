@@ -936,6 +936,7 @@ export interface CrownSettingsPatchInput {
 export interface AdminUnifiedRecord {
   uid: string;
   source: 'register' | 'arcade';
+  campus: 'jb' | 'sg';
   personType: AdminPersonType;
   recordId: number;
   code: string;
@@ -952,6 +953,8 @@ export interface AdminUnifiedRecord {
   churchZone: string;
   gamePlayed: string;
   score: number;
+  arcadeMerged?: boolean;
+  mergedLeadId?: number;
   attended: boolean;
   attendedAt: string;
   whatsappSent: boolean;
@@ -980,9 +983,22 @@ export interface AdminOverviewStats {
   newGuestsTotalRecordsCount: number;
   newGuestsTotalHeadcount: number;
   arcadeRecordsCount: number;
+  mergedArcadeLeadsCount: number;
   attendedRecordsCount: number;
   attendedHeadcount: number;
   whatsappSentCount: number;
+  jbRecordsCount: number;
+  jbHeadcount: number;
+  jbChurchMemberHeadcount: number;
+  jbGuestHeadcount: number;
+  jbAttendedHeadcount: number;
+  jbTransportCount: number;
+  sgRecordsCount: number;
+  sgHeadcount: number;
+  sgDirectGuestHeadcount: number;
+  sgArcadeHeadcount: number;
+  sgAttendedHeadcount: number;
+  sgTransportCount: number;
 }
 
 export const TRACKED_PAGES = [

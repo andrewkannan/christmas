@@ -65,11 +65,145 @@ type AttendanceFilter = 'all' | 'attended' | 'pending';
 type ListArrangement = 'grouped' | 'flat';
 
 function isSingaporeRecord(rec: AdminUnifiedRecord): boolean {
+  if (rec.campus === 'sg') return true;
+  if (rec.campus === 'jb') return false;
   return (
     rec.churchZone === SG_GUEST_SIGNUP_ZONE ||
     /^SG-/i.test(rec.code || '') ||
     /^singapore\b/i.test((rec.memberName || '').trim())
   );
+}
+
+const ADMIN_SNOW = [
+  { left: 5, size: 10, dur: 16, delay: -2 },
+  { left: 18, size: 7, dur: 20, delay: -7 },
+  { left: 33, size: 11, dur: 18, delay: -4 },
+  { left: 52, size: 8, dur: 22, delay: -11 },
+  { left: 69, size: 10, dur: 17, delay: -5 },
+  { left: 85, size: 12, dur: 19, delay: -9 },
+  { left: 95, size: 8, dur: 21, delay: -3 },
+] as const;
+
+const ADMIN_FAIRY_DROPS = [
+  { left: 6, drop: 24, delay: 0.2 },
+  { left: 17, drop: 36, delay: 1.0 },
+  { left: 29, drop: 22, delay: 0.5 },
+  { left: 41, drop: 38, delay: 1.6 },
+  { left: 53, drop: 26, delay: 0.4 },
+  { left: 66, drop: 36, delay: 1.3 },
+  { left: 78, drop: 24, delay: 0.8 },
+  { left: 90, drop: 34, delay: 1.8 },
+] as const;
+
+type DisplayTableItem =
+  | { kind: 'section'; key: string; title: string; subtitle: string; tone: 'member' | 'guest' | 'direct' | 'arcade' }
+  | { kind: 'inviter-header'; key: string; memberName: string; memberPhone: string; guestEntries: number; guestSeats: number }
+  | { kind: 'record'; rec: AdminUnifiedRecord; isGroupedChild: boolean };
+
+function buildDisplayItems(
+  records: AdminUnifiedRecord[],
+  arrangement: ListArrangement,
+  campus: 'jb' | 'sg'
+): DisplayTableItem[] {
+  if (arrangement === 'flat') {
+    return records.map((rec) => ({ kind: 'record', rec, isGroupedChild: false }));
+  }
+
+  const churchMembers = records.filter((r) => r.personType === 'church_member');
+  const invitedGuests = records.filter((r) => r.personType === 'invited_guest');
+  const directGuests = records.filter((r) => r.personType === 'direct_guest');
+  const arcadeGuests = records.filter((r) => r.personType === 'arcade_guest');
+
+  const guestsByInviterKey = new Map<string, AdminUnifiedRecord[]>();
+  for (const g of invitedGuests) {
+    const k = getMemberGroupKey(g);
+    const list = guestsByInviterKey.get(k) ?? [];
+    list.push(g);
+    guestsByInviterKey.set(k, list);
+  }
+
+  const items: DisplayTableItem[] = [];
+  const consumedInviterKeys = new Set<string>();
+
+  if (churchMembers.length > 0 || invitedGuests.length > 0) {
+    const cmSeats = churchMembers.reduce((s, r) => s + r.memberCount, 0);
+    const igSeats = invitedGuests.reduce((s, r) => s + r.memberCount, 0);
+    items.push({
+      kind: 'section',
+      key: `${campus}-sec-members-and-invited`,
+      title: '⛪ Church Members & the People They Are Bringing (/reserve)',
+      subtitle: `${churchMembers.length} church member entries (${cmSeats} seats) · ${invitedGuests.length} invited guests (${igSeats} seats)`,
+      tone: 'member',
+    });
+
+    for (const cm of churchMembers) {
+      items.push({ kind: 'record', rec: cm, isGroupedChild: false });
+      const key = getMemberGroupKey(cm);
+      if (key && !consumedInviterKeys.has(key)) {
+        consumedInviterKeys.add(key);
+        const attachedGuests = guestsByInviterKey.get(key) ?? [];
+        for (const g of attachedGuests) {
+          items.push({ kind: 'record', rec: g, isGroupedChild: true });
+        }
+      }
+    }
+
+    for (const [key, list] of guestsByInviterKey.entries()) {
+      if (consumedInviterKeys.has(key)) continue;
+      consumedInviterKeys.add(key);
+      const first = list[0];
+      const seats = list.reduce((s, r) => s + r.memberCount, 0);
+      items.push({
+        kind: 'inviter-header',
+        key: `${campus}-inviter-${key}`,
+        memberName: first.memberName,
+        memberPhone: first.memberPhone,
+        guestEntries: list.length,
+        guestSeats: seats,
+      });
+      for (const g of list) {
+        items.push({ kind: 'record', rec: g, isGroupedChild: true });
+      }
+    }
+  }
+
+  if (directGuests.length > 0) {
+    const dgSeats = directGuests.reduce((s, r) => s + r.memberCount, 0);
+    items.push({
+      kind: 'section',
+      key: `${campus}-sec-direct-guests`,
+      title:
+        campus === 'sg'
+          ? '🎟️ Singapore Direct Guests (/sgregister)'
+          : '🎟️ Direct New Guests from Invitation Card (/register)',
+      subtitle:
+        campus === 'sg'
+          ? `${directGuests.length} registrations (${dgSeats} seats)`
+          : `${directGuests.length} registrations (${dgSeats} seats) — click “Make Church Member” if a church member registered here by mistake`,
+      tone: 'direct',
+    });
+    for (const dg of directGuests) {
+      items.push({ kind: 'record', rec: dg, isGroupedChild: false });
+    }
+  }
+
+  if (arcadeGuests.length > 0) {
+    items.push({
+      kind: 'section',
+      key: `${campus}-sec-arcade-guests`,
+      title:
+        campus === 'sg'
+          ? '🕹️ Singapore Arcade Game Guests (/sggame)'
+          : '🕹️ Street Arcade Game Guests (/)',
+      subtitle: `${arcadeGuests.length} guests from QR Street Arcade (church members who played are merged above)`,
+      tone: 'arcade',
+    });
+    for (const ag of arcadeGuests) {
+      items.push({ kind: 'record', rec: ag, isGroupedChild: false });
+    }
+  }
+
+  return items;
 }
 
 function getMemberGroupKey(rec: AdminUnifiedRecord): string {
@@ -665,104 +799,46 @@ export function AdminConsolePage({
     });
   }, [campusRecords, roleFilter, attendanceFilter, zoneFilter, searchQuery]);
 
-  type DisplayTableItem =
-    | { kind: 'section'; key: string; title: string; subtitle: string; tone: 'member' | 'guest' | 'direct' | 'arcade' }
-    | { kind: 'inviter-header'; key: string; memberName: string; memberPhone: string; guestEntries: number; guestSeats: number }
-    | { kind: 'record'; rec: AdminUnifiedRecord; isGroupedChild: boolean };
+  const jbPanelRef = useRef<HTMLElement | null>(null);
+  const sgPanelRef = useRef<HTMLElement | null>(null);
 
-  const displayItems = useMemo<DisplayTableItem[]>(() => {
-    if (arrangement === 'flat') {
-      return filteredRecords.map((rec) => ({ kind: 'record', rec, isGroupedChild: false }));
-    }
+  const jbFilteredRecords = useMemo(
+    () => filteredRecords.filter((r) => !isSingaporeRecord(r)),
+    [filteredRecords]
+  );
+  const sgFilteredRecords = useMemo(
+    () => filteredRecords.filter((r) => isSingaporeRecord(r)),
+    [filteredRecords]
+  );
 
-    const churchMembers = filteredRecords.filter((r) => r.personType === 'church_member');
-    const invitedGuests = filteredRecords.filter((r) => r.personType === 'invited_guest');
-    const directGuests = filteredRecords.filter((r) => r.personType === 'direct_guest');
-    const arcadeGuests = filteredRecords.filter((r) => r.personType === 'arcade_guest');
+  const jbDisplayItems = useMemo<DisplayTableItem[]>(
+    () => buildDisplayItems(jbFilteredRecords, arrangement, 'jb'),
+    [jbFilteredRecords, arrangement]
+  );
+  const sgDisplayItems = useMemo<DisplayTableItem[]>(
+    () => buildDisplayItems(sgFilteredRecords, arrangement, 'sg'),
+    [sgFilteredRecords, arrangement]
+  );
 
-    const guestsByInviterKey = new Map<string, AdminUnifiedRecord[]>();
-    for (const g of invitedGuests) {
-      const k = getMemberGroupKey(g);
-      const list = guestsByInviterKey.get(k) ?? [];
-      list.push(g);
-      guestsByInviterKey.set(k, list);
-    }
+  const jbFilteredSeats = useMemo(
+    () => jbFilteredRecords.reduce((s, r) => s + r.memberCount, 0),
+    [jbFilteredRecords]
+  );
+  const sgFilteredSeats = useMemo(
+    () => sgFilteredRecords.reduce((s, r) => s + r.memberCount, 0),
+    [sgFilteredRecords]
+  );
 
-    const items: DisplayTableItem[] = [];
-    const consumedInviterKeys = new Set<string>();
-
-    if (churchMembers.length > 0 || invitedGuests.length > 0) {
-      const cmSeats = churchMembers.reduce((s, r) => s + r.memberCount, 0);
-      const igSeats = invitedGuests.reduce((s, r) => s + r.memberCount, 0);
-      items.push({
-        kind: 'section',
-        key: 'sec-members-and-invited',
-        title: '⛪ Church Members & the People They Are Bringing (/reserve)',
-        subtitle: `${churchMembers.length} church member entries (${cmSeats} seats) · ${invitedGuests.length} invited guests (${igSeats} seats)`,
-        tone: 'member',
-      });
-
-      for (const cm of churchMembers) {
-        items.push({ kind: 'record', rec: cm, isGroupedChild: false });
-        const key = getMemberGroupKey(cm);
-        if (key && !consumedInviterKeys.has(key)) {
-          consumedInviterKeys.add(key);
-          const attachedGuests = guestsByInviterKey.get(key) ?? [];
-          for (const g of attachedGuests) {
-            items.push({ kind: 'record', rec: g, isGroupedChild: true });
-          }
-        }
-      }
-
-      // Invited guests whose church member did not reserve a self-seat row
-      for (const [key, list] of guestsByInviterKey.entries()) {
-        if (consumedInviterKeys.has(key)) continue;
-        consumedInviterKeys.add(key);
-        const first = list[0];
-        const seats = list.reduce((s, r) => s + r.memberCount, 0);
-        items.push({
-          kind: 'inviter-header',
-          key: `inviter-${key}`,
-          memberName: first.memberName,
-          memberPhone: first.memberPhone,
-          guestEntries: list.length,
-          guestSeats: seats,
-        });
-        for (const g of list) {
-          items.push({ kind: 'record', rec: g, isGroupedChild: true });
-        }
-      }
-    }
-
-    if (directGuests.length > 0) {
-      const dgSeats = directGuests.reduce((s, r) => s + r.memberCount, 0);
-      items.push({
-        kind: 'section',
-        key: 'sec-direct-guests',
-        title: '🎟️ Direct New Guests from Invitation Card (/register)',
-        subtitle: `${directGuests.length} registrations (${dgSeats} seats) — click “Make Church Member” if a church member registered here by mistake`,
-        tone: 'direct',
-      });
-      for (const dg of directGuests) {
-        items.push({ kind: 'record', rec: dg, isGroupedChild: false });
-      }
-    }
-
-    if (arcadeGuests.length > 0) {
-      items.push({
-        kind: 'section',
-        key: 'sec-arcade-guests',
-        title: '🕹️ Street Arcade Game Guests (/)',
-        subtitle: `${arcadeGuests.length} guests from QR Street Arcade`,
-        tone: 'arcade',
-      });
-      for (const ag of arcadeGuests) {
-        items.push({ kind: 'record', rec: ag, isGroupedChild: false });
-      }
-    }
-
-    return items;
-  }, [filteredRecords, arrangement]);
+  const focusCampusPanel = (campus: 'jb' | 'sg') => {
+    setActiveTab('registrations');
+    setRoleFilter('all');
+    setAttendanceFilter('all');
+    setCampusFilter('all');
+    window.setTimeout(() => {
+      const target = campus === 'jb' ? jbPanelRef.current : sgPanelRef.current;
+      target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  };
 
   const stats = data?.stats;
   const crownStatus = data?.crownStatus;
@@ -773,158 +849,655 @@ export function AdminConsolePage({
     return Math.max(1, ...pages.map((p) => p.totalVisits));
   }, [pageVisits?.pages]);
 
+  const renderCampusTable = (
+    items: DisplayTableItem[],
+    campus: 'jb' | 'sg',
+    emptyTitle: string,
+    emptyHint: string
+  ) => {
+    if (loading) {
+      return (
+        <div className="admin-empty-state" role="status">
+          Loading {campus === 'sg' ? 'Singapore' : 'Johor Bahru'} registrations…
+        </div>
+      );
+    }
+    if (items.length === 0) {
+      return (
+        <div className="admin-empty-state" role="status">
+          <strong>{emptyTitle}</strong>
+          <span>{emptyHint}</span>
+        </div>
+      );
+    }
+
+    const captionId = `admin-unified-table-caption-${campus}`;
+
+    return (
+      <div
+        tabIndex={0}
+        role="region"
+        aria-labelledby={captionId}
+        className="admin-table-wrapper"
+      >
+        <table className="admin-unified-table">
+          <caption id={captionId} className="visually-hidden">
+            {campus === 'sg' ? 'Singapore' : 'Johor Bahru'} registrations with attendance check-in,
+            transport tags, WhatsApp, and management actions
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Role &amp; Attendee</th>
+              <th scope="col">Seats / Pax</th>
+              <th scope="col">Invited By / Group</th>
+              <th scope="col">Christmas Attendance</th>
+              <th scope="col">Actions &amp; Manage</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item) => {
+              if (item.kind === 'section') {
+                return (
+                  <tr key={item.key} className={`admin-group-banner admin-group-banner--${item.tone}`}>
+                    <td colSpan={5}>
+                      <div className="admin-group-banner__inner">
+                        <strong>{item.title}</strong>
+                        <span>{item.subtitle}</span>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              }
+
+              if (item.kind === 'inviter-header') {
+                return (
+                  <tr key={item.key} className="admin-inviter-banner">
+                    <td colSpan={5}>
+                      <div className="admin-inviter-banner__inner">
+                        <span>
+                          ⛪ Guests brought by <strong>{item.memberName}</strong>
+                          {item.memberPhone ? ` (${item.memberPhone})` : ''}
+                        </span>
+                        <span className="admin-bringing-chip">
+                          Bringing {item.guestEntries} {item.guestEntries === 1 ? 'guest' : 'guests'} (
+                          {item.guestSeats} {item.guestSeats === 1 ? 'seat' : 'seats'})
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              }
+
+              const { rec, isGroupedChild } = item;
+              const isBusy = busyUid === rec.uid;
+              const isEditingNote = editingNoteUid === rec.uid;
+              const isEditingTransport = editingTransportUid === rec.uid;
+              const roleMeta = getRoleBadgeMeta(rec.personType);
+              const bringingSummary =
+                rec.personType === 'church_member'
+                  ? memberGuestTotals.get(getMemberGroupKey(rec))
+                  : undefined;
+              const isChurchMember = rec.personType === 'church_member';
+              const rowClasses = [
+                rec.attended ? 'admin-row--attended' : '',
+                isChurchMember ? 'admin-row--member' : '',
+                isGroupedChild ? 'admin-row--grouped-child' : '',
+              ]
+                .filter(Boolean)
+                .join(' ');
+
+              return (
+                <tr key={rec.uid} className={rowClasses || undefined}>
+                  <th scope="row" className="admin-cell-soul">
+                    <div
+                      className={`admin-soul-identity${
+                        isGroupedChild ? ' admin-soul-identity--child' : ''
+                      }`}
+                    >
+                      <div className="admin-soul-identity__head">
+                        {isGroupedChild && (
+                          <span className="admin-child-arrow" aria-hidden="true">
+                            ↳
+                          </span>
+                        )}
+                        <span className={roleMeta.className}>{roleMeta.label}</span>
+                        <strong className="admin-soul-name">{rec.soulName}</strong>
+                      </div>
+                      <div className="admin-soul-meta">
+                        <span>📱 {rec.soulPhone}</span>
+                        <span>
+                          🕒{' '}
+                          {new Date(rec.createdAt).toLocaleString('en-MY', {
+                            month: 'short',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                      </div>
+                      {rec.arcadeMerged && rec.gamePlayed && (
+                        <div className="adm-merged-arcade-badge">
+                          🕹️ Also played {GAME_LABELS_MAP[rec.gamePlayed] || rec.gamePlayed} ·{' '}
+                          {rec.score} pts (Merged)
+                        </div>
+                      )}
+                      {rec.needsTransport && (
+                        <div className="admin-transport-badge">
+                          🚐 Needs Transport{rec.pickupArea ? ` · ${rec.pickupArea}` : ''}
+                        </div>
+                      )}
+                      {rec.address && rec.address !== rec.pickupArea && (
+                        <div className="admin-soul-address">📍 {rec.address}</div>
+                      )}
+                      {rec.notes &&
+                        rec.notes !== MEMBER_SELF_NOTE &&
+                        rec.notes !== MEMBER_SOUL_NOTE &&
+                        !isEditingNote && (
+                          <div className="admin-soul-note">📝 {rec.notes}</div>
+                        )}
+                    </div>
+                  </th>
+
+                  <td className="admin-cell-count">
+                    <span
+                      className={`admin-pax-pill ${
+                        isChurchMember ? 'admin-pax-pill--member' : 'admin-pax-pill--guest'
+                      }`}
+                    >
+                      {rec.memberCount}{' '}
+                      {isChurchMember
+                        ? rec.memberCount === 1
+                          ? 'Seat'
+                          : 'Seats'
+                        : rec.memberCount === 1
+                          ? 'Guest'
+                          : 'Guests'}
+                    </span>
+                  </td>
+
+                  <td className="admin-cell-member">
+                    <div className="admin-member-info">
+                      {isChurchMember ? (
+                        <>
+                          <strong>Church Member &amp; Family</strong>
+                          <span className="admin-zone-tag">Registered on /reserve</span>
+                          {bringingSummary && bringingSummary.guestEntries > 0 ? (
+                            <span className="admin-bringing-chip">
+                              ✨ Bringing {bringingSummary.guestEntries}{' '}
+                              {bringingSummary.guestEntries === 1 ? 'guest' : 'guests'} (
+                              {bringingSummary.guestSeats}{' '}
+                              {bringingSummary.guestSeats === 1 ? 'seat' : 'seats'})
+                            </span>
+                          ) : (
+                            <span className="muted-text" style={{ fontSize: '0.76rem' }}>
+                              Family seats only
+                            </span>
+                          )}
+                        </>
+                      ) : rec.personType === 'invited_guest' ? (
+                        <>
+                          <span className="admin-invited-by-label">Invited by Church Member</span>
+                          <strong>⛪ {rec.memberName}</strong>
+                          {rec.memberPhone && <span>📱 {rec.memberPhone}</span>}
+                        </>
+                      ) : rec.personType === 'direct_guest' ? (
+                        <>
+                          <strong>Direct QR Sign-Up</strong>
+                          <span className="admin-zone-tag">
+                            {campus === 'sg' ? '/sgregister Invitation' : '/register Invitation Card'}
+                          </span>
+                          {rec.memberName && rec.memberName !== GUEST_SIGNUP_DEFAULT_INVITER && (
+                            <span>Invited by: {rec.memberName}</span>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <strong>{rec.memberName}</strong>
+                          <span className="admin-zone-tag">
+                            {campus === 'sg' ? 'Singapore Arcade (/sggame)' : 'Arcade Outreach'}
+                          </span>
+                          {rec.gamePlayed && (
+                            <span className="admin-game-tag">
+                              {GAME_LABELS_MAP[rec.gamePlayed] || rec.gamePlayed} · {rec.score} pts
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </td>
+
+                  <td className="admin-cell-attendance">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      aria-pressed={rec.attended}
+                      aria-label={`Mark ${rec.soulName} as ${
+                        rec.attended ? 'not attended' : 'attended on Christmas'
+                      }`}
+                      className={`btn btn--sm admin-attend-btn ${
+                        rec.attended
+                          ? 'admin-attend-btn--checked'
+                          : 'admin-attend-btn--unchecked'
+                      }`}
+                      onClick={() => void handleToggleAttended(rec)}
+                    >
+                      <CheckCircleIcon size={16} />
+                      <span>{rec.attended ? 'Attended Christmas' : 'Mark Attended'}</span>
+                    </button>
+                    {rec.attended && rec.attendedAt && (
+                      <span className="admin-attended-time">
+                        Checked in{' '}
+                        {new Date(rec.attendedAt).toLocaleTimeString('en-MY', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                    )}
+                  </td>
+
+                  <td className="admin-cell-actions">
+                    <div className="admin-action-stack">
+                      <a
+                        href={rec.soulWhatsappUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn--whatsapp btn--sm"
+                        aria-label={`WhatsApp ${rec.soulName}`}
+                        onClick={() => void handleMarkWhatsappSent(rec)}
+                      >
+                        <WhatsAppIcon size={15} />
+                        <span>
+                          {rec.whatsappSent
+                            ? 'WA Again'
+                            : isChurchMember
+                              ? 'WA Member'
+                              : 'WA Guest'}
+                        </span>
+                      </a>
+
+                      {rec.memberWhatsappUrl && !isChurchMember && (
+                        <a
+                          href={rec.memberWhatsappUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn btn--subtle btn--sm"
+                          aria-label={`WhatsApp Inviting Member ${rec.memberName}`}
+                        >
+                          <WhatsAppIcon size={14} />
+                          <span>WA Inviter</span>
+                        </a>
+                      )}
+
+                      {rec.source === 'register' && campus === 'jb' && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          className={`btn btn--sm ${
+                            isChurchMember ? 'btn--ghost' : 'admin-promote-btn'
+                          }`}
+                          title={
+                            isChurchMember
+                              ? 'Switch back to New Guest (/register)'
+                              : 'Move this person to Church Members (if they registered on /register by mistake)'
+                          }
+                          onClick={() =>
+                            void handleSwitchPersonType(
+                              rec,
+                              isChurchMember ? 'direct_guest' : 'church_member'
+                            )
+                          }
+                        >
+                          <span>
+                            {isChurchMember ? '🎟️ Switch to Guest' : '⛪ Make Church Member'}
+                          </span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        aria-expanded={isEditingTransport}
+                        className={`btn btn--sm ${
+                          rec.needsTransport ? 'admin-transport-btn--active' : 'btn--ghost'
+                        }`}
+                        title={
+                          rec.needsTransport
+                            ? 'Edit pickup area or remove transport tag'
+                            : 'Tag this entry as needing transport'
+                        }
+                        onClick={() => {
+                          if (isEditingTransport) {
+                            setEditingTransportUid(null);
+                          } else {
+                            setEditingNoteUid(null);
+                            setEditingTransportUid(rec.uid);
+                            setTransportPickupDraft(rec.pickupArea || rec.address || '');
+                          }
+                        }}
+                      >
+                        <span>{rec.needsTransport ? '🚐 Transport' : '🚐 + Transport'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        className="btn btn--ghost btn--sm"
+                        onClick={() => {
+                          if (isEditingNote) {
+                            setEditingNoteUid(null);
+                          } else {
+                            setEditingTransportUid(null);
+                            setEditingNoteUid(rec.uid);
+                            setNoteDraft(rec.notes || '');
+                          }
+                        }}
+                      >
+                        <span>{rec.notes ? 'Edit Note' : '+ Note'}</span>
+                      </button>
+
+                      {isAdminUser && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          className="btn btn--sm admin-delete-btn"
+                          aria-label={`Delete ${rec.soulName} (password protected)`}
+                          onClick={() => openDeleteModal(rec)}
+                        >
+                          <LockIcon size={13} />
+                          <span>Delete</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {isEditingTransport && (
+                      <div className="admin-transport-editor">
+                        <label
+                          htmlFor={`transport-input-${rec.uid}`}
+                          className="admin-transport-editor__label"
+                        >
+                          🚐 Transport pickup area for {rec.soulName}
+                        </label>
+                        <input
+                          id={`transport-input-${rec.uid}`}
+                          type="text"
+                          className="form-input"
+                          placeholder="Pickup area / address (optional, e.g. Tampoi, Skudai)"
+                          value={transportPickupDraft}
+                          onChange={(e) => setTransportPickupDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              void handleSaveTransport(rec, true, transportPickupDraft);
+                            } else if (e.key === 'Escape') {
+                              setEditingTransportUid(null);
+                            }
+                          }}
+                        />
+                        <div className="admin-note-editor__btns">
+                          <button
+                            type="button"
+                            className="btn btn--primary btn--sm"
+                            disabled={isBusy}
+                            onClick={() =>
+                              void handleSaveTransport(rec, true, transportPickupDraft)
+                            }
+                          >
+                            {rec.needsTransport ? 'Update Transport' : 'Add Transport Tag'}
+                          </button>
+                          {rec.needsTransport && (
+                            <button
+                              type="button"
+                              className="btn btn--sm admin-delete-btn"
+                              disabled={isBusy}
+                              onClick={() => void handleSaveTransport(rec, false, '')}
+                            >
+                              Remove Tag
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="btn btn--ghost btn--sm"
+                            onClick={() => setEditingTransportUid(null)}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {isEditingNote && (
+                      <div className="admin-note-editor">
+                        <label htmlFor={`note-input-${rec.uid}`} className="visually-hidden">
+                          Pastoral or attendance note for {rec.soulName}
+                        </label>
+                        <input
+                          id={`note-input-${rec.uid}`}
+                          type="text"
+                          className="form-input"
+                          placeholder="Add carpool, seating, or follow-up note…"
+                          value={noteDraft}
+                          onChange={(e) => setNoteDraft(e.target.value)}
+                        />
+                        <div className="admin-note-editor__btns">
+                          <button
+                            type="button"
+                            className="btn btn--primary btn--sm"
+                            disabled={isBusy}
+                            onClick={() => void handleSaveNote(rec)}
+                          >
+                            Save Note
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn--ghost btn--sm"
+                            onClick={() => setEditingNoteUid(null)}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    );
+  };
+
   return (
-    <div className="admin-console-stage adm-v2">
-      {/* Compact Executive Header + 4-Card KPI Strip */}
-      <header className="card-panel adm-topbar">
-        <div className="adm-topbar__row">
-          <div className="adm-topbar__brand">
-            <div className="adm-topbar__title-row">
-              <span className="adm-topbar__logo" aria-hidden="true">
-                <img src="/favicon.svg" alt="" width="30" height="30" />
+    <div className="adm-evang-page">
+      {/* Ambient Festive Snow & Champagne Fairy Lights Canopy (Evangelism Theme) */}
+      <div className="evang-atmosphere" aria-hidden="true">
+        <div className="evang-fairy-canopy">
+          {ADMIN_FAIRY_DROPS.map((drop, i) => (
+            <span
+              key={i}
+              className="evang-fairy-strand"
+              style={{
+                left: `${drop.left}%`,
+                height: `${drop.drop}px`,
+              }}
+            >
+              <i style={{ animationDelay: `${drop.delay}s` }} />
+            </span>
+          ))}
+        </div>
+        {ADMIN_SNOW.map((s, i) => (
+          <span
+            key={i}
+            className="evang-snow"
+            style={{
+              left: `${s.left}%`,
+              fontSize: `${s.size}px`,
+              animationDuration: `${s.dur}s`,
+              animationDelay: `${s.delay}s`,
+            }}
+          >
+            ✦
+          </span>
+        ))}
+      </div>
+
+      <div className="admin-console-stage adm-v2 adm-evang-shell">
+        {/* Royal Emerald & 24k Gold Hero Header (Evangelism Aesthetic) */}
+        <header className="evang-hero adm-evang-hero">
+          <div className="adm-evang-hero__top">
+            <div className="evang-hero__brand">
+              <span className="evang-hero__logo-ring" aria-hidden="true">
+                <img src="/favicon.svg" alt="" className="evang-hero__logo" />
               </span>
               <div>
-                <h1 className="adm-topbar__title">Christmas Command Center</h1>
-                <div className="adm-topbar__meta">
-                  <span className="adm-topbar__church">{settings.churchName}</span>
-                  {currentUser && (
-                    <span className="adm-topbar__user">
-                      · {currentUser.name} ({currentUser.role})
-                    </span>
-                  )}
-                </div>
+                <span className="evang-hero__church">
+                  CCC JB &amp; SG BILINGUAL · CHRISTMAS 2026
+                </span>
+                {currentUser && (
+                  <div className="adm-evang-hero__user">
+                    Signed in as {currentUser.name} ({currentUser.role})
+                  </div>
+                )}
               </div>
+            </div>
+
+            <div className="adm-topbar__actions">
+              <button
+                type="button"
+                className="adm-hero-btn adm-hero-btn--gold"
+                onClick={onOpenPresent}
+              >
+                <CrownIcon size={14} />
+                <span>TV Screen</span>
+              </button>
+              <button
+                type="button"
+                className="adm-hero-btn"
+                onClick={onOpenTeamConsole}
+              >
+                <span>Arcade Stats</span>
+              </button>
+              <a href="/api/team/admin-export.csv" className="adm-hero-btn">
+                <DownloadIcon size={14} />
+                <span>CSV</span>
+              </a>
+              <button
+                type="button"
+                className="adm-hero-btn"
+                onClick={() => void loadOverview()}
+                aria-label="Refresh admin data"
+              >
+                <RefreshIcon size={14} />
+                <span>Refresh</span>
+              </button>
+              <button
+                type="button"
+                className="adm-hero-btn"
+                onClick={() => {
+                  void logoutTeam().then(onLoggedOut);
+                }}
+              >
+                <span>Sign Out</span>
+              </button>
             </div>
           </div>
 
-          <div className="adm-topbar__actions">
+          <div className="adm-evang-hero__headline">
+            <span className="evang-hero__script">King of Glory 2026</span>
+            <h1 className="evang-hero__title">Christmas Command Center</h1>
+          </div>
+
+          {/* Quick Page Links in Glass Pills */}
+          <div className="adm-evang-quicklinks" aria-label="Quick campaign page links">
+            <span className="adm-evang-quicklinks__label">Quick Pages:</span>
+            <a href="/reserve" target="_blank" rel="noopener noreferrer">/reserve</a>
+            <a href="/register" target="_blank" rel="noopener noreferrer">/register</a>
+            <a href="/evangelism" target="_blank" rel="noopener noreferrer">/evangelism</a>
+            <a href="/poster" target="_blank" rel="noopener noreferrer">/poster</a>
+            <a href="/sgregister" target="_blank" rel="noopener noreferrer">🇸🇬 /sgregister</a>
+            <a href="/sggame" target="_blank" rel="noopener noreferrer">🇸🇬 /sggame</a>
+            <a href="/sggame/poster" target="_blank" rel="noopener noreferrer">🇸🇬 SG Poster</a>
+            <a href="/homechurchselesajaya" target="_blank" rel="noopener noreferrer">/homechurchselesajaya</a>
+          </div>
+
+          {/* Split Top Reserved Seat Counters: Johor Bahru vs Singapore */}
+          <div className="adm-campus-kpis" aria-label="Reserved seats split by Johor Bahru and Singapore">
             <button
               type="button"
-              className="btn btn--primary btn--sm"
-              onClick={onOpenPresent}
+              className="adm-campus-kpi adm-campus-kpi--jb"
+              onClick={() => focusCampusPanel('jb')}
             >
-              <CrownIcon size={14} />
-              <span>TV Screen</span>
+              <div className="adm-campus-kpi__head">
+                <span className="adm-campus-kpi__eyebrow">🇲🇾 JOHOR BAHRU · 24 DEC</span>
+                <span className="adm-campus-kpi__venue">Menara Zurich · Lvl 8</span>
+              </div>
+              <div className="adm-campus-kpi__metric">
+                <strong>{(stats?.jbHeadcount ?? campusCounts.jbPax).toLocaleString()}</strong>
+                <span>Reserved Seats</span>
+              </div>
+              <div className="adm-campus-kpi__chips">
+                <span>⛪ {(stats?.jbChurchMemberHeadcount ?? 0).toLocaleString()} Members</span>
+                <span>✨ {(stats?.jbGuestHeadcount ?? 0).toLocaleString()} Guests</span>
+                <span>✅ {(stats?.jbAttendedHeadcount ?? 0).toLocaleString()} Checked In</span>
+                {(stats?.jbTransportCount ?? 0) > 0 && (
+                  <span className="adm-campus-kpi__chip--amber">
+                    🚐 {stats?.jbTransportCount} Transport
+                  </span>
+                )}
+              </div>
             </button>
+
             <button
               type="button"
-              className="btn btn--subtle btn--sm"
-              onClick={onOpenTeamConsole}
+              className="adm-campus-kpi adm-campus-kpi--sg"
+              onClick={() => focusCampusPanel('sg')}
             >
-              <span>Arcade Stats</span>
-            </button>
-            <a href="/api/team/admin-export.csv" className="btn btn--subtle btn--sm">
-              <DownloadIcon size={14} />
-              <span>CSV</span>
-            </a>
-            <button
-              type="button"
-              className="btn btn--ghost btn--sm"
-              onClick={() => void loadOverview()}
-              aria-label="Refresh admin data"
-            >
-              <RefreshIcon size={14} />
-              <span>Refresh</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn--ghost btn--sm"
-              onClick={() => {
-                void logoutTeam().then(onLoggedOut);
-              }}
-            >
-              <span>Sign Out</span>
+              <div className="adm-campus-kpi__head">
+                <span className="adm-campus-kpi__eyebrow">🇸🇬 SINGAPORE · 19 DEC</span>
+                <span className="adm-campus-kpi__venue">Yuanju Wellness · 6 PM</span>
+              </div>
+              <div className="adm-campus-kpi__metric">
+                <strong>{(stats?.sgHeadcount ?? campusCounts.sgPax).toLocaleString()}</strong>
+                <span>Reserved Seats</span>
+              </div>
+              <div className="adm-campus-kpi__chips">
+                <span>🎟️ {(stats?.sgDirectGuestHeadcount ?? 0).toLocaleString()} /sgregister</span>
+                <span>🕹️ {(stats?.sgArcadeHeadcount ?? 0).toLocaleString()} /sggame</span>
+                <span>✅ {(stats?.sgAttendedHeadcount ?? 0).toLocaleString()} Checked In</span>
+                {(stats?.sgTransportCount ?? 0) > 0 && (
+                  <span className="adm-campus-kpi__chip--amber">
+                    🚐 {stats?.sgTransportCount} Transport
+                  </span>
+                )}
+              </div>
             </button>
           </div>
-        </div>
 
-        {/* Compact Quick Page Links Strip */}
-        <div className="adm-quicklinks" aria-label="Quick campaign page links">
-          <span className="adm-quicklinks__label">Pages:</span>
-          <a href="/reserve" target="_blank" rel="noopener noreferrer">/reserve</a>
-          <a href="/register" target="_blank" rel="noopener noreferrer">/register</a>
-          <a href="/evangelism" target="_blank" rel="noopener noreferrer">/evangelism</a>
-          <a href="/poster" target="_blank" rel="noopener noreferrer">/poster</a>
-          <a href="/sgregister" target="_blank" rel="noopener noreferrer">🇸🇬 /sgregister</a>
-          <a href="/sggame" target="_blank" rel="noopener noreferrer">🇸🇬 /sggame</a>
-          <a href="/sggame/poster" target="_blank" rel="noopener noreferrer">🇸🇬 SG Poster</a>
-          <a href="/homechurchselesajaya" target="_blank" rel="noopener noreferrer">/homechurchselesajaya</a>
-        </div>
-
-        {/* 4 High-Signal KPI Cards */}
-        <div className="adm-kpis">
-          <button
-            type="button"
-            className="adm-kpi adm-kpi--gold"
-            onClick={() => {
-              setActiveTab('registrations');
-              setRoleFilter('all');
-            }}
-          >
-            <span className="adm-kpi__label">Total Reserved Seats</span>
-            <strong className="adm-kpi__value">
-              {(stats?.totalCombinedHeadcount ?? 0).toLocaleString()}
-            </strong>
-            <span className="adm-kpi__sub">
-              {(stats?.churchMemberHeadcount ?? 0).toLocaleString()} members ·{' '}
-              {(stats?.newGuestsTotalHeadcount ?? 0).toLocaleString()} guests
+          {/* Compact Combined Summary Ribbon */}
+          <div className="adm-hero-summary-ribbon">
+            <span className="evang-hero-chip evang-hero-chip--gold">
+              👑 Total Combined: <strong>{(stats?.totalCombinedHeadcount ?? 0).toLocaleString()}</strong> seats
             </span>
-          </button>
-
-          <button
-            type="button"
-            className="adm-kpi adm-kpi--guest"
-            onClick={() => {
-              setActiveTab('registrations');
-              setRoleFilter('new_guests');
-            }}
-          >
-            <span className="adm-kpi__label">New Guests &amp; Friends</span>
-            <strong className="adm-kpi__value">
-              {(stats?.newGuestsTotalHeadcount ?? 0).toLocaleString()}
-            </strong>
-            <span className="adm-kpi__sub">
-              {stats?.invitedGuestHeadcount ?? 0} invited · {stats?.directGuestHeadcount ?? 0} RSVP ·{' '}
-              {stats?.arcadeRecordsCount ?? 0} arcade
+            <span className="evang-hero-chip">
+              ✅ Checked In: <strong>{(stats?.attendedHeadcount ?? 0).toLocaleString()}</strong>
             </span>
-          </button>
+            <button
+              type="button"
+              className="evang-hero-chip adm-hero-chip-btn"
+              onClick={() => setActiveTab('visits')}
+            >
+              📊 Page Visits: <strong>{(pageVisits?.totalVisits ?? 0).toLocaleString()}</strong> ({(pageVisits?.visitsToday ?? 0).toLocaleString()} today)
+            </button>
+            {(stats?.mergedArcadeLeadsCount ?? 0) > 0 && (
+              <span className="evang-hero-chip adm-hero-chip--merged">
+                🕹️ {stats?.mergedArcadeLeadsCount}{' '}
+                {stats?.mergedArcadeLeadsCount === 1 ? 'arcade play' : 'arcade plays'} merged (no duplicates)
+              </span>
+            )}
+          </div>
+        </header>
 
-          <button
-            type="button"
-            className="adm-kpi adm-kpi--green"
-            onClick={() => {
-              setActiveTab('registrations');
-              setAttendanceFilter('attended');
-            }}
-          >
-            <span className="adm-kpi__label">Checked In (Christmas)</span>
-            <strong className="adm-kpi__value">
-              {(stats?.attendedHeadcount ?? 0).toLocaleString()}
-            </strong>
-            <span className="adm-kpi__sub">
-              {stats?.attendedRecordsCount ?? 0} checked in · {stats?.whatsappSentCount ?? 0} WhatsApped
-            </span>
-          </button>
-
-          <button
-            type="button"
-            className="adm-kpi adm-kpi--slate"
-            onClick={() => setActiveTab('visits')}
-          >
-            <span className="adm-kpi__label">Page Visits</span>
-            <strong className="adm-kpi__value">
-              {(pageVisits?.totalVisits ?? 0).toLocaleString()}
-            </strong>
-            <span className="adm-kpi__sub">
-              {(pageVisits?.uniqueVisitors ?? 0).toLocaleString()} unique ·{' '}
-              {(pageVisits?.visitsToday ?? 0).toLocaleString()} today
-            </span>
-          </button>
-        </div>
-      </header>
-
-      {/* Clean Sticky 5-Tab Workspace Navigation */}
-      <nav className="adm-tabs" aria-label="Admin workspace sections" role="tablist">
+      {/* Floating Glass & 24k Gold 5-Tab Workspace Navigation */}
+      <nav className="adm-tabs adm-evang-tabs" aria-label="Admin workspace sections" role="tablist">
         <button
           type="button"
           role="tab"
@@ -1313,617 +1886,257 @@ export function AdminConsolePage({
         </section>
       )}
 
-      {/* TAB: Registrations — Clean, Scannable Church Members & Guests Directory */}
+      {/* TAB: Registrations — Filter Deck + 2 Split Campus Panels (Johor Bahru & Singapore) */}
       {activeTab === 'registrations' && (
-      <section className="card-panel admin-directory-panel" aria-labelledby="admin-directory-heading">
-        <div className="adm-reg-head">
-          <div className="adm-reg-head__left">
-            <h2 id="admin-directory-heading" className="section-title">
-              Registered List
-              <span className="adm-count-chip">
-                {filteredRecords.length} {filteredRecords.length === 1 ? 'entry' : 'entries'} ·{' '}
-                {filteredRecords.reduce((s, r) => s + r.memberCount, 0).toLocaleString()} pax
-              </span>
-            </h2>
-            {/* Campus Switcher: All / JB / Singapore */}
-            <div className="adm-campus-pills" role="group" aria-label="Filter by campus">
+      <div className="adm-reg-workspace">
+        {/* Shared Filters & Search Parchment Deck */}
+        <section className="card-panel adm-filter-deck" aria-labelledby="admin-directory-heading">
+          <div className="adm-reg-head">
+            <div className="adm-reg-head__left">
+              <h2 id="admin-directory-heading" className="section-title">
+                Registered List
+                <span className="adm-count-chip">
+                  {filteredRecords.length} {filteredRecords.length === 1 ? 'entry' : 'entries'} ·{' '}
+                  {filteredRecords.reduce((s, r) => s + r.memberCount, 0).toLocaleString()} seats
+                </span>
+              </h2>
+              {/* Campus Panel Switcher: Both Panels / JB Only / SG Only */}
+              <div className="adm-campus-pills" role="group" aria-label="Show campus panels">
+                <button
+                  type="button"
+                  className={`adm-campus-pill${campusFilter === 'all' ? ' is-active' : ''}`}
+                  onClick={() => setCampusFilter('all')}
+                >
+                  Both Panels ({campusCounts.allPax})
+                </button>
+                <button
+                  type="button"
+                  className={`adm-campus-pill${campusFilter === 'jb' ? ' is-active' : ''}`}
+                  onClick={() => setCampusFilter('jb')}
+                >
+                  🇲🇾 Johor Bahru ({campusCounts.jbPax})
+                </button>
+                <button
+                  type="button"
+                  className={`adm-campus-pill${campusFilter === 'sg' ? ' is-active' : ''}`}
+                  onClick={() => setCampusFilter('sg')}
+                >
+                  🇸🇬 Singapore ({campusCounts.sgPax})
+                </button>
+              </div>
+            </div>
+
+            <div className="adm-seg-switch" role="group" aria-label="List arrangement mode">
               <button
                 type="button"
-                className={`adm-campus-pill${campusFilter === 'all' ? ' is-active' : ''}`}
-                onClick={() => setCampusFilter('all')}
+                className={`adm-seg-btn${arrangement === 'grouped' ? ' is-active' : ''}`}
+                onClick={() => setArrangement('grouped')}
               >
-                All ({campusCounts.allPax})
+                Grouped
               </button>
               <button
                 type="button"
-                className={`adm-campus-pill${campusFilter === 'jb' ? ' is-active' : ''}`}
-                onClick={() => setCampusFilter('jb')}
+                className={`adm-seg-btn${arrangement === 'flat' ? ' is-active' : ''}`}
+                onClick={() => setArrangement('flat')}
               >
-                🇲🇾 Johor Bahru ({campusCounts.jbPax})
-              </button>
-              <button
-                type="button"
-                className={`adm-campus-pill${campusFilter === 'sg' ? ' is-active' : ''}`}
-                onClick={() => setCampusFilter('sg')}
-              >
-                🇸🇬 Singapore ({campusCounts.sgPax})
+                Newest First
               </button>
             </div>
           </div>
 
-          <div className="adm-seg-switch" role="group" aria-label="List arrangement mode">
-            <button
-              type="button"
-              className={`adm-seg-btn${arrangement === 'grouped' ? ' is-active' : ''}`}
-              onClick={() => setArrangement('grouped')}
+          {/* Clean Single-Toolbar Filter Bar */}
+          <search className="adm-toolbar" aria-label="Filter registrations and guests">
+            <div className="adm-role-pills" role="group" aria-label="Filter by attendee role">
+              <button
+                type="button"
+                className={`adm-pill${roleFilter === 'all' ? ' is-active' : ''}`}
+                onClick={() => setRoleFilter('all')}
+              >
+                <span>All</span>
+                <b>{roleCounts.allPax}</b>
+              </button>
+              <button
+                type="button"
+                className={`adm-pill adm-pill--member${roleFilter === 'church_member' ? ' is-active' : ''}`}
+                onClick={() => setRoleFilter('church_member')}
+              >
+                <span>⛪ Members</span>
+                <b>{roleCounts.churchMemberPax}</b>
+              </button>
+              <button
+                type="button"
+                className={`adm-pill adm-pill--invited${roleFilter === 'invited_guest' ? ' is-active' : ''}`}
+                onClick={() => setRoleFilter('invited_guest')}
+              >
+                <span>✨ Invited</span>
+                <b>{roleCounts.invitedPax}</b>
+              </button>
+              <button
+                type="button"
+                className={`adm-pill adm-pill--direct${roleFilter === 'direct_guest' ? ' is-active' : ''}`}
+                onClick={() => setRoleFilter('direct_guest')}
+              >
+                <span>🎟️ Direct RSVP</span>
+                <b>{roleCounts.directPax}</b>
+              </button>
+              <button
+                type="button"
+                className={`adm-pill${roleFilter === 'new_guests' ? ' is-active' : ''}`}
+                onClick={() => setRoleFilter('new_guests')}
+              >
+                <span>All Guests</span>
+                <b>{roleCounts.newGuestsPax}</b>
+              </button>
+              <button
+                type="button"
+                className={`adm-pill adm-pill--transport${roleFilter === 'needs_transport' ? ' is-active' : ''}`}
+                onClick={() => setRoleFilter('needs_transport')}
+              >
+                <span>🚐 Transport</span>
+                <b>{roleCounts.transportPax}</b>
+              </button>
+              <button
+                type="button"
+                className={`adm-pill adm-pill--arcade${roleFilter === 'arcade_guest' ? ' is-active' : ''}`}
+                onClick={() => setRoleFilter('arcade_guest')}
+              >
+                <span>🕹️ Arcade</span>
+                <b>{roleCounts.arcade}</b>
+              </button>
+            </div>
+
+            <div className="adm-search-row">
+              <div className="adm-search-field">
+                <label htmlFor="admin-search-input" className="visually-hidden">
+                  Search by name, phone, church member, zone, or code
+                </label>
+                <input
+                  id="admin-search-input"
+                  type="search"
+                  placeholder="Search name, phone, inviter, or notes…"
+                  className="form-input"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </div>
+
+              <select
+                id="admin-attendance-filter"
+                aria-label="Filter by Christmas Attendance"
+                className="form-input form-select adm-select"
+                value={attendanceFilter}
+                onChange={(e) => setAttendanceFilter(e.target.value as AttendanceFilter)}
+              >
+                <option value="all">All Attendance</option>
+                <option value="attended">✅ Checked In</option>
+                <option value="pending">⏳ Not Checked In</option>
+              </select>
+
+              <select
+                id="admin-zone-filter"
+                aria-label="Filter by Zone or Source"
+                className="form-input form-select adm-select"
+                value={zoneFilter}
+                onChange={(e) => setZoneFilter(e.target.value)}
+              >
+                <option value="ALL">All Sources</option>
+                {availableZones.map((z) => (
+                  <option key={z} value={z}>
+                    {z}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </search>
+
+          {actionToast && (
+            <div className="admin-save-feedback" role="status" aria-live="polite">
+              {actionToast}
+            </div>
+          )}
+
+          {error && (
+            <div className="alert-error" role="alert">
+              {error}
+            </div>
+          )}
+        </section>
+
+        {/* Split Results: Panel 1 (Johor Bahru) & Panel 2 (Singapore) */}
+        <div className="adm-split-panels">
+          {(campusFilter === 'all' || campusFilter === 'jb') && (
+            <section
+              ref={jbPanelRef}
+              className="card-panel admin-directory-panel adm-campus-panel adm-campus-panel--jb"
+              aria-labelledby="adm-jb-panel-heading"
             >
-              Grouped
-            </button>
-            <button
-              type="button"
-              className={`adm-seg-btn${arrangement === 'flat' ? ' is-active' : ''}`}
-              onClick={() => setArrangement('flat')}
+              <div className="adm-campus-panel__head">
+                <div>
+                  <span className="adm-campus-panel__eyebrow adm-campus-panel__eyebrow--jb">
+                    🇲🇾 JOHOR BAHRU · THU 24 DEC · MENARA ZURICH
+                  </span>
+                  <h2 id="adm-jb-panel-heading" className="adm-campus-panel__title">
+                    Johor Bahru Registrations
+                  </h2>
+                </div>
+                <div className="adm-campus-panel__badges">
+                  <span className="adm-campus-panel__seat-pill adm-campus-panel__seat-pill--jb">
+                    <strong>{jbFilteredSeats.toLocaleString()}</strong>{' '}
+                    {jbFilteredSeats === 1 ? 'Seat' : 'Seats'}
+                  </span>
+                  <span className="adm-campus-panel__entry-pill">
+                    {jbFilteredRecords.length}{' '}
+                    {jbFilteredRecords.length === 1 ? 'entry' : 'entries'}
+                  </span>
+                </div>
+              </div>
+
+              {renderCampusTable(
+                jbDisplayItems,
+                'jb',
+                'No matching Johor Bahru registrations.',
+                'Share /reserve with church members or /register with guests, or clear your active filters.'
+              )}
+            </section>
+          )}
+
+          {(campusFilter === 'all' || campusFilter === 'sg') && (
+            <section
+              ref={sgPanelRef}
+              className="card-panel admin-directory-panel adm-campus-panel adm-campus-panel--sg"
+              aria-labelledby="adm-sg-panel-heading"
             >
-              Newest First
-            </button>
-          </div>
+              <div className="adm-campus-panel__head">
+                <div>
+                  <span className="adm-campus-panel__eyebrow adm-campus-panel__eyebrow--sg">
+                    🇸🇬 SINGAPORE · SAT 19 DEC · YUANJU WELLNESS
+                  </span>
+                  <h2 id="adm-sg-panel-heading" className="adm-campus-panel__title">
+                    Singapore Registrations
+                  </h2>
+                </div>
+                <div className="adm-campus-panel__badges">
+                  <span className="adm-campus-panel__seat-pill adm-campus-panel__seat-pill--sg">
+                    <strong>{sgFilteredSeats.toLocaleString()}</strong>{' '}
+                    {sgFilteredSeats === 1 ? 'Seat' : 'Seats'}
+                  </span>
+                  <span className="adm-campus-panel__entry-pill">
+                    {sgFilteredRecords.length}{' '}
+                    {sgFilteredRecords.length === 1 ? 'entry' : 'entries'}
+                  </span>
+                </div>
+              </div>
+
+              {renderCampusTable(
+                sgDisplayItems,
+                'sg',
+                'No matching Singapore registrations.',
+                'Share /sgregister or /sggame with Singapore guests, or clear your active filters.'
+              )}
+            </section>
+          )}
         </div>
-
-        {/* Clean Single-Toolbar Filter Bar */}
-        <search className="adm-toolbar" aria-label="Filter registrations and guests">
-          <div className="adm-role-pills" role="group" aria-label="Filter by attendee role">
-            <button
-              type="button"
-              className={`adm-pill${roleFilter === 'all' ? ' is-active' : ''}`}
-              onClick={() => setRoleFilter('all')}
-            >
-              <span>All</span>
-              <b>{roleCounts.allPax}</b>
-            </button>
-            <button
-              type="button"
-              className={`adm-pill adm-pill--member${roleFilter === 'church_member' ? ' is-active' : ''}`}
-              onClick={() => setRoleFilter('church_member')}
-            >
-              <span>⛪ Members</span>
-              <b>{roleCounts.churchMemberPax}</b>
-            </button>
-            <button
-              type="button"
-              className={`adm-pill adm-pill--invited${roleFilter === 'invited_guest' ? ' is-active' : ''}`}
-              onClick={() => setRoleFilter('invited_guest')}
-            >
-              <span>✨ Invited</span>
-              <b>{roleCounts.invitedPax}</b>
-            </button>
-            <button
-              type="button"
-              className={`adm-pill adm-pill--direct${roleFilter === 'direct_guest' ? ' is-active' : ''}`}
-              onClick={() => setRoleFilter('direct_guest')}
-            >
-              <span>🎟️ Direct RSVP</span>
-              <b>{roleCounts.directPax}</b>
-            </button>
-            <button
-              type="button"
-              className={`adm-pill${roleFilter === 'new_guests' ? ' is-active' : ''}`}
-              onClick={() => setRoleFilter('new_guests')}
-            >
-              <span>All Guests</span>
-              <b>{roleCounts.newGuestsPax}</b>
-            </button>
-            <button
-              type="button"
-              className={`adm-pill adm-pill--transport${roleFilter === 'needs_transport' ? ' is-active' : ''}`}
-              onClick={() => setRoleFilter('needs_transport')}
-            >
-              <span>🚐 Transport</span>
-              <b>{roleCounts.transportPax}</b>
-            </button>
-            <button
-              type="button"
-              className={`adm-pill adm-pill--arcade${roleFilter === 'arcade_guest' ? ' is-active' : ''}`}
-              onClick={() => setRoleFilter('arcade_guest')}
-            >
-              <span>🕹️ Arcade</span>
-              <b>{roleCounts.arcade}</b>
-            </button>
-          </div>
-
-          <div className="adm-search-row">
-            <div className="adm-search-field">
-              <label htmlFor="admin-search-input" className="visually-hidden">
-                Search by name, phone, church member, zone, or code
-              </label>
-              <input
-                id="admin-search-input"
-                type="search"
-                placeholder="Search name, phone, inviter, or notes…"
-                className="form-input"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-            </div>
-
-            <select
-              id="admin-attendance-filter"
-              aria-label="Filter by Christmas Attendance"
-              className="form-input form-select adm-select"
-              value={attendanceFilter}
-              onChange={(e) => setAttendanceFilter(e.target.value as AttendanceFilter)}
-            >
-              <option value="all">All Attendance</option>
-              <option value="attended">✅ Checked In</option>
-              <option value="pending">⏳ Not Checked In</option>
-            </select>
-
-            <select
-              id="admin-zone-filter"
-              aria-label="Filter by Zone or Source"
-              className="form-input form-select adm-select"
-              value={zoneFilter}
-              onChange={(e) => setZoneFilter(e.target.value)}
-            >
-              <option value="ALL">All Sources</option>
-              {availableZones.map((z) => (
-                <option key={z} value={z}>
-                  {z}
-                </option>
-              ))}
-            </select>
-          </div>
-        </search>
-
-        {actionToast && (
-          <div className="admin-save-feedback" role="status" aria-live="polite">
-            {actionToast}
-          </div>
-        )}
-
-        {error && (
-          <div className="alert-error" role="alert">
-            {error}
-          </div>
-        )}
-
-        {loading ? (
-          <div className="admin-empty-state" role="status">
-            Loading unified registrations…
-          </div>
-        ) : filteredRecords.length === 0 ? (
-          <div className="admin-empty-state" role="status">
-            <strong>No matching registrations found.</strong>
-            <span>
-              Share <code>/reserve</code> with church members or <code>/register</code> with guests, or clear your
-              active filters.
-            </span>
-          </div>
-        ) : (
-          <div
-            tabIndex={0}
-            role="region"
-            aria-labelledby="admin-unified-table-caption"
-            className="admin-table-wrapper"
-          >
-            <table className="admin-unified-table">
-              <caption id="admin-unified-table-caption" className="visually-hidden">
-                Church Members, Invited Friends, Direct Guests, and Arcade Guests with Role Switch,
-                Attendance Check-In, WhatsApp, and Protected Delete Actions
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Role &amp; Attendee</th>
-                  <th scope="col">Seats / Pax</th>
-                  <th scope="col">Invited By / Group</th>
-                  <th scope="col">Christmas Attendance</th>
-                  <th scope="col">Actions &amp; Manage</th>
-                </tr>
-              </thead>
-              <tbody>
-                {displayItems.map((item) => {
-                  if (item.kind === 'section') {
-                    return (
-                      <tr key={item.key} className={`admin-group-banner admin-group-banner--${item.tone}`}>
-                        <td colSpan={5}>
-                          <div className="admin-group-banner__inner">
-                            <strong>{item.title}</strong>
-                            <span>{item.subtitle}</span>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  }
-
-                  if (item.kind === 'inviter-header') {
-                    return (
-                      <tr key={item.key} className="admin-inviter-banner">
-                        <td colSpan={5}>
-                          <div className="admin-inviter-banner__inner">
-                            <span>
-                              ⛪ Guests brought by <strong>{item.memberName}</strong>
-                              {item.memberPhone ? ` (${item.memberPhone})` : ''}
-                            </span>
-                            <span className="admin-bringing-chip">
-                              Bringing {item.guestEntries} {item.guestEntries === 1 ? 'guest' : 'guests'} ({item.guestSeats}{' '}
-                              {item.guestSeats === 1 ? 'seat' : 'seats'})
-                            </span>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  }
-
-                  const { rec, isGroupedChild } = item;
-                  const isBusy = busyUid === rec.uid;
-                  const isEditingNote = editingNoteUid === rec.uid;
-                  const isEditingTransport = editingTransportUid === rec.uid;
-                  const roleMeta = getRoleBadgeMeta(rec.personType);
-                  const bringingSummary =
-                    rec.personType === 'church_member'
-                      ? memberGuestTotals.get(getMemberGroupKey(rec))
-                      : undefined;
-                  const isChurchMember = rec.personType === 'church_member';
-                  const rowClasses = [
-                    rec.attended ? 'admin-row--attended' : '',
-                    isChurchMember ? 'admin-row--member' : '',
-                    isGroupedChild ? 'admin-row--grouped-child' : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' ');
-
-                  return (
-                    <tr key={rec.uid} className={rowClasses || undefined}>
-                      <th scope="row" className="admin-cell-soul">
-                        <div className={`admin-soul-identity${isGroupedChild ? ' admin-soul-identity--child' : ''}`}>
-                          <div className="admin-soul-identity__head">
-                            {isGroupedChild && (
-                              <span className="admin-child-arrow" aria-hidden="true">
-                                ↳
-                              </span>
-                            )}
-                            <span className={roleMeta.className}>{roleMeta.label}</span>
-                            {isSingaporeRecord(rec) && (
-                              <span className="adm-sg-badge">🇸🇬 SG</span>
-                            )}
-                            <strong className="admin-soul-name">{rec.soulName}</strong>
-                          </div>
-                          <div className="admin-soul-meta">
-                            <span>📱 {rec.soulPhone}</span>
-                            <span>
-                              🕒{' '}
-                              {new Date(rec.createdAt).toLocaleString('en-MY', {
-                                month: 'short',
-                                day: 'numeric',
-                                hour: '2-digit',
-                                minute: '2-digit',
-                              })}
-                            </span>
-                          </div>
-                          {rec.needsTransport && (
-                            <div className="admin-transport-badge">
-                              🚐 Needs Transport{rec.pickupArea ? ` · ${rec.pickupArea}` : ''}
-                            </div>
-                          )}
-                          {rec.address && rec.address !== rec.pickupArea && (
-                            <div className="admin-soul-address">📍 {rec.address}</div>
-                          )}
-                          {rec.notes &&
-                            rec.notes !== MEMBER_SELF_NOTE &&
-                            rec.notes !== MEMBER_SOUL_NOTE &&
-                            !isEditingNote && (
-                              <div className="admin-soul-note">📝 {rec.notes}</div>
-                            )}
-                        </div>
-                      </th>
-
-                      <td className="admin-cell-count">
-                        <span
-                          className={`admin-pax-pill ${
-                            isChurchMember ? 'admin-pax-pill--member' : 'admin-pax-pill--guest'
-                          }`}
-                        >
-                          {rec.memberCount}{' '}
-                          {isChurchMember
-                            ? rec.memberCount === 1
-                              ? 'Seat'
-                              : 'Seats'
-                            : rec.memberCount === 1
-                              ? 'Guest'
-                              : 'Guests'}
-                        </span>
-                      </td>
-
-                      <td className="admin-cell-member">
-                        <div className="admin-member-info">
-                          {isChurchMember ? (
-                            <>
-                              <strong>Church Member &amp; Family</strong>
-                              <span className="admin-zone-tag">Registered on /reserve</span>
-                              {bringingSummary && bringingSummary.guestEntries > 0 ? (
-                                <span className="admin-bringing-chip">
-                                  ✨ Bringing {bringingSummary.guestEntries}{' '}
-                                  {bringingSummary.guestEntries === 1 ? 'guest' : 'guests'} (
-                                  {bringingSummary.guestSeats}{' '}
-                                  {bringingSummary.guestSeats === 1 ? 'seat' : 'seats'})
-                                </span>
-                              ) : (
-                                <span className="muted-text" style={{ fontSize: '0.76rem' }}>
-                                  Family seats only
-                                </span>
-                              )}
-                            </>
-                          ) : rec.personType === 'invited_guest' ? (
-                            <>
-                              <span className="admin-invited-by-label">Invited by Church Member</span>
-                              <strong>⛪ {rec.memberName}</strong>
-                              {rec.memberPhone && <span>📱 {rec.memberPhone}</span>}
-                            </>
-                          ) : rec.personType === 'direct_guest' ? (
-                            <>
-                              <strong>Direct QR Sign-Up</strong>
-                              <span className="admin-zone-tag">/register Invitation Card</span>
-                              {rec.memberName && rec.memberName !== GUEST_SIGNUP_DEFAULT_INVITER && (
-                                <span>Invited by: {rec.memberName}</span>
-                              )}
-                            </>
-                          ) : (
-                            <>
-                              <strong>{rec.memberName}</strong>
-                              <span className="admin-zone-tag">Arcade Outreach</span>
-                              {rec.gamePlayed && (
-                                <span className="admin-game-tag">
-                                  {GAME_LABELS_MAP[rec.gamePlayed] || rec.gamePlayed} · {rec.score} pts
-                                </span>
-                              )}
-                            </>
-                          )}
-                        </div>
-                      </td>
-
-                      <td className="admin-cell-attendance">
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          aria-pressed={rec.attended}
-                          aria-label={`Mark ${rec.soulName} as ${
-                            rec.attended ? 'not attended' : 'attended on Christmas'
-                          }`}
-                          className={`btn btn--sm admin-attend-btn ${
-                            rec.attended
-                              ? 'admin-attend-btn--checked'
-                              : 'admin-attend-btn--unchecked'
-                          }`}
-                          onClick={() => void handleToggleAttended(rec)}
-                        >
-                          <CheckCircleIcon size={16} />
-                          <span>
-                            {rec.attended ? 'Attended Christmas' : 'Mark Attended'}
-                          </span>
-                        </button>
-                        {rec.attended && rec.attendedAt && (
-                          <span className="admin-attended-time">
-                            Checked in{' '}
-                            {new Date(rec.attendedAt).toLocaleTimeString('en-MY', {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}
-                          </span>
-                        )}
-                      </td>
-
-                      <td className="admin-cell-actions">
-                        <div className="admin-action-stack">
-                          <a
-                            href={rec.soulWhatsappUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="btn btn--whatsapp btn--sm"
-                            aria-label={`WhatsApp ${rec.soulName}`}
-                            onClick={() => void handleMarkWhatsappSent(rec)}
-                          >
-                            <WhatsAppIcon size={15} />
-                            <span>
-                              {rec.whatsappSent
-                                ? 'WA Again'
-                                : isChurchMember
-                                  ? 'WA Member'
-                                  : 'WA Guest'}
-                            </span>
-                          </a>
-
-                          {rec.memberWhatsappUrl && !isChurchMember && (
-                            <a
-                              href={rec.memberWhatsappUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="btn btn--subtle btn--sm"
-                              aria-label={`WhatsApp Inviting Member ${rec.memberName}`}
-                            >
-                              <WhatsAppIcon size={14} />
-                              <span>WA Inviter</span>
-                            </a>
-                          )}
-
-                          {rec.source === 'register' && (
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              className={`btn btn--sm ${
-                                isChurchMember ? 'btn--ghost' : 'admin-promote-btn'
-                              }`}
-                              title={
-                                isChurchMember
-                                  ? 'Switch back to New Guest (/register)'
-                                  : 'Move this person to Church Members (if they registered on /register by mistake)'
-                              }
-                              onClick={() =>
-                                void handleSwitchPersonType(
-                                  rec,
-                                  isChurchMember ? 'direct_guest' : 'church_member'
-                                )
-                              }
-                            >
-                              <span>
-                                {isChurchMember ? '🎟️ Switch to Guest' : '⛪ Make Church Member'}
-                              </span>
-                            </button>
-                          )}
-
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            aria-expanded={isEditingTransport}
-                            className={`btn btn--sm ${
-                              rec.needsTransport ? 'admin-transport-btn--active' : 'btn--ghost'
-                            }`}
-                            title={
-                              rec.needsTransport
-                                ? 'Edit pickup area or remove transport tag'
-                                : 'Tag this entry as needing transport'
-                            }
-                            onClick={() => {
-                              if (isEditingTransport) {
-                                setEditingTransportUid(null);
-                              } else {
-                                setEditingNoteUid(null);
-                                setEditingTransportUid(rec.uid);
-                                setTransportPickupDraft(rec.pickupArea || rec.address || '');
-                              }
-                            }}
-                          >
-                            <span>{rec.needsTransport ? '🚐 Transport' : '🚐 + Transport'}</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            className="btn btn--ghost btn--sm"
-                            onClick={() => {
-                              if (isEditingNote) {
-                                setEditingNoteUid(null);
-                              } else {
-                                setEditingTransportUid(null);
-                                setEditingNoteUid(rec.uid);
-                                setNoteDraft(rec.notes || '');
-                              }
-                            }}
-                          >
-                            <span>{rec.notes ? 'Edit Note' : '+ Note'}</span>
-                          </button>
-
-                          {isAdminUser && (
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              className="btn btn--sm admin-delete-btn"
-                              aria-label={`Delete ${rec.soulName} (password protected)`}
-                              onClick={() => openDeleteModal(rec)}
-                            >
-                              <LockIcon size={13} />
-                              <span>Delete</span>
-                            </button>
-                          )}
-                        </div>
-
-                        {isEditingTransport && (
-                          <div className="admin-transport-editor">
-                            <label
-                              htmlFor={`transport-input-${rec.uid}`}
-                              className="admin-transport-editor__label"
-                            >
-                              🚐 Transport pickup area for {rec.soulName}
-                            </label>
-                            <input
-                              id={`transport-input-${rec.uid}`}
-                              type="text"
-                              className="form-input"
-                              placeholder="Pickup area / address (optional, e.g. Tampoi, Skudai)"
-                              value={transportPickupDraft}
-                              onChange={(e) => setTransportPickupDraft(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  e.preventDefault();
-                                  void handleSaveTransport(rec, true, transportPickupDraft);
-                                } else if (e.key === 'Escape') {
-                                  setEditingTransportUid(null);
-                                }
-                              }}
-                            />
-                            <div className="admin-note-editor__btns">
-                              <button
-                                type="button"
-                                className="btn btn--primary btn--sm"
-                                disabled={isBusy}
-                                onClick={() =>
-                                  void handleSaveTransport(rec, true, transportPickupDraft)
-                                }
-                              >
-                                {rec.needsTransport ? 'Update Transport' : 'Add Transport Tag'}
-                              </button>
-                              {rec.needsTransport && (
-                                <button
-                                  type="button"
-                                  className="btn btn--sm admin-delete-btn"
-                                  disabled={isBusy}
-                                  onClick={() => void handleSaveTransport(rec, false, '')}
-                                >
-                                  Remove Tag
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                className="btn btn--ghost btn--sm"
-                                onClick={() => setEditingTransportUid(null)}
-                              >
-                                Cancel
-                              </button>
-                            </div>
-                          </div>
-                        )}
-
-                        {isEditingNote && (
-                          <div className="admin-note-editor">
-                            <label
-                              htmlFor={`note-input-${rec.uid}`}
-                              className="visually-hidden"
-                            >
-                              Pastoral or attendance note for {rec.soulName}
-                            </label>
-                            <input
-                              id={`note-input-${rec.uid}`}
-                              type="text"
-                              className="form-input"
-                              placeholder="Add carpool, seating, or follow-up note…"
-                              value={noteDraft}
-                              onChange={(e) => setNoteDraft(e.target.value)}
-                            />
-                            <div className="admin-note-editor__btns">
-                              <button
-                                type="button"
-                                className="btn btn--primary btn--sm"
-                                disabled={isBusy}
-                                onClick={() => void handleSaveNote(rec)}
-                              >
-                                Save Note
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn--ghost btn--sm"
-                                onClick={() => setEditingNoteUid(null)}
-                              >
-                                Cancel
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+      </div>
       )}
 
       {/* TAB: Settings — Deleted Records Backup Log + Autofill Directory Toggle */}
@@ -2235,6 +2448,7 @@ export function AdminConsolePage({
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }
