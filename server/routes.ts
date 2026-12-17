@@ -20,6 +20,7 @@ import { KING_OF_GLORY_INVITE } from '../src/invite/kingOfGloryInvite.ts';
 import { buildSgIcsContent } from '../src/invite/singaporeInvite.ts';
 
 const GameIdEnum = z.enum([
+  'gift-breaker',
   'ice-hockey',
   'claw-machine',
   'santa-dash',
@@ -175,7 +176,7 @@ const PatchTeamUserSchema = z.object({
 });
 
 const ActiveGameIdEnum = z.enum([
-  'ice-hockey',
+  'gift-breaker',
   'santa-dash',
   'gift-tetris',
   'gift-slash',

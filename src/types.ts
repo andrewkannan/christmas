@@ -1,11 +1,16 @@
 export type ActiveGameId =
-  | 'ice-hockey'
+  | 'gift-breaker'
   | 'santa-dash'
   | 'gift-tetris'
   | 'gift-slash'
   | 'candy-match';
 
-export type LegacyGameId = 'claw-machine' | 'gift-rush' | 'tap-duel' | 'starlight-drop';
+export type LegacyGameId =
+  | 'ice-hockey'
+  | 'claw-machine'
+  | 'gift-rush'
+  | 'tap-duel'
+  | 'starlight-drop';
 
 export type GameId = ActiveGameId | LegacyGameId;
 
@@ -62,18 +67,19 @@ export const ACTIVE_ARCADE_GAMES: readonly ArcadeGameMeta[] = [
     accentFg: '#ffffff',
   },
   {
-    id: 'ice-hockey',
-    title: 'Starlight Hockey',
-    shortTag: '2P Versus · 1P',
-    durationLabel: '4-Digit Duel',
-    controlHint: 'Drag Striker · Smash Puck Across Phones!',
-    emoji: '🏒',
-    accentBg: 'linear-gradient(135deg, #d70015, #99000f)',
+    id: 'gift-breaker',
+    title: 'Gift Breaker',
+    shortTag: 'Brick Breaker',
+    durationLabel: '3 lives',
+    controlHint: 'Drag Paddle · Smash Gifts & Grab Power-Ups',
+    emoji: '🎁',
+    accentBg: 'linear-gradient(135deg, #7c3aed, #5b21b6)',
     accentFg: '#ffffff',
   },
 ] as const;
 
 export const GAME_LABELS_MAP: Record<string, string> = {
+  'gift-breaker': '🎁 Gift Breaker',
   'ice-hockey': '🏒 Starlight Hockey',
   'claw-machine': '🧸 Claw Grab',
   'santa-dash': '🛷 Santa Dash',

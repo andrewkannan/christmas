@@ -264,23 +264,42 @@ export function MedalEmblem({
 /**
  * 5 bespoke Apple-Arcade-style vector emblems for the 5 Christmas games.
  */
-export function GameEmblem({ gameId, size = 34 }: { gameId: ActiveGameId; size?: number }) {
+export function GameEmblem({
+  gameId,
+  size = 34,
+}: {
+  gameId: ActiveGameId | 'ice-hockey';
+  size?: number;
+}) {
   switch (gameId) {
     case 'ice-hockey':
       return (
         <svg viewBox="0 0 40 40" width={size} height={size} aria-hidden="true" fill="none">
-          {/* Rink Portal Seam & Speed Trail */}
           <line x1="6" y1="9" x2="34" y2="9" stroke="rgba(255,255,255,0.45)" strokeWidth="1.8" strokeDasharray="3 2.5" strokeLinecap="round" />
-          <path d="M16 25L20 13M24 26L21.5 15" stroke="#fde047" strokeWidth="2.1" strokeLinecap="round" opacity="0.85" />
-          {/* Glowing Starlight Puck Flying Upward */}
           <circle cx="20" cy="12" r="5.5" fill="#fef08a" />
-          <circle cx="20" cy="12" r="2.6" fill="#d70015" />
-          {/* Sculpted Striker Mallet */}
           <ellipse cx="20" cy="29.5" rx="10.5" ry="5.5" fill="#ffffff" />
           <ellipse cx="20" cy="28" rx="7.5" ry="3.7" fill="#fef08a" />
-          <ellipse cx="20" cy="26.5" rx="4" ry="2.2" fill="#d70015" />
-          {/* Sparkle */}
-          <path d="M31.5 14L32.5 16.4L35 17.4L32.5 18.4L31.5 20.8L30.5 18.4L28 17.4L30.5 16.4L31.5 14Z" fill="#fde047" />
+        </svg>
+      );
+    case 'gift-breaker':
+      return (
+        <svg viewBox="0 0 40 40" width={size} height={size} aria-hidden="true" fill="none">
+          {/* Top Row of Festive Gift Bricks */}
+          <rect x="6" y="7" width="8" height="5.2" rx="1.6" fill="#fef08a" />
+          <rect x="16" y="7" width="8" height="5.2" rx="1.6" fill="#ffffff" />
+          <rect x="26" y="7" width="8" height="5.2" rx="1.6" fill="#fde047" />
+          {/* Second Row (One Smashed!) */}
+          <rect x="10" y="14" width="8.5" height="5.2" rx="1.6" fill="rgba(255,255,255,0.88)" />
+          <rect x="21.5" y="14" width="8.5" height="5.2" rx="1.6" fill="#fef08a" />
+          {/* Rising Snowball & Sparkle Trail */}
+          <path d="M18 28L23.5 21.5" stroke="#fde047" strokeWidth="2.1" strokeLinecap="round" opacity="0.85" />
+          <circle cx="24.5" cy="20.5" r="3.4" fill="#ffffff" />
+          <circle cx="24.5" cy="20.5" r="1.5" fill="#fef08a" />
+          {/* Glowing Sleigh Paddle */}
+          <rect x="8.5" y="29.5" width="23" height="5" rx="2.5" fill="#ffffff" />
+          <rect x="11" y="30.8" width="18" height="2.4" rx="1.2" fill="#fde047" />
+          {/* Starburst */}
+          <path d="M32 21L33 23L35 24L33 25L32 27L31 25L29 24L31 23L32 21Z" fill="#fde047" />
         </svg>
       );
     case 'santa-dash':

@@ -1,6 +1,7 @@
 export type MusicScene =
   | 'none'
   | 'christmas-bg'
+  | 'gift-breaker'
   | 'ice-hockey'
   | 'santa-dash'
   | 'gift-tetris'
@@ -48,6 +49,27 @@ const TRACKS: Record<Exclude<MusicScene, 'none'>, StepTrack> = {
     leadWave: 'triangle',
     leadGain: 0.042,
     bassGain: 0.032,
+  },
+
+  // Gift Breaker: High-Energy Festive Brick Breaker ("Carol of the Bells" arcade drive)
+  'gift-breaker': {
+    bpm: 152,
+    melody: [
+      79, 0, 78, 79, 76, 0, 79, 0, 78, 79, 76, 0,
+      79, 0, 78, 79, 76, 0, 79, 0, 78, 79, 76, 0,
+      83, 0, 81, 83, 79, 0, 83, 0, 81, 83, 79, 0,
+      84, 83, 81, 79, 78, 76, 74, 76, 78, 0, 79, 0,
+    ],
+    bass: [
+      52, 64, 52, 64, 52, 64, 50, 62, 50, 62, 50, 62,
+      48, 60, 48, 60, 48, 60, 47, 59, 47, 59, 47, 59,
+      52, 64, 55, 67, 52, 64, 50, 62, 54, 66, 50, 62,
+      48, 60, 50, 62, 52, 64, 54, 66, 47, 59, 52, 0,
+    ],
+    sleigh: [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0],
+    leadWave: 'triangle',
+    leadGain: 0.048,
+    bassGain: 0.038,
   },
 
   // Starlight Hockey: High-Energy Festive Stadium Organ & Sleigh Duel ("Carol of the Bells" arcade drive)

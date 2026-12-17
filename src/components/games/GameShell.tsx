@@ -129,7 +129,7 @@ export function GameShell({
 }: GameShellProps) {
   const rules = GAME_RULES[game.id];
   const hasPass = Boolean(claimToken);
-  const isHockey = game.id === 'ice-hockey';
+  const isHockey = (game.id as string) === 'ice-hockey';
 
   const [hockeySession, setHockeySession] = useState<HockeySessionConfig | null>(null);
   const [matchmakerInitialTab, setMatchmakerInitialTab] = useState<'host' | 'join'>('host');

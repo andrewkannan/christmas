@@ -35,7 +35,7 @@ import {
 } from './components/Icons.tsx';
 import { ArcadeLobby } from './components/ArcadeLobby.tsx';
 import { GameShell } from './components/games/GameShell.tsx';
-import { StarlightAirHockey } from './components/games/StarlightAirHockey.tsx';
+import { GiftBreakerGame } from './components/games/GiftBreakerGame.tsx';
 import { SantaStreetDash } from './components/games/SantaStreetDash.tsx';
 import { ChristmasTetris } from './components/games/ChristmasTetris.tsx';
 import { FruitSlashGame } from './components/games/FruitSlashGame.tsx';
@@ -104,7 +104,7 @@ const ROUTE_TO_TRACKED_PATH: Partial<Record<RouteMode, TrackedPagePath>> = {
 };
 
 const PLAYFIELDS: Record<ActiveGameId, ComponentType<PlayfieldProps>> = {
-  'ice-hockey': StarlightAirHockey,
+  'gift-breaker': GiftBreakerGame,
   'santa-dash': SantaStreetDash,
   'gift-tetris': ChristmasTetris,
   'gift-slash': FruitSlashGame,

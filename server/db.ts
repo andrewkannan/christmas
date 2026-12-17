@@ -135,13 +135,19 @@ import type {
 } from './postgres.ts';
 
 const ACTIVE_GAMES: ActiveGameId[] = [
-  'ice-hockey',
+  'gift-breaker',
   'santa-dash',
   'gift-tetris',
   'gift-slash',
   'candy-match',
 ];
-const LEGACY_GAMES: GameId[] = ['claw-machine', 'gift-rush', 'tap-duel', 'starlight-drop'];
+const LEGACY_GAMES: GameId[] = [
+  'ice-hockey',
+  'claw-machine',
+  'gift-rush',
+  'tap-duel',
+  'starlight-drop',
+];
 
 export const DEFAULT_EVENT_SETTINGS: EventSettings = {
   churchName: 'CCC JB Bilingual',

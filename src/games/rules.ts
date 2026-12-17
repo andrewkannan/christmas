@@ -23,13 +23,13 @@ export interface GameRules {
 }
 
 export const GAME_RULES: Record<ActiveGameId, GameRules> = {
-  'ice-hockey': {
-    lives: null,
+  'gift-breaker': {
+    lives: 3,
     moves: null,
-    timeLimitSec: 45,
-    maxPointsPerSec: 25,
-    maxScore: 450,
-    controlHint: 'Drag striker on your ice · smash the puck upward into their goal!',
+    timeLimitSec: 60,
+    maxPointsPerSec: 16,
+    maxScore: 950,
+    controlHint: 'Drag paddle left & right · smash gift bricks & catch power-ups!',
   },
   'santa-dash': {
     lives: 3,
