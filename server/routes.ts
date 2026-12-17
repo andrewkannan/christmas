@@ -21,6 +21,7 @@ import { buildSgIcsContent } from '../src/invite/singaporeInvite.ts';
 
 const GameIdEnum = z.enum([
   'gift-breaker',
+  'present-drop',
   'ice-hockey',
   'claw-machine',
   'santa-dash',
@@ -181,7 +182,7 @@ const PatchTeamUserSchema = z.object({
 const ActiveGameIdEnum = z.enum([
   'gift-breaker',
   'santa-dash',
-  'gift-tetris',
+  'present-drop',
   'gift-slash',
   'candy-match',
 ]);

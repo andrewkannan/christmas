@@ -39,13 +39,13 @@ export const GAME_RULES: Record<ActiveGameId, GameRules> = {
     maxScore: 600,
     controlHint: 'Swipe or tap left / right · dodge the barriers',
   },
-  'gift-tetris': {
+  'present-drop': {
     lives: 3,
     moves: null,
-    timeLimitSec: 90,
-    maxPointsPerSec: 20,
-    maxScore: 1500,
-    controlHint: 'Drag to move · tap to rotate · swipe down to drop',
+    timeLimitSec: 60,
+    maxPointsPerSec: 80,
+    maxScore: 4500,
+    controlHint: 'Tap anywhere to drop · land Perfect stacks for huge combos!',
   },
   'gift-slash': {
     lives: 3,

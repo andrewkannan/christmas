@@ -284,7 +284,7 @@ export function QrBoardMaker({
             />
           )}
           <p style={{ margin: '0.75rem 0 0', fontWeight: 800, fontSize: '0.95rem' }}>
-            Starlight Hockey (2P Versus) · Santa Dash · Block Stack · Berry Slash · Candy Match
+            Santa Dash · Present Drop · Berry Slash · Candy Match · Gift Breaker
           </p>
         </div>
         <div

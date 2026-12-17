@@ -4,6 +4,7 @@ export type MusicScene =
   | 'gift-breaker'
   | 'ice-hockey'
   | 'santa-dash'
+  | 'present-drop'
   | 'gift-tetris'
   | 'gift-slash'
   | 'candy-match'
@@ -122,7 +123,36 @@ const TRACKS: Record<Exclude<MusicScene, 'none'>, StepTrack> = {
     bassGain: 0.036,
   },
 
-  // Block Stack: "Dance of the Sugar Plum Fairy" Festive Puzzle Groove
+  // Present Drop: Upbeat "Dance of the Sugar Plum Fairy" Tower-Stacker Groove
+  'present-drop': {
+    bpm: 142,
+    melody: [
+      0, 0, 79, 76, 79, 0, 78, 0,
+      75, 0, 76, 0, 74, 74, 74, 0,
+      73, 73, 73, 0, 72, 72, 72, 0,
+      71, 76, 72, 79, 78, 0, 0, 0,
+      0, 0, 81, 78, 81, 0, 79, 0,
+      76, 0, 78, 0, 76, 79, 76, 0,
+      74, 78, 74, 0, 72, 76, 72, 0,
+      71, 74, 79, 78, 76, 0, 0, 0,
+    ],
+    bass: [
+      52, 0, 59, 0, 52, 0, 59, 0,
+      51, 0, 59, 0, 52, 0, 59, 0,
+      49, 0, 57, 0, 48, 0, 57, 0,
+      47, 0, 52, 0, 47, 0, 59, 0,
+      52, 0, 60, 0, 52, 0, 59, 0,
+      52, 0, 57, 0, 52, 0, 59, 0,
+      50, 0, 57, 0, 48, 0, 54, 0,
+      47, 0, 55, 0, 52, 0, 0, 0,
+    ],
+    sleigh: [1, 0, 1, 0, 1, 0, 0, 0],
+    leadWave: 'triangle',
+    leadGain: 0.052,
+    bassGain: 0.035,
+  },
+
+  // Block Stack (Legacy): "Dance of the Sugar Plum Fairy" Festive Puzzle Groove
   'gift-tetris': {
     bpm: 138,
     melody: [

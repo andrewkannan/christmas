@@ -137,11 +137,12 @@ import type {
 const ACTIVE_GAMES: ActiveGameId[] = [
   'gift-breaker',
   'santa-dash',
-  'gift-tetris',
+  'present-drop',
   'gift-slash',
   'candy-match',
 ];
 const LEGACY_GAMES: GameId[] = [
+  'gift-tetris',
   'ice-hockey',
   'claw-machine',
   'gift-rush',

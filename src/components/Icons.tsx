@@ -268,7 +268,7 @@ export function GameEmblem({
   gameId,
   size = 34,
 }: {
-  gameId: ActiveGameId | 'ice-hockey';
+  gameId: ActiveGameId | 'ice-hockey' | 'gift-tetris';
   size?: number;
 }) {
   switch (gameId) {
@@ -323,6 +323,22 @@ export function GameEmblem({
           />
           <line x1="15" y1="24" x2="15" y2="29.5" stroke="#fde047" strokeWidth="2.2" />
           <line x1="26" y1="24" x2="26" y2="29.5" stroke="#fde047" strokeWidth="2.2" />
+        </svg>
+      );
+    case 'present-drop':
+      return (
+        <svg viewBox="0 0 40 40" width={size} height={size} aria-hidden="true" fill="none">
+          {/* Stacked Christmas Gift Tower */}
+          <rect x="7" y="25.5" width="26" height="7.5" rx="2.2" fill="#ffffff" />
+          <rect x="18.2" y="25.5" width="3.6" height="7.5" fill="#d97706" />
+          <rect x="10" y="16.5" width="20" height="7.5" rx="2.2" fill="#fef08a" />
+          <rect x="18.2" y="16.5" width="3.6" height="7.5" fill="#b45309" />
+          {/* Dropping Top Gift with Bow */}
+          <rect x="13" y="7.5" width="14" height="7" rx="2" fill="#ffffff" />
+          <rect x="18.4" y="7.5" width="3.2" height="7" fill="#d97706" />
+          <path d="M16.5 7.5C15.5 5 18 4.2 20 6.5C22 4.2 24.5 5 23.5 7.5" stroke="#fef08a" strokeWidth="1.8" strokeLinecap="round" />
+          {/* Sparkle */}
+          <path d="M33.5 8L34.5 10.6L37 11.6L34.5 12.6L33.5 15.2L32.5 12.6L30 11.6L32.5 10.6L33.5 8Z" fill="#fef08a" />
         </svg>
       );
     case 'gift-tetris':

@@ -37,7 +37,7 @@ import { ArcadeLobby } from './components/ArcadeLobby.tsx';
 import { GameShell } from './components/games/GameShell.tsx';
 import { GiftBreakerGame } from './components/games/GiftBreakerGame.tsx';
 import { SantaStreetDash } from './components/games/SantaStreetDash.tsx';
-import { ChristmasTetris } from './components/games/ChristmasTetris.tsx';
+import { PresentDropGame } from './components/games/PresentDropGame.tsx';
 import { FruitSlashGame } from './components/games/FruitSlashGame.tsx';
 import { CandyMatchGame } from './components/games/CandyMatchGame.tsx';
 import { ClaimForm } from './components/ClaimForm.tsx';
@@ -108,7 +108,7 @@ const ROUTE_TO_TRACKED_PATH: Partial<Record<RouteMode, TrackedPagePath>> = {
 const PLAYFIELDS: Record<ActiveGameId, ComponentType<PlayfieldProps>> = {
   'gift-breaker': GiftBreakerGame,
   'santa-dash': SantaStreetDash,
-  'gift-tetris': ChristmasTetris,
+  'present-drop': PresentDropGame,
   'gift-slash': FruitSlashGame,
   'candy-match': CandyMatchGame,
 };

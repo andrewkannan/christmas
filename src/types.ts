@@ -1,11 +1,12 @@
 export type ActiveGameId =
   | 'gift-breaker'
   | 'santa-dash'
-  | 'gift-tetris'
+  | 'present-drop'
   | 'gift-slash'
   | 'candy-match';
 
 export type LegacyGameId =
+  | 'gift-tetris'
   | 'ice-hockey'
   | 'claw-machine'
   | 'gift-rush'
@@ -37,12 +38,12 @@ export const ACTIVE_ARCADE_GAMES: readonly ArcadeGameMeta[] = [
     accentFg: '#ffffff',
   },
   {
-    id: 'gift-tetris',
-    title: 'Block Stack',
-    shortTag: 'Gift Tetris',
+    id: 'present-drop',
+    title: 'Present Drop',
+    shortTag: 'Tower Stacker',
     durationLabel: '3 lives',
-    controlHint: 'Tap Rotate · Drop Rows',
-    emoji: '🧱',
+    controlHint: 'Tap to Drop · Stack High for Perfect Combos',
+    emoji: '🎄',
     accentBg: 'linear-gradient(135deg, #d97706, #b45309)',
     accentFg: '#ffffff',
   },
@@ -83,6 +84,7 @@ export const GAME_LABELS_MAP: Record<string, string> = {
   'ice-hockey': '🏒 Starlight Hockey',
   'claw-machine': '🧸 Claw Grab',
   'santa-dash': '🛷 Santa Dash',
+  'present-drop': '🎄 Present Drop',
   'gift-tetris': '🧱 Block Stack',
   'gift-slash': '⚔️ Berry Slash',
   'candy-match': '🍬 Candy Match',
