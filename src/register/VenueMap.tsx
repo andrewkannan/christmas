@@ -14,6 +14,15 @@ import {
   VENUE_ENTRANCE_LNG_LAT,
   VENUE_FOOTPRINT,
 } from '../invite/kingOfGloryInvite.ts';
+import {
+  SG_ARRIVAL_TOUR,
+  SG_MRT_EXIT_LNG_LAT,
+  SG_NEARBY_LANDMARKS,
+  SG_VENUE_CENTER,
+  SG_VENUE_FOOTPRINT,
+  SG_WALK_ROUTE,
+  SINGAPORE_INVITE,
+} from '../invite/singaporeInvite.ts';
 import { ArrowRightIcon, MapPinIcon } from '../components/Icons.tsx';
 
 /** Free, key-less vector tiles (OpenFreeMap · OpenMapTiles · OpenStreetMap data). */
@@ -30,6 +39,7 @@ const FALLBACK_TOWER_HEIGHT_M = 60;
 const LIFT_FLOORS = ['L4', 'L5', 'L6', 'L7', 'L8'] as const;
 
 type MapLang = 'en' | 'ta';
+type MapCampus = 'jb' | 'sg';
 
 const TA_STOP_COPY: Record<
   (typeof ARRIVAL_TOUR)[number]['id'],
@@ -87,28 +97,35 @@ function haversineKm(a: [number, number], b: [number, number]): number {
 }
 
 /** Scale the building polygon around its centroid so 3D extrusions wrap cleanly without z-fighting. */
-function buildScaledFootprintRing(scale: number): Array<[number, number]> {
-  const pts = VENUE_FOOTPRINT.slice(0, -1);
+function buildScaledFootprintRing(
+  footprint: ReadonlyArray<[number, number]>,
+  scale: number
+): Array<[number, number]> {
+  const pts = footprint.slice(0, -1);
   const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
   const cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
-  return VENUE_FOOTPRINT.map(([x, y]) => [cx + (x - cx) * scale, cy + (y - cy) * scale]);
+  return footprint.map(([x, y]) => [cx + (x - cx) * scale, cy + (y - cy) * scale]);
 }
 
-function buildVenueGeoJson(): GeoJSONSourceSpecification['data'] {
-  const pts = VENUE_FOOTPRINT.slice(0, -1);
+function buildVenueGeoJson(
+  footprint: ReadonlyArray<[number, number]>
+): GeoJSONSourceSpecification['data'] {
+  const pts = footprint.slice(0, -1);
   const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
   const cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
   return {
     type: 'FeatureCollection',
     features: [
-      { type: 'Feature', properties: { role: 'tower' }, geometry: { type: 'Polygon', coordinates: [buildScaledFootprintRing(1.04)] } },
-      { type: 'Feature', properties: { role: 'slice' }, geometry: { type: 'Polygon', coordinates: [buildScaledFootprintRing(1.09)] } },
+      { type: 'Feature', properties: { role: 'tower' }, geometry: { type: 'Polygon', coordinates: [buildScaledFootprintRing(footprint, 1.04)] } },
+      { type: 'Feature', properties: { role: 'slice' }, geometry: { type: 'Polygon', coordinates: [buildScaledFootprintRing(footprint, 1.09)] } },
       { type: 'Feature', properties: { role: 'glow' }, geometry: { type: 'Point', coordinates: [cx, cy] } },
     ],
   };
 }
 
-function buildDriveRouteGeoJson(): GeoJSONSourceSpecification['data'] {
+function buildDriveRouteGeoJson(
+  route: ReadonlyArray<[number, number]>
+): GeoJSONSourceSpecification['data'] {
   return {
     type: 'FeatureCollection',
     features: [
@@ -117,7 +134,7 @@ function buildDriveRouteGeoJson(): GeoJSONSourceSpecification['data'] {
         properties: {},
         geometry: {
           type: 'LineString',
-          coordinates: VENUE_DRIVE_ROUTE.map(([lng, lat]) => [lng, lat]),
+          coordinates: route.map(([lng, lat]) => [lng, lat]),
         },
       },
     ],
@@ -162,36 +179,50 @@ function el(tag: string, className: string, text?: string): HTMLElement {
   return node;
 }
 
-function buildVenuePin(): HTMLElement {
+function buildVenuePin(campus: MapCampus): HTMLElement {
   const root = el('div', 'rg-pin');
   root.setAttribute('aria-hidden', 'true');
   const dot = el('span', 'rg-pin__dot', '★');
   const label = el('span', 'rg-pin__label');
-  label.append(
-    el('strong', '', KING_OF_GLORY_INVITE.venue.building),
-    el('span', '', `${KING_OF_GLORY_INVITE.venue.floor} · ${KING_OF_GLORY_INVITE.venue.room}`),
-    el('em', '', `${KING_OF_GLORY_INVITE.shortDateLabel} · ${KING_OF_GLORY_INVITE.timeLabel}`)
-  );
+  if (campus === 'sg') {
+    label.append(
+      el('strong', '', SINGAPORE_INVITE.venue.building),
+      el('span', '', `12 Arumugam Rd · ${SINGAPORE_INVITE.venue.unit}`),
+      el('em', '', `${SINGAPORE_INVITE.shortDateLabel} · ${SINGAPORE_INVITE.timeLabel}`)
+    );
+  } else {
+    label.append(
+      el('strong', '', KING_OF_GLORY_INVITE.venue.building),
+      el('span', '', `${KING_OF_GLORY_INVITE.venue.floor} · ${KING_OF_GLORY_INVITE.venue.room}`),
+      el('em', '', `${KING_OF_GLORY_INVITE.shortDateLabel} · ${KING_OF_GLORY_INVITE.timeLabel}`)
+    );
+  }
   root.append(dot, label);
   return root;
 }
 
-function buildEntrancePin(): HTMLElement {
+function buildEntrancePin(campus: MapCampus): HTMLElement {
   const root = el('div', 'rg-entrance-pin');
   root.setAttribute('aria-hidden', 'true');
   const badge = el('span', 'rg-entrance-pin__badge');
-  badge.append(el('span', 'rg-entrance-pin__arrow', '↪'), el('span', '', 'Drive In · Car Park'));
+  if (campus === 'sg') {
+    badge.append(el('span', 'rg-entrance-pin__arrow', '🚇'), el('span', '', 'MacPherson MRT · Exit B'));
+  } else {
+    badge.append(el('span', 'rg-entrance-pin__arrow', '↪'), el('span', '', 'Drive In · Car Park'));
+  }
   const pulse = el('span', 'rg-entrance-pin__dot');
   root.append(badge, pulse);
   return root;
 }
 
-function buildCarMarker(): HTMLElement {
+function buildCarMarker(campus: MapCampus): HTMLElement {
   const root = el('div', 'rg-car-marker');
   root.setAttribute('aria-hidden', 'true');
   const pill = el('span', 'rg-car-marker__dot');
   pill.innerHTML =
-    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14v-5l-2-5H7l-2 5v5Z"/><circle cx="7.5" cy="17" r="1.5"/><circle cx="16.5" cy="17" r="1.5"/></svg>';
+    campus === 'sg'
+      ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2"/><path d="m10 22 2-7 3 3v4"/><path d="m9 11 3-2 3 2 2 2"/><path d="m9 14-2 5"/></svg>'
+      : '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14v-5l-2-5H7l-2 5v5Z"/><circle cx="7.5" cy="17" r="1.5"/><circle cx="16.5" cy="17" r="1.5"/></svg>';
   root.append(pill);
   return root;
 }
@@ -209,7 +240,7 @@ function computeFloorBandHeights(towerH: number) {
 function applyStepVisuals(map: MapLibreMap, stopId: string | undefined) {
   const isParking = stopId === 'parking';
   const isLevel8 = stopId === 'level8';
-  const isDriving = stopId === 'area' || stopId === 'drive-in';
+  const isDriving = stopId === 'area' || stopId === 'drive-in' || stopId === 'mrt' || stopId === 'walk';
 
   if (map.getLayer('rg-drive-casing')) {
     const routeAlpha = isDriving ? 0.92 : 0.32;
@@ -220,7 +251,7 @@ function applyStepVisuals(map: MapLibreMap, stopId: string | undefined) {
 
   if (map.getLayer('rg-venue-glow')) {
     map.setPaintProperty('rg-venue-glow', 'circle-color', isParking ? EMERALD : GOLD);
-    map.setPaintProperty('rg-venue-glow', 'circle-opacity', isParking || isLevel8 ? 0.55 : 0.42);
+    map.setPaintProperty('rg-venue-glow', 'circle-opacity', isParking || isLevel8 || stopId === 'arrive' ? 0.55 : 0.42);
   }
 
   if (map.getLayer('rg-venue-tower')) {
@@ -244,8 +275,18 @@ function applyStepVisuals(map: MapLibreMap, stopId: string | undefined) {
   }
 }
 
-export function VenueMap({ lang = 'en' }: { lang?: MapLang } = {}) {
-  const isTa = lang === 'ta';
+export function VenueMap({ lang = 'en', campus = 'jb' }: { lang?: MapLang; campus?: MapCampus } = {}) {
+  const isSg = campus === 'sg';
+  const isTa = !isSg && lang === 'ta';
+  const tour = isSg ? SG_ARRIVAL_TOUR : ARRIVAL_TOUR;
+  const venueLngLat = isSg ? SG_VENUE_CENTER : VENUE_LNG_LAT;
+  const venueFootprint = isSg ? SG_VENUE_FOOTPRINT : VENUE_FOOTPRINT;
+  const routeLine = isSg ? SG_WALK_ROUTE : VENUE_DRIVE_ROUTE;
+  const entranceLngLat = isSg ? SG_MRT_EXIT_LNG_LAT : VENUE_ENTRANCE_LNG_LAT;
+  const landmarks = isSg ? SG_NEARBY_LANDMARKS : NEARBY_LANDMARKS;
+  const buildingName = isSg ? SINGAPORE_INVITE.venue.building : KING_OF_GLORY_INVITE.venue.building;
+  const fallbackTowerH = isSg ? 28 : FALLBACK_TOWER_HEIGHT_M;
+
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const libRef = useRef<typeof import('maplibre-gl') | null>(null);
@@ -266,6 +307,8 @@ export function VenueMap({ lang = 'en' }: { lang?: MapLang } = {}) {
   useEffect(() => {
     let cancelled = false;
     let map: MapLibreMap | null = null;
+    setStatus('loading');
+    setActive(0);
 
     (async () => {
       try {
@@ -274,7 +317,7 @@ export function VenueMap({ lang = 'en' }: { lang?: MapLang } = {}) {
         libRef.current = lib;
         lib.setWorkerUrl(maplibreWorkerUrl);
 
-        const startStop = ARRIVAL_TOUR[0];
+        const startStop = tour[0];
         map = new lib.Map({
           container: containerRef.current,
           style: MAP_STYLE_URL,
@@ -287,33 +330,33 @@ export function VenueMap({ lang = 'en' }: { lang?: MapLang } = {}) {
         mapRef.current = map;
         map.addControl(new lib.NavigationControl({ visualizePitch: true }), 'top-right');
 
-        for (const lm of NEARBY_LANDMARKS) {
+        for (const lm of landmarks) {
           const tag = el('div', 'rg-landmark');
           tag.setAttribute('aria-hidden', 'true');
           tag.append(el('span', 'rg-landmark__dot'), el('span', 'rg-landmark__name', lm.name));
           new lib.Marker({ element: tag, anchor: 'left', offset: [-6, 0] }).setLngLat([lm.lng, lm.lat]).addTo(map);
         }
 
-        const venuePinEl = buildVenuePin();
+        const venuePinEl = buildVenuePin(campus);
         venuePinElRef.current = venuePinEl;
         new lib.Marker({ element: venuePinEl, anchor: 'top', offset: [0, -24] })
-          .setLngLat(VENUE_LNG_LAT)
+          .setLngLat(venueLngLat)
           .addTo(map);
 
-        const entranceEl = buildEntrancePin();
+        const entranceEl = buildEntrancePin(campus);
         entranceElRef.current = entranceEl;
         new lib.Marker({ element: entranceEl, anchor: 'bottom', offset: [0, -4] })
-          .setLngLat(VENUE_ENTRANCE_LNG_LAT)
+          .setLngLat(entranceLngLat)
           .addTo(map);
 
-        const carEl = buildCarMarker();
+        const carEl = buildCarMarker(campus);
         carElRef.current = carEl;
         carMarkerRef.current = new lib.Marker({ element: carEl, anchor: 'center' })
-          .setLngLat(samplePolyline(VENUE_DRIVE_ROUTE, 0.35))
+          .setLngLat(samplePolyline(routeLine, 0.35))
           .addTo(map);
 
         let loaded = false;
-        let towerHeight = FALLBACK_TOWER_HEIGHT_M;
+        let towerHeight = fallbackTowerH;
         // Registering an error listener also stops MapLibre logging tile hiccups to the console.
         map.on('error', () => {
           if (!loaded && !cancelled) setStatus('error');
@@ -329,7 +372,7 @@ export function VenueMap({ lang = 'en' }: { lang?: MapLang } = {}) {
                 !l.id.startsWith('rg-venue-')
             );
           if (!baseLayer) return;
-          const hit = map.queryRenderedFeatures(map.project(VENUE_LNG_LAT), { layers: [baseLayer.id] })[0];
+          const hit = map.queryRenderedFeatures(map.project(venueLngLat), { layers: [baseLayer.id] })[0];
           const h = Number(hit?.properties?.render_height);
           if (Number.isFinite(h) && h > 10 && Math.abs(h - towerHeight) > 1) {
             towerHeight = h;
@@ -351,8 +394,8 @@ export function VenueMap({ lang = 'en' }: { lang?: MapLang } = {}) {
             if (layer.type === 'background') map.setPaintProperty(layer.id, 'background-color', PAPER_BACKGROUND);
           }
 
-          // Driving route along Jalan Dato Abdullah Tahir into Menara Zurich driveway.
-          map.addSource('rg-drive-route', { type: 'geojson', data: buildDriveRouteGeoJson() });
+          // Approach route (driving into Menara Zurich or 200 m walk from MacPherson MRT Exit B).
+          map.addSource('rg-drive-route', { type: 'geojson', data: buildDriveRouteGeoJson(routeLine) });
           map.addLayer({
             id: 'rg-drive-casing',
             type: 'line',
@@ -388,9 +431,9 @@ export function VenueMap({ lang = 'en' }: { lang?: MapLang } = {}) {
             },
           });
 
-          // 3D Menara Zurich tower + stacked cutaway floor bands (L1–L3, L4+ Parking, Level 8).
-          const bands = computeFloorBandHeights(FALLBACK_TOWER_HEIGHT_M);
-          map.addSource('rg-venue', { type: 'geojson', data: buildVenueGeoJson() });
+          // 3D venue building + stacked cutaway floor bands.
+          const bands = computeFloorBandHeights(fallbackTowerH);
+          map.addSource('rg-venue', { type: 'geojson', data: buildVenueGeoJson(venueFootprint) });
           map.addLayer({
             id: 'rg-venue-glow',
             type: 'circle',
@@ -457,7 +500,7 @@ export function VenueMap({ lang = 'en' }: { lang?: MapLang } = {}) {
             },
           });
 
-          applyStepVisuals(map, ARRIVAL_TOUR[activeRef.current]?.id);
+          applyStepVisuals(map, tour[activeRef.current]?.id);
           map.on('idle', syncTowerHeight);
           setStatus('ready');
         });
@@ -477,14 +520,14 @@ export function VenueMap({ lang = 'en' }: { lang?: MapLang } = {}) {
       mapRef.current = null;
       map?.remove();
     };
-  }, []);
+  }, [campus]);
 
-  // Sync 3D building cutaways, markers, and animated car along Jalan Dato Abdullah Tahir per active stop.
+  // Sync 3D building cutaways, markers, and animated route marker per active stop.
   useEffect(() => {
-    const stopId = active >= 0 ? ARRIVAL_TOUR[active]?.id : undefined;
-    const isDriving = stopId === 'area' || stopId === 'drive-in';
-    const isDriveIn = stopId === 'drive-in';
-    const isCompactPin = stopId === 'drive-in' || stopId === 'parking' || stopId === 'level8';
+    const stopId = active >= 0 ? tour[active]?.id : undefined;
+    const isDriving = stopId === 'area' || stopId === 'drive-in' || stopId === 'mrt' || stopId === 'walk';
+    const isDriveIn = stopId === 'drive-in' || stopId === 'mrt';
+    const isCompactPin = stopId === 'drive-in' || stopId === 'parking' || stopId === 'level8' || stopId === 'mrt';
 
     if (mapRef.current && status === 'ready') {
       applyStepVisuals(mapRef.current, stopId);
@@ -506,31 +549,31 @@ export function VenueMap({ lang = 'en' }: { lang?: MapLang } = {}) {
     const rangeEnd = 1.0;
 
     if (prefersReducedMotion()) {
-      carMarkerRef.current.setLngLat(samplePolyline(VENUE_DRIVE_ROUTE, stopId === 'drive-in' ? 0.85 : 0.45));
+      carMarkerRef.current.setLngLat(samplePolyline(routeLine, stopId === 'drive-in' ? 0.85 : 0.45));
       return;
     }
 
     let rafId = 0;
-    const durationMs = stopId === 'drive-in' ? 3200 : 5200;
+    const durationMs = stopId === 'drive-in' || stopId === 'walk' ? 3200 : 5200;
     const startTime = performance.now();
 
     const tick = (now: number) => {
       const elapsed = (now - startTime) % (durationMs + 700);
       const raw = Math.min(1, elapsed / durationMs);
-      // Smooth ease-in-out so the car glides naturally into the driveway.
+      // Smooth ease-in-out so the marker glides naturally along the route.
       const eased = raw < 0.5 ? 2 * raw * raw : 1 - Math.pow(-2 * raw + 2, 2) / 2;
       const t = rangeStart + (rangeEnd - rangeStart) * eased;
-      carMarkerRef.current?.setLngLat(samplePolyline(VENUE_DRIVE_ROUTE, t));
+      carMarkerRef.current?.setLngLat(samplePolyline(routeLine, t));
       rafId = window.requestAnimationFrame(tick);
     };
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [active, status]);
+  }, [active, status, campus]);
 
-  // Animate the Car Park Lift floor tracker when Step 4 (Level 8) is active.
+  // Animate the Car Park Lift floor tracker when Step 4 (Level 8) is active (JB only).
   useEffect(() => {
-    const stopId = active >= 0 ? ARRIVAL_TOUR[active]?.id : undefined;
+    const stopId = active >= 0 ? tour[active]?.id : undefined;
     if (stopId !== 'level8') return;
     if (prefersReducedMotion()) {
       setLiftFloorIdx(LIFT_FLOORS.length - 1);
@@ -545,22 +588,25 @@ export function VenueMap({ lang = 'en' }: { lang?: MapLang } = {}) {
     }, 650);
 
     return () => window.clearInterval(timer);
-  }, [active]);
+  }, [active, campus]);
 
-  const goToStop = useCallback((index: number) => {
-    const stop = ARRIVAL_TOUR[index];
-    if (!stop) return;
-    setActive(index);
-    const map = mapRef.current;
-    if (!map) return;
+  const goToStop = useCallback(
+    (index: number) => {
+      const stop = tour[index];
+      if (!stop) return;
+      setActive(index);
+      const map = mapRef.current;
+      if (!map) return;
 
-    map.stop();
-    if (prefersReducedMotion()) {
-      map.jumpTo({ ...stop.camera });
-    } else {
-      map.flyTo({ ...stop.camera, duration: 1650, curve: 1.25, essential: true });
-    }
-  }, []);
+      map.stop();
+      if (prefersReducedMotion()) {
+        map.jumpTo({ ...stop.camera });
+      } else {
+        map.flyTo({ ...stop.camera, duration: 1650, curve: 1.25, essential: true });
+      }
+    },
+    [tour]
+  );
 
   const showMyLocation = useCallback(() => {
     if (!('geolocation' in navigator)) {
@@ -581,7 +627,7 @@ export function VenueMap({ lang = 'en' }: { lang?: MapLang } = {}) {
           }
           userMarkerRef.current.setLngLat(user).addTo(map);
           map.stop();
-          map.fitBounds(new lib.LngLatBounds(user, user).extend(VENUE_LNG_LAT), {
+          map.fitBounds(new lib.LngLatBounds(user, user).extend(venueLngLat), {
             padding: { top: 90, bottom: 120, left: 60, right: 60 },
             maxZoom: 15.5,
             pitch: 35,
@@ -590,7 +636,7 @@ export function VenueMap({ lang = 'en' }: { lang?: MapLang } = {}) {
           });
         }
         setActive(-1);
-        setLocate({ kind: 'shown', distanceKm: haversineKm(user, VENUE_LNG_LAT) });
+        setLocate({ kind: 'shown', distanceKm: haversineKm(user, venueLngLat) });
       },
       (err) => {
         setLocate({
@@ -603,11 +649,15 @@ export function VenueMap({ lang = 'en' }: { lang?: MapLang } = {}) {
       },
       { enableHighAccuracy: true, timeout: 12_000, maximumAge: 60_000 }
     );
-  }, []);
+  }, [venueLngLat]);
 
-  const activeStop = active >= 0 ? ARRIVAL_TOUR[active] : undefined;
-  const activeCopy = activeStop ? (isTa ? TA_STOP_COPY[activeStop.id] : activeStop) : undefined;
-  const nextIndex = active >= 0 && active < ARRIVAL_TOUR.length - 1 ? active + 1 : 0;
+  const activeStop = active >= 0 ? tour[active] : undefined;
+  const activeCopy = activeStop
+    ? isTa && activeStop.id in TA_STOP_COPY
+      ? TA_STOP_COPY[activeStop.id as keyof typeof TA_STOP_COPY]
+      : activeStop
+    : undefined;
+  const nextIndex = active >= 0 && active < tour.length - 1 ? active + 1 : 0;
 
   return (
     <div className="rg-tour-layout">
@@ -617,7 +667,11 @@ export function VenueMap({ lang = 'en' }: { lang?: MapLang } = {}) {
             ref={containerRef}
             className="rg-map"
             role="region"
-            aria-label={`Interactive 3D map of ${KING_OF_GLORY_INVITE.venue.building}, Jalan Dato Abdullah Tahir, Johor Bahru`}
+            aria-label={
+              isSg
+                ? `Interactive 3D map of ${SINGAPORE_INVITE.venue.building}, 12 Arumugam Road, Singapore 409958`
+                : `Interactive 3D map of ${KING_OF_GLORY_INVITE.venue.building}, Jalan Dato Abdullah Tahir, Johor Bahru`
+            }
           />
 
           {status === 'ready' && (
@@ -626,12 +680,12 @@ export function VenueMap({ lang = 'en' }: { lang?: MapLang } = {}) {
                 {activeStop && activeCopy ? (
                   <>
                     <span className="rg-map-hud__count">
-                      {isTa ? `நிறுத்தம் ${active + 1} / ${ARRIVAL_TOUR.length}` : `Stop ${active + 1} of ${ARRIVAL_TOUR.length}`}
+                      {isTa ? `நிறுத்தம் ${active + 1} / ${tour.length}` : `Stop ${active + 1} of ${tour.length}`}
                     </span>
                     <strong>{activeCopy.label}</strong>
                   </>
                 ) : (
-                  <strong>{isTa ? 'நீங்கள் → Menara Zurich' : 'You → Menara Zurich'}</strong>
+                  <strong>{isTa ? `நீங்கள் → ${buildingName}` : `You → ${buildingName}`}</strong>
                 )}
               </span>
               <button type="button" className="rg-map-hud__next" onClick={() => goToStop(nextIndex)}>
@@ -716,8 +770,8 @@ export function VenueMap({ lang = 'en' }: { lang?: MapLang } = {}) {
               <strong>{isTa ? 'தற்போது வரைபடத்தை ஏற்ற முடியவில்லை' : 'The map can’t load right now'}</strong>
               <span>
                 {isTa
-                  ? 'மேலே உள்ள Google Maps மற்றும் Waze இணைப்புகள் உங்களை நேராக Menara Zurich-க்கு அழைத்துச் செல்லும்.'
-                  : 'Google Maps and Waze above will still take you straight to Menara Zurich.'}
+                  ? `மேலே உள்ள Google Maps மற்றும் Waze இணைப்புகள் உங்களை நேராக ${buildingName}-க்கு அழைத்துச் செல்லும்.`
+                  : `Google Maps and Waze above will still take you straight to ${buildingName}.`}
               </span>
             </div>
           )}
@@ -765,8 +819,11 @@ export function VenueMap({ lang = 'en' }: { lang?: MapLang } = {}) {
       </div>
 
       <ol className="rg-tour" role="list" aria-label={isTa ? 'வருகையின் 4 படிகள்' : 'Your arrival tour'}>
-        {ARRIVAL_TOUR.map((stop, i) => {
-          const stopCopy = isTa ? TA_STOP_COPY[stop.id] : stop;
+        {tour.map((stop, i) => {
+          const stopCopy =
+            isTa && stop.id in TA_STOP_COPY
+              ? TA_STOP_COPY[stop.id as keyof typeof TA_STOP_COPY]
+              : stop;
           return (
             <li key={stop.id}>
               <button

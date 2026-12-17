@@ -12,6 +12,12 @@ import {
   VENUE_FULL_LABEL,
   VENUE_NAV_LINKS,
 } from '../invite/kingOfGloryInvite.ts';
+import {
+  SINGAPORE_INVITE,
+  SG_VENUE_ADDRESS_LABEL,
+  SG_VENUE_FULL_LABEL,
+  SG_VENUE_NAV_LINKS,
+} from '../invite/singaporeInvite.ts';
 import { fetchLeaderboards, markGiftClaimedPublic } from '../lib/api.ts';
 import { savePassLocally, trackArcadeEvent } from '../lib/playerSession.ts';
 import { renderPersonalizedETicketBlob } from '../lib/ticketCanvas.ts';
@@ -78,6 +84,7 @@ interface WinnerPassProps {
   justUnlocked?: boolean;
   settings: EventSettings;
   googleCalendarUrl: string;
+  campus?: 'jb' | 'sg';
   onPassUpdated: (next: PublicClaimResult) => void;
   onSelectGame: (game: ActiveGameId) => void;
   onKeepPlayingSamePlayer: () => void;
@@ -208,11 +215,13 @@ export function WinnerPass({
   justUnlocked = false,
   settings,
   googleCalendarUrl,
+  campus = 'jb',
   onPassUpdated,
   onSelectGame,
   onKeepPlayingSamePlayer,
   onStartFreshFriend,
 }: WinnerPassProps) {
+  const isSg = campus === 'sg';
   const [giftClaimed, setGiftClaimed] = useState(claim.giftClaimed);
   const [markingClaim, setMarkingClaim] = useState(false);
   const [savingPass, setSavingPass] = useState(false);
@@ -253,8 +262,14 @@ export function WinnerPass({
   }, [settings.giftDescription]);
 
   const { googleMapsHref, wazeHref } = useMemo(
-    () => resolveDirectionsUrls(settings),
-    [settings]
+    () =>
+      isSg
+        ? {
+            googleMapsHref: SG_VENUE_NAV_LINKS.googleMaps,
+            wazeHref: SG_VENUE_NAV_LINKS.waze,
+          }
+        : resolveDirectionsUrls(settings),
+    [isSg, settings]
   );
 
   const { dateText, timeText } = useMemo(
@@ -263,16 +278,18 @@ export function WinnerPass({
   );
 
   const displayVenueName = useMemo(() => {
+    if (isSg) return SG_VENUE_FULL_LABEL;
     const raw = (settings.venueName || '').trim();
     if (!raw || /Starlight Atrium/i.test(raw)) return VENUE_FULL_LABEL;
     return raw;
-  }, [settings.venueName]);
+  }, [isSg, settings.venueName]);
 
   const displayVenueAddress = useMemo(() => {
+    if (isSg) return `${SG_VENUE_ADDRESS_LABEL} · Nearest MRT: ${SINGAPORE_INVITE.venue.nearestMrt}`;
     const raw = (settings.venueAddress || '').trim();
     if (!raw || /Central Walk/i.test(raw)) return VENUE_ADDRESS_LABEL;
     return raw;
-  }, [settings.venueAddress]);
+  }, [isSg, settings.venueAddress]);
 
   const countdown = useMemo(
     () =>
@@ -315,8 +332,11 @@ export function WinnerPass({
   const friendChallengeShareUrl = useMemo(() => {
     const firstName = claim.name.trim().split(/\s+/)[0] || 'Friend';
     const target = bestGameSummary.topScore >= 5 ? bestGameSummary.topScore : 18;
-    const challengeLink = `${window.location.origin}/?friend=${encodeURIComponent(firstName)}&target=${target}`;
+    const basePath = isSg ? '/sggame' : '/';
+    const challengeLink = `${window.location.origin}${basePath}?friend=${encodeURIComponent(firstName)}&target=${target}`;
     const readableDate = formatReadableDate(settings.eventDateIso);
+    const inviteTitle = isSg ? SINGAPORE_INVITE.title : KING_OF_GLORY_INVITE.title;
+    const inviteTagline = isSg ? SINGAPORE_INVITE.tagline : KING_OF_GLORY_INVITE.tagline;
 
     const shareText =
       bestGameSummary.topScore > 0
@@ -325,16 +345,16 @@ export function WinnerPass({
               ? ` (Rank #${bestGameSummary.topRank} 🏆)`
               : ''
           } on *${bestGameSummary.topGame.title}*?\n\n` +
-          `Play the Christmas Arcade, try to beat my record & unlock your free *${giftTitle}* + VIP Invitation to *${KING_OF_GLORY_INVITE.title}* (${KING_OF_GLORY_INVITE.tagline})!\n` +
+          `Play the Christmas Arcade, try to beat my record & unlock your free *${giftTitle}* + VIP Invitation to *${inviteTitle}* (${inviteTagline})!\n` +
           `📅 ${readableDate} · ${displayVenueName}\n\n` +
           `🎮 Tap to play & challenge me: ${challengeLink}`
         : `🎄 Come play the Christmas Arcade & beat my challenge!\n\n` +
-          `Play any game to win a free *${giftTitle}* + unlock your VIP Invitation to *${KING_OF_GLORY_INVITE.title}* (${KING_OF_GLORY_INVITE.tagline})!\n` +
+          `Play any game to win a free *${giftTitle}* + unlock your VIP Invitation to *${inviteTitle}* (${inviteTagline})!\n` +
           `📅 ${readableDate} · ${displayVenueName}\n\n` +
           `🎮 Tap to play now: ${challengeLink}`;
 
     return `https://wa.me/?text=${encodeURIComponent(shareText)}`;
-  }, [claim.name, bestGameSummary, giftTitle, settings.eventDateIso, displayVenueName]);
+  }, [claim.name, bestGameSummary, giftTitle, settings.eventDateIso, displayVenueName, isSg]);
 
   const emitAction = (
     eventType:
@@ -352,7 +372,8 @@ export function WinnerPass({
         isPostInteraction: true,
         volunteerName: claim.volunteerName,
       },
-      onPassUpdated
+      onPassUpdated,
+      campus
     );
   };
 
@@ -362,7 +383,7 @@ export function WinnerPass({
     try {
       const res = await markGiftClaimedPublic(claim.claimToken);
       setGiftClaimed(res.claim.giftClaimed);
-      savePassLocally(res.claim);
+      savePassLocally(res.claim, campus);
       onPassUpdated(res.claim);
     } catch {
       // Allow retry if offline
@@ -380,6 +401,7 @@ export function WinnerPass({
       const blob = await renderPersonalizedETicketBlob({
         guestName: claim.name,
         settings,
+        campus,
       });
       if (!blob) return;
 
@@ -541,7 +563,11 @@ export function WinnerPass({
           </div>
           <div className="wallet-pass__org">
             <img src="/favicon.svg" alt="" width="18" height="18" className="wallet-pass__org-icon" />
-            <span>{KING_OF_GLORY_INVITE.churchShortName} · {KING_OF_GLORY_INVITE.churchFullName}</span>
+            <span>
+              {isSg
+                ? `${SINGAPORE_INVITE.churchShortName} · ${SINGAPORE_INVITE.churchFullName}`
+                : `${KING_OF_GLORY_INVITE.churchShortName} · ${KING_OF_GLORY_INVITE.churchFullName}`}
+            </span>
           </div>
         </div>
 
@@ -603,7 +629,7 @@ export function WinnerPass({
 
                   <div className="vip-invitation__crest-row">
                     <span className="vip-invitation__badge">
-                      <span>{KING_OF_GLORY_INVITE.tagline}</span>
+                      <span>{isSg ? SINGAPORE_INVITE.tagline : KING_OF_GLORY_INVITE.tagline}</span>
                     </span>
                     <span className="vip-invitation__free-tag">Free Entry</span>
                   </div>
@@ -612,17 +638,28 @@ export function WinnerPass({
                     <InviteMangerCrownMark className="vip-invitation__manger" />
                   </div>
 
-                  <h2 className="vip-invitation__title">Come celebrate Christmas with us</h2>
+                  <h2 className="vip-invitation__title">
+                    {isSg ? SINGAPORE_INVITE.heroHeadline : 'Come celebrate Christmas with us'}
+                  </h2>
                   <p className="vip-invitation__subtitle">
-                    You’re warmly invited to a Christmas Celebration evening with us. Bring your loved ones — we’ll
-                    save a place for you!
+                    {isSg
+                      ? SINGAPORE_INVITE.heroLead
+                      : 'You’re warmly invited to a Christmas Celebration evening with us. Bring your loved ones — we’ll save a place for you!'}
                   </p>
 
                   <div className="vip-invitation__promise">
                     <SparkleIcon size={15} />
                     <span>
-                      Join our <strong>Celebration Service</strong> &amp; receive the{' '}
-                      <strong>Greatest Gift</strong> there.
+                      {isSg ? (
+                        <>
+                          “{SINGAPORE_INVITE.verse.text}” — <strong>{SINGAPORE_INVITE.verse.reference}</strong>
+                        </>
+                      ) : (
+                        <>
+                          Join our <strong>Celebration Service</strong> &amp; receive the{' '}
+                          <strong>Greatest Gift</strong> there.
+                        </>
+                      )}
                     </span>
                   </div>
 
@@ -634,7 +671,7 @@ export function WinnerPass({
                       </dt>
                       <dd>
                         <strong>{dateText}</strong>
-                        <span>Christmas Celebration</span>
+                        <span>{isSg ? 'Christmas Celebration Service' : 'Christmas Celebration'}</span>
                       </dd>
                     </div>
 
@@ -645,7 +682,10 @@ export function WinnerPass({
                       </dt>
                       <dd>
                         <strong>{timeText}</strong>
-                        <span>Please arrive by {KING_OF_GLORY_INVITE.arriveByLabel}</span>
+                        <span>
+                          Please arrive by{' '}
+                          {isSg ? SINGAPORE_INVITE.arriveByLabel : KING_OF_GLORY_INVITE.arriveByLabel}
+                        </span>
                       </dd>
                     </div>
 
@@ -683,6 +723,19 @@ export function WinnerPass({
                       <span>Open in Waze</span>
                     </a>
                   </div>
+
+                  {isSg && (
+                    <p
+                      style={{
+                        margin: '12px 0 0',
+                        fontSize: '0.78rem',
+                        color: 'rgba(255, 241, 212, 0.9)',
+                        textAlign: 'center',
+                      }}
+                    >
+                      Info: +65 8999 2682 (Daniel) · +65 9133 6046 (Sherrin)
+                    </p>
+                  )}
                 </article>
               </div>
             </div>
@@ -728,7 +781,13 @@ export function WinnerPass({
           {/* 1-CLICK CALENDAR (APPLE + ANDROID) & SAVE PASS */}
           <div className="pass-utility-row">
             <a
-              href={useAppleCalendar ? '/api/calendar.ics' : googleCalendarUrl}
+              href={
+                useAppleCalendar
+                  ? isSg
+                    ? '/api/calendar.ics?campus=sg'
+                    : '/api/calendar.ics'
+                  : googleCalendarUrl
+              }
               target={useAppleCalendar ? undefined : '_blank'}
               rel={useAppleCalendar ? undefined : 'noopener noreferrer'}
               onClick={() => emitAction(useAppleCalendar ? 'calendar_ics' : 'calendar_google')}
@@ -749,14 +808,17 @@ export function WinnerPass({
             </button>
           </div>
 
-          {/* INTERACTIVE 3D ARRIVAL ROUTE TO MENARA ZURICH */}
+          {/* INTERACTIVE 3D ARRIVAL ROUTE */}
           <div className="pass-route-card">
             <div className="pass-route-card__head">
               <div className="pass-route-card__copy">
-                <strong>Your way to {KING_OF_GLORY_INVITE.venue.building}</strong>
+                <strong>
+                  Your way to {isSg ? SINGAPORE_INVITE.venue.building : KING_OF_GLORY_INVITE.venue.building}
+                </strong>
                 <span>
-                  Step-by-step 3D map guide to {KING_OF_GLORY_INVITE.venue.floor},{' '}
-                  {KING_OF_GLORY_INVITE.venue.room}
+                  {isSg
+                    ? 'Step-by-step 3D map guide from MacPherson MRT (200 m) to #01-01A'
+                    : `Step-by-step 3D map guide to ${KING_OF_GLORY_INVITE.venue.floor}, ${KING_OF_GLORY_INVITE.venue.room}`}
                 </span>
               </div>
               <button
@@ -770,7 +832,7 @@ export function WinnerPass({
             </div>
             {showRouteMap && (
               <div className="pass-route-card__body">
-                <VenueMap />
+                <VenueMap campus={campus} />
               </div>
             )}
           </div>

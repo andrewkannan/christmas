@@ -1,10 +1,11 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   ACTIVE_ARCADE_GAMES,
   type EventSettings,
   type GameId,
   type PublicClaimResult,
 } from '../types.ts';
+import { SINGAPORE_INVITE } from '../invite/singaporeInvite.ts';
 import { submitWinnerLead } from '../lib/api.ts';
 import { getOrCreateVisitorId } from '../lib/playerSession.ts';
 import {
@@ -24,6 +25,7 @@ interface ClaimFormProps {
   targetScore: number;
   volunteerName: string;
   settings: EventSettings;
+  campus?: 'jb' | 'sg';
   onClaimed: (result: PublicClaimResult) => void;
   onReplay: () => void;
 }
@@ -55,17 +57,25 @@ export function ClaimForm({
   targetScore,
   volunteerName,
   settings,
+  campus = 'jb',
   onClaimed,
   onReplay,
 }: ClaimFormProps) {
+  const isSg = campus === 'sg';
   const uid = useId();
   const requestIdRef = useRef<string>(createClientRequestId());
 
   const [name, setName] = useState('');
-  const [countryCode, setCountryCode] = useState(settings.defaultCountryCode || '60');
+  const [countryCode, setCountryCode] = useState(
+    isSg ? '65' : settings.defaultCountryCode || '60'
+  );
   const [phone, setPhone] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setCountryCode(isSg ? '65' : settings.defaultCountryCode || '60');
+  }, [isSg, settings.defaultCountryCode]);
 
   const gameMeta = ACTIVE_ARCADE_GAMES.find((g) => g.id === gamePlayed);
   const trophyTier: 'gold' | 'silver' | 'bronze' =
@@ -98,6 +108,11 @@ export function ClaimForm({
 
     setSubmitting(true);
     try {
+      const effectiveVolunteer = isSg
+        ? volunteerName
+          ? `Singapore · ${volunteerName}`.slice(0, 40)
+          : 'Singapore'
+        : volunteerName;
       const { claim } = await submitWinnerLead({
         name,
         phone,
@@ -105,7 +120,7 @@ export function ClaimForm({
         gamePlayed,
         score,
         targetScore,
-        volunteerName,
+        volunteerName: effectiveVolunteer,
         clientRequestId: requestIdRef.current,
         visitorId: getOrCreateVisitorId(),
       });
@@ -163,9 +178,13 @@ export function ClaimForm({
             <div className="unlock-perk__copy">
               <strong>{settings.eventTitle} · VIP Invitation</strong>
               <span>
-                {projectedRank !== null
-                  ? `Lock Rank #${projectedRank} · Thu, 24 Dec 7:30 PM · ${settings.venueName}`
-                  : `Thu, 24 Dec 7:30 PM · ${settings.venueName} + 3D Route Guide`}
+                {isSg
+                  ? projectedRank !== null
+                    ? `Lock Rank #${projectedRank} · ${SINGAPORE_INVITE.shortDateLabel} ${SINGAPORE_INVITE.timeLabel} · ${settings.venueName}`
+                    : `${SINGAPORE_INVITE.shortDateLabel} ${SINGAPORE_INVITE.timeLabel} · ${settings.venueName} + MRT Route Guide`
+                  : projectedRank !== null
+                    ? `Lock Rank #${projectedRank} · Thu, 24 Dec 7:30 PM · ${settings.venueName}`
+                    : `Thu, 24 Dec 7:30 PM · ${settings.venueName} + 3D Route Guide`}
               </span>
             </div>
           </div>
@@ -233,7 +252,7 @@ export function ClaimForm({
               className="form-input"
               required
               pattern="[0-9+\-\s\(\)]{7,20}"
-              placeholder="012 345 6789"
+              placeholder={countryCode === '65' ? '9123 4567' : '012 345 6789'}
               value={phone}
               onChange={(e) => {
                 setPhone(e.target.value);

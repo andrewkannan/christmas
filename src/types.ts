@@ -704,6 +704,7 @@ export interface SoulRegistrationInput {
  * and counts toward the /present crown with no database migration.
  */
 export const GUEST_SIGNUP_ZONE = 'Guest Self Sign-up';
+export const SG_GUEST_SIGNUP_ZONE = 'Singapore Guest Sign-up';
 export const GUEST_SIGNUP_DEFAULT_INVITER = 'Self sign-up (invitation card)';
 export const MEMBER_RESERVE_DEFAULT_ZONE = 'Johor Bahru';
 export const MEMBER_SELF_NOTE = 'Church member seat';
@@ -793,6 +794,7 @@ export interface GuestSignupInput {
   needsTransport?: boolean;
   pickupArea?: string;
   countryCode?: string;
+  campus?: 'jb' | 'sg';
   clientRequestId?: string;
 }
 
@@ -977,6 +979,8 @@ export const TRACKED_PAGES = [
   { path: '/', label: 'Christmas Arcade Lobby', category: 'public' },
   { path: '/register', label: 'Guest Sign-Up (QR Card)', category: 'public' },
   { path: '/reserve', label: 'Church Member Reserve', category: 'public' },
+  { path: '/sggame', label: 'Singapore Christmas Arcade', category: 'public' },
+  { path: '/sgregister', label: 'Singapore Guest Sign-Up', category: 'public' },
 ] as const;
 
 export type TrackedPagePath = (typeof TRACKED_PAGES)[number]['path'];

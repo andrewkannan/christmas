@@ -17,6 +17,7 @@ import { HockeyRoomManager } from './hockeyRooms.ts';
 import { normalizePhoneForWhatsApp } from './phone.ts';
 import { convertXlsxBufferToCsv } from './xlsxReader.ts';
 import { KING_OF_GLORY_INVITE } from '../src/invite/kingOfGloryInvite.ts';
+import { buildSgIcsContent } from '../src/invite/singaporeInvite.ts';
 
 const GameIdEnum = z.enum([
   'ice-hockey',
@@ -357,8 +358,8 @@ const GuestSignupSchema = z.object({
     .string()
     .trim()
     .regex(/^\+?\d{1,4}$/, 'Invalid country code.')
-    .optional()
-    .default('60'),
+    .optional(),
+  campus: z.enum(['jb', 'sg']).optional().default('jb'),
   clientRequestId: z.string().trim().min(6).max(80).optional(),
 });
 
@@ -512,6 +513,14 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
   });
 
   router.get('/calendar.ics', (req, res) => {
+    const campus = String(req.query.campus || '').trim().toLowerCase();
+    if (campus === 'sg') {
+      const ics = buildSgIcsContent('sg-christmas');
+      res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+      res.setHeader('Content-Disposition', 'inline; filename="sg-christmas-invitation.ics"');
+      res.send(ics);
+      return;
+    }
     const settings = db.getSettings();
     const ics = buildIcsContent(settings, getPublicBaseUrl(req));
     res.setHeader('Content-Type', 'text/calendar; charset=utf-8');

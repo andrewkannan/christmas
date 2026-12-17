@@ -1,14 +1,16 @@
 import { useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { KING_OF_GLORY_INVITE } from '../invite/kingOfGloryInvite.ts';
+import { SINGAPORE_INVITE, SG_VENUE_ADDRESS_LABEL } from '../invite/singaporeInvite.ts';
 import { DownloadIcon, QrBoardIcon } from '../components/Icons.tsx';
 
 const BASE_PUBLIC_URL = 'https://christmas.thisiscccbilingual.com';
 
-type PosterPresetId = 'arcade' | 'register' | 'reserve';
+export type PosterPresetId = 'arcade' | 'register' | 'reserve' | 'sg-arcade' | 'sg-register';
 
 interface PosterPreset {
   id: PosterPresetId;
+  campus: 'jb' | 'sg';
   tabLabel: string;
   url: string;
   displayUrl: string;
@@ -17,12 +19,15 @@ interface PosterPreset {
   scanBadge: string;
   tagline: string;
   steps: readonly [string, string, string];
+  pngHref?: string;
+  pngFileName?: string;
 }
 
 const POSTER_PRESETS: readonly PosterPreset[] = [
   {
     id: 'arcade',
-    tabLabel: 'Christmas Arcade (/)',
+    campus: 'jb',
+    tabLabel: 'JB Arcade (/)',
     url: `${BASE_PUBLIC_URL}/`,
     displayUrl: 'christmas.thisiscccbilingual.com',
     titleLine1: 'Christmas',
@@ -33,7 +38,8 @@ const POSTER_PRESETS: readonly PosterPreset[] = [
   },
   {
     id: 'register',
-    tabLabel: 'Guest Sign-Up (/register)',
+    campus: 'jb',
+    tabLabel: 'JB Sign-Up (/register)',
     url: `${BASE_PUBLIC_URL}/register`,
     displayUrl: 'christmas.thisiscccbilingual.com/register',
     titleLine1: 'Christmas',
@@ -44,7 +50,8 @@ const POSTER_PRESETS: readonly PosterPreset[] = [
   },
   {
     id: 'reserve',
-    tabLabel: 'Church Members (/reserve)',
+    campus: 'jb',
+    tabLabel: 'JB Members (/reserve)',
     url: `${BASE_PUBLIC_URL}/reserve`,
     displayUrl: 'christmas.thisiscccbilingual.com/reserve',
     titleLine1: 'Family &',
@@ -52,6 +59,32 @@ const POSTER_PRESETS: readonly PosterPreset[] = [
     scanBadge: 'MEMBER RESERVE',
     tagline: 'Reserve seats for your family & the friends you’re bringing!',
     steps: ['1. Scan QR', '2. Confirm Family', '3. Add Your Guests'],
+  },
+  {
+    id: 'sg-arcade',
+    campus: 'sg',
+    tabLabel: 'SG Arcade (/sggame)',
+    url: `${BASE_PUBLIC_URL}/sggame`,
+    displayUrl: 'christmas.thisiscccbilingual.com/sggame',
+    titleLine1: 'Christmas',
+    titleLine2: 'Arcade',
+    scanBadge: 'SCAN TO PLAY · SG',
+    tagline: 'Join the fun, play to win, and unwrap a special surprise!',
+    steps: ['1. Scan QR', '2. Play Mini-Games', '3. Win & Claim Gift'],
+    pngHref: '/sg-christmas-arcade-poster.png',
+    pngFileName: 'sg-christmas-arcade-poster.png',
+  },
+  {
+    id: 'sg-register',
+    campus: 'sg',
+    tabLabel: 'SG Sign-Up (/sgregister)',
+    url: `${BASE_PUBLIC_URL}/sgregister`,
+    displayUrl: 'christmas.thisiscccbilingual.com/sgregister',
+    titleLine1: 'Christmas',
+    titleLine2: 'Celebration',
+    scanBadge: 'SCAN TO RSVP · SG',
+    tagline: 'Singapore, Christmas is calling! Save your free seats today!',
+    steps: ['1. Scan QR', '2. Save Your Seats', '3. MacPherson MRT Guide'],
   },
 ];
 
@@ -350,16 +383,22 @@ function buildScallopStampPath(): string {
 const SCALLOP_STAMP_PATH = buildScallopStampPath();
 
 interface ChristmasPosterPageProps {
+  initialPreset?: PosterPresetId;
   onBackHome?: () => void;
   onOpenAdmin?: () => void;
 }
 
-export function ChristmasPosterPage({ onBackHome, onOpenAdmin }: ChristmasPosterPageProps) {
-  const [presetId, setPresetId] = useState<PosterPresetId>('arcade');
+export function ChristmasPosterPage({
+  initialPreset = 'arcade',
+  onBackHome,
+  onOpenAdmin,
+}: ChristmasPosterPageProps) {
+  const [presetId, setPresetId] = useState<PosterPresetId>(initialPreset);
   const [exportNote, setExportNote] = useState('');
   const sheetRef = useRef<HTMLDivElement | null>(null);
 
   const preset = POSTER_PRESETS.find((p) => p.id === presetId) ?? POSTER_PRESETS[0];
+  const isSg = preset.campus === 'sg';
 
   const handlePrintPdf = () => {
     setExportNote('Tip: In the print dialog, choose “Save as PDF”, Paper Size: A4, Margins: None, Background Graphics: ON.');
@@ -393,7 +432,21 @@ export function ChristmasPosterPage({ onBackHome, onOpenAdmin }: ChristmasPoster
         </div>
 
         <div className="a4-toolbar__actions">
-          <button type="button" className="a4-toolbar__btn a4-toolbar__btn--primary" onClick={handlePrintPdf}>
+          {preset.pngHref && (
+            <a
+              href={preset.pngHref}
+              download={preset.pngFileName || 'poster.png'}
+              className="a4-toolbar__btn a4-toolbar__btn--primary"
+            >
+              <DownloadIcon size={16} />
+              <span>Download High-Res PNG</span>
+            </a>
+          )}
+          <button
+            type="button"
+            className={`a4-toolbar__btn ${preset.pngHref ? '' : 'a4-toolbar__btn--primary'}`}
+            onClick={handlePrintPdf}
+          >
             <DownloadIcon size={16} />
             <span>Print / Save A4 PDF</span>
           </button>
@@ -494,13 +547,29 @@ export function ChristmasPosterPage({ onBackHome, onOpenAdmin }: ChristmasPoster
 
             {/* Event Details Footer */}
             <footer className="a4-footer">
-              <strong>
-                {KING_OF_GLORY_INVITE.dateLabel} · {KING_OF_GLORY_INVITE.timeLabel}
-              </strong>
-              <span>
-                {KING_OF_GLORY_INVITE.venue.building}, {KING_OF_GLORY_INVITE.venue.floor} (
-                {KING_OF_GLORY_INVITE.venue.room}) · Johor Bahru
-              </span>
+              {isSg ? (
+                <>
+                  <strong>
+                    {SINGAPORE_INVITE.dateLabel} · {SINGAPORE_INVITE.timeLabel}
+                  </strong>
+                  <span>
+                    {SINGAPORE_INVITE.venue.building} · {SG_VENUE_ADDRESS_LABEL}
+                  </span>
+                  <span style={{ fontSize: '0.88em', opacity: 0.92 }}>
+                    Nearest MRT: {SINGAPORE_INVITE.venue.nearestMrt}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <strong>
+                    {KING_OF_GLORY_INVITE.dateLabel} · {KING_OF_GLORY_INVITE.timeLabel}
+                  </strong>
+                  <span>
+                    {KING_OF_GLORY_INVITE.venue.building}, {KING_OF_GLORY_INVITE.venue.floor} (
+                    {KING_OF_GLORY_INVITE.venue.room}) · Johor Bahru
+                  </span>
+                </>
+              )}
             </footer>
           </div>
         </article>

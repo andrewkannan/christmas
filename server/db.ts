@@ -81,6 +81,7 @@ import {
   TRACKED_PAGES,
   GUEST_SIGNUP_DEFAULT_INVITER,
   GUEST_SIGNUP_ZONE,
+  SG_GUEST_SIGNUP_ZONE,
   MEMBER_RESERVE_DEFAULT_ZONE,
   MEMBER_SELF_NOTE,
   MEMBER_SOUL_NOTE,
@@ -93,6 +94,10 @@ import {
   buildGuestConfirmationMessage,
   buildMemberFriendInviteMessage,
 } from '../src/invite/kingOfGloryInvite.ts';
+import {
+  SINGAPORE_ARCADE_SETTINGS,
+  buildSgGuestConfirmationMessage,
+} from '../src/invite/singaporeInvite.ts';
 import { RUN_EXPIRY_MS, isPlausibleScore, type RoundEndReason } from '../src/games/rules.ts';
 import { formatBoardName } from '../src/games/boardName.ts';
 import {
@@ -1627,13 +1632,17 @@ export class ArcadeDatabase {
         hotLeadsCount += 1;
       }
 
+      const isSgLead = /^singapore\b/i.test((row.volunteer_name || '').trim());
+      const waBaseUrl = isSgLead
+        ? `${publicBaseUrl.replace(/\/+$/, '')}/sggame`
+        : publicBaseUrl;
       const waParams = {
         normalizedPhone: row.normalized_phone,
         guestName: row.name,
         volunteerName: row.volunteer_name,
         claimToken: row.claim_token,
-        settings,
-        publicBaseUrl,
+        settings: isSgLead ? SINGAPORE_ARCADE_SETTINGS : settings,
+        publicBaseUrl: waBaseUrl,
       };
 
       return {
@@ -1644,7 +1653,7 @@ export class ArcadeDatabase {
         normalizedPhone: row.normalized_phone,
         whatsappUrl: buildPersonalWhatsAppUrl(waParams),
         reminderWhatsappUrl: buildReminderWhatsAppUrl(waParams),
-        personalInviteUrl: buildPersonalPassUrl(publicBaseUrl, row.claim_token),
+        personalInviteUrl: buildPersonalPassUrl(waBaseUrl, row.claim_token),
         gamePlayed: row.game_played,
         score: row.score,
         targetScore: row.target_score,
@@ -3250,7 +3259,7 @@ export class ArcadeDatabase {
      /register, /present (King of Glory Crown), and /admin Unified Console
      ========================================================================== */
 
-  private generateUniqueSoulConfirmationCode(prefix: 'CROWN' | 'KOG' = 'CROWN'): string {
+  private generateUniqueSoulConfirmationCode(prefix: 'CROWN' | 'KOG' | 'SG' = 'CROWN'): string {
     const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
     for (let attempt = 0; attempt < 12; attempt++) {
       let suffix = '';
@@ -3274,7 +3283,8 @@ export class ArcadeDatabase {
     ) {
       return row.person_type;
     }
-    const isGuestZone = row.church_zone === GUEST_SIGNUP_ZONE;
+    const isGuestZone =
+      row.church_zone === GUEST_SIGNUP_ZONE || row.church_zone === SG_GUEST_SIGNUP_ZONE;
     if (row.notes === MEMBER_SELF_NOTE) {
       return 'church_member';
     }
@@ -3312,8 +3322,9 @@ export class ArcadeDatabase {
       ? `\n\n🚐 *Transport Arrangement:* We noted that you need transport${pickupArea ? ` (Pickup: ${pickupArea})` : ''} — our church team will coordinate your pickup time with you soon!`
       : '';
 
+    const isSgGuest = row.church_zone === SG_GUEST_SIGNUP_ZONE;
     const baseSoulMessage = isGuestSignup
-      ? buildGuestConfirmationMessage({
+      ? (isSgGuest ? buildSgGuestConfirmationMessage : buildGuestConfirmationMessage)({
           guestName: row.soul_name,
           seats: Math.max(1, Number(row.member_count) || 1),
           confirmationCode: row.confirmation_code,
@@ -3912,7 +3923,9 @@ export class ArcadeDatabase {
     }
 
     const settings = this.getSettings();
-    const defaultCc = input.countryCode || settings.defaultCountryCode || '60';
+    const isSgCampus = input.campus === 'sg';
+    const defaultCc =
+      input.countryCode || (isSgCampus ? '65' : settings.defaultCountryCode || '60');
     const phoneRes = normalizePhoneForWhatsApp(input.guestPhone || '', defaultCc);
     if (!phoneRes.valid) {
       return {
@@ -3967,7 +3980,7 @@ export class ArcadeDatabase {
       };
     }
 
-    const confirmationCode = this.generateUniqueSoulConfirmationCode('KOG');
+    const confirmationCode = this.generateUniqueSoulConfirmationCode(isSgCampus ? 'SG' : 'KOG');
     const createdAt = new Date(this.now()).toISOString();
 
     const info = this.db
@@ -3983,7 +3996,7 @@ export class ArcadeDatabase {
         clientRequestId,
         confirmationCode,
         invitedBy || GUEST_SIGNUP_DEFAULT_INVITER,
-        GUEST_SIGNUP_ZONE,
+        isSgCampus ? SG_GUEST_SIGNUP_ZONE : GUEST_SIGNUP_ZONE,
         guestName,
         seats,
         (input.guestPhone || '').trim().slice(0, 30),
@@ -4860,6 +4873,8 @@ export class ArcadeDatabase {
     if (!cleaned.startsWith('/') || cleaned.startsWith('/api')) return null;
     if (cleaned === '/register' || cleaned.startsWith('/register/')) return '/register';
     if (cleaned === '/reserve' || cleaned.startsWith('/reserve/')) return '/reserve';
+    if (cleaned === '/sggame' || cleaned.startsWith('/sggame/')) return '/sggame';
+    if (cleaned === '/sgregister' || cleaned.startsWith('/sgregister/')) return '/sgregister';
     return null;
   }
 

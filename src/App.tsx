@@ -59,6 +59,9 @@ import { HomeChurchPosterPage } from './homechurch/HomeChurchPosterPage.tsx';
 
 type RouteMode =
   | 'player'
+  | 'sggame'
+  | 'sggame-poster'
+  | 'sgregister'
   | 'team'
   | 'storyboard'
   | 'winners'
@@ -74,6 +77,9 @@ type RouteMode =
 
 function resolveRouteMode(pathname: string): RouteMode {
   const normalized = pathname.toLowerCase();
+  if (normalized.startsWith('/sggame/poster')) return 'sggame-poster';
+  if (normalized.startsWith('/sggame')) return 'sggame';
+  if (normalized.startsWith('/sgregister')) return 'sgregister';
   if (normalized.startsWith('/homechurchselesajaya/poster')) return 'homechurchselesajaya-poster';
   if (normalized.startsWith('/homechurchselesajaya')) return 'homechurchselesajaya';
   if (pathname.startsWith('/team')) return 'team';
@@ -93,6 +99,8 @@ const ROUTE_TO_TRACKED_PATH: Partial<Record<RouteMode, TrackedPagePath>> = {
   player: '/',
   register: '/register',
   reserve: '/reserve',
+  sggame: '/sggame',
+  sgregister: '/sgregister',
 };
 
 const PLAYFIELDS: Record<ActiveGameId, ComponentType<PlayfieldProps>> = {
@@ -108,6 +116,10 @@ import {
   VENUE_FULL_LABEL,
   VENUE_NAV_LINKS,
 } from './invite/kingOfGloryInvite.ts';
+import {
+  SINGAPORE_ARCADE_SETTINGS,
+  buildSgGoogleCalendarUrl,
+} from './invite/singaporeInvite.ts';
 
 const FALLBACK_SETTINGS: EventSettings = {
   churchName: 'CCC JB Bilingual',
@@ -149,11 +161,20 @@ export function App() {
     'https://calendar.google.com/calendar/render?action=TEMPLATE'
   );
   const [soundMuted, setSoundMuted] = useState(() => isSoundMuted());
-  const [savedPass, setSavedPass] = useState<PublicClaimResult | null>(() => loadSavedPass());
+  const arcadeCampus: 'jb' | 'sg' = routeMode === 'sggame' ? 'sg' : 'jb';
+  const [savedPass, setSavedPass] = useState<PublicClaimResult | null>(() =>
+    loadSavedPass(resolveRouteMode(window.location.pathname) === 'sggame' ? 'sg' : 'jb')
+  );
   const [step, setStep] = useState<PlayerStep>({ kind: 'lobby' });
   const [boards, setBoards] = useState<GameLeaderboard[] | null>(null);
   const initialViewLoggedRef = useRef(false);
   const lastTrackedVisitRef = useRef<{ path: string; ts: number }>({ path: '', ts: 0 });
+
+  useEffect(() => {
+    if (routeMode === 'player' || routeMode === 'sggame') {
+      setSavedPass(loadSavedPass(arcadeCampus));
+    }
+  }, [routeMode, arcadeCampus]);
 
   useEffect(() => {
     const canonicalPath = ROUTE_TO_TRACKED_PATH[routeMode];
@@ -209,57 +230,59 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (
-      window.location.pathname.startsWith('/team') ||
-      window.location.pathname.startsWith('/storyboard') ||
-      window.location.pathname.startsWith('/winners') ||
-      window.location.pathname.startsWith('/register') ||
-      window.location.pathname.startsWith('/reserve') ||
-      window.location.pathname.startsWith('/evangelism') ||
-      window.location.pathname.startsWith('/opening') ||
-      window.location.pathname.startsWith('/present') ||
-      window.location.pathname.startsWith('/poster') ||
-      window.location.pathname.startsWith('/admin')
-    ) {
+    const initialMode = resolveRouteMode(window.location.pathname);
+    if (initialMode !== 'player' && initialMode !== 'sggame') {
       return;
     }
+    const scope: 'jb' | 'sg' = initialMode === 'sggame' ? 'sg' : 'jb';
 
     if (boothVoucherCode) {
       void patchBoothWinnerPublic(boothVoucherCode, { friendOpened: true }).catch(() => {});
     }
 
-    const existingLocal = loadSavedPass();
+    const existingLocal = loadSavedPass(scope);
     const tokenToSync = urlPassToken || existingLocal?.claimToken || '';
     const isReturnPlayer = Boolean(urlPassToken || existingLocal);
 
     if (!initialViewLoggedRef.current) {
       initialViewLoggedRef.current = true;
-      void trackArcadeEvent({
-        eventType: 'page_view',
-        claimToken: tokenToSync || undefined,
-        isPostInteraction: isReturnPlayer,
-        volunteerName: volunteerName || existingLocal?.volunteerName || undefined,
-      });
+      void trackArcadeEvent(
+        {
+          eventType: 'page_view',
+          claimToken: tokenToSync || undefined,
+          isPostInteraction: isReturnPlayer,
+          volunteerName:
+            volunteerName ||
+            existingLocal?.volunteerName ||
+            (scope === 'sg' ? 'Singapore' : undefined),
+        },
+        undefined,
+        scope
+      );
     }
 
     if (tokenToSync) {
       fetchSavedPass(tokenToSync)
         .then(({ claim }) => {
-          savePassLocally(claim);
+          savePassLocally(claim, scope);
           setSavedPass(claim);
           if (urlPassToken) {
-            void trackArcadeEvent({
-              eventType: 'e_invite_view',
-              claimToken: claim.claimToken,
-              isPostInteraction: true,
-              volunteerName: claim.volunteerName,
-            });
+            void trackArcadeEvent(
+              {
+                eventType: 'e_invite_view',
+                claimToken: claim.claimToken,
+                isPostInteraction: true,
+                volunteerName: claim.volunteerName,
+              },
+              undefined,
+              scope
+            );
             setStep({ kind: 'winner', claim, justUnlocked: false });
           }
         })
         .catch(() => {
           if (!urlPassToken && existingLocal) {
-            clearSavedPassLocally();
+            clearSavedPassLocally(scope);
             setSavedPass(null);
           }
         });
@@ -289,8 +312,11 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    document.title =
-      'Jesus, the King of Glory · A Bilingual Christmas Celebration | CCCJB Bilingual';
+    const isSgRoute =
+      routeMode === 'sggame' || routeMode === 'sggame-poster' || routeMode === 'sgregister';
+    document.title = isSgRoute
+      ? 'A Christmas Celebration · Singapore | Jesus, the King of Glory'
+      : 'Jesus, the King of Glory · A Bilingual Christmas Celebration | CCCJB Bilingual';
   }, [routeMode, step]);
 
   // Background Christmas music on Lobby, Claim, VIP Invitation & Church Booth
@@ -300,9 +326,11 @@ export function App() {
       routeMode === 'admin' ||
       routeMode === 'storyboard' ||
       routeMode === 'register' ||
+      routeMode === 'sgregister' ||
       routeMode === 'reserve' ||
       routeMode === 'evangelism' ||
       routeMode === 'poster' ||
+      routeMode === 'sggame-poster' ||
       routeMode === 'present'
     ) {
       setMusicScene('none');
@@ -329,32 +357,38 @@ export function App() {
           ? '/admin'
           : nextMode === 'register'
             ? '/register'
-            : nextMode === 'reserve'
-              ? '/reserve'
-              : nextMode === 'evangelism'
-                ? '/evangelism'
-                : nextMode === 'homechurchselesajaya'
-                  ? '/homechurchselesajaya'
-                  : nextMode === 'homechurchselesajaya-poster'
-                    ? '/homechurchselesajaya/poster'
-                    : nextMode === 'opening'
-                ? '/opening'
-                : nextMode === 'present'
-                  ? '/present'
-                  : nextMode === 'poster'
-                    ? '/poster'
-                    : nextMode === 'storyboard'
-                    ? '/storyboard'
-                    : nextMode === 'winners'
-                      ? '/winners'
-                      : `/${window.location.search}`;
+            : nextMode === 'sgregister'
+              ? '/sgregister'
+              : nextMode === 'sggame'
+                ? `/sggame${window.location.search}`
+                : nextMode === 'sggame-poster'
+                  ? '/sggame/poster'
+                  : nextMode === 'reserve'
+                    ? '/reserve'
+                    : nextMode === 'evangelism'
+                      ? '/evangelism'
+                      : nextMode === 'homechurchselesajaya'
+                        ? '/homechurchselesajaya'
+                        : nextMode === 'homechurchselesajaya-poster'
+                          ? '/homechurchselesajaya/poster'
+                          : nextMode === 'opening'
+                            ? '/opening'
+                            : nextMode === 'present'
+                              ? '/present'
+                              : nextMode === 'poster'
+                                ? '/poster'
+                                : nextMode === 'storyboard'
+                                  ? '/storyboard'
+                                  : nextMode === 'winners'
+                                    ? '/winners'
+                                    : `/${window.location.search}`;
     window.history.pushState({}, '', targetPath);
     setRouteMode(nextMode);
   };
 
   // Refresh the all-time boards whenever the guest is back on the game shelf.
   useEffect(() => {
-    if (routeMode !== 'player' || step.kind !== 'lobby') return;
+    if ((routeMode !== 'player' && routeMode !== 'sggame') || step.kind !== 'lobby') return;
     let active = true;
     fetchLeaderboards(savedPass?.claimToken)
       .then((res) => {
@@ -372,12 +406,15 @@ export function App() {
     setStep({ kind: 'playing', game });
   };
 
-  const handleRoundRecorded = useCallback((result: RunFinishResult) => {
-    if (result.claim) {
-      savePassLocally(result.claim);
-      setSavedPass(result.claim);
-    }
-  }, []);
+  const handleRoundRecorded = useCallback(
+    (result: RunFinishResult) => {
+      if (result.claim) {
+        savePassLocally(result.claim, arcadeCampus);
+        setSavedPass(result.claim);
+      }
+    },
+    [arcadeCampus]
+  );
 
   const handleOpenSavedInvite = () => {
     if (!savedPass) return;
@@ -388,30 +425,42 @@ export function App() {
         isPostInteraction: true,
         volunteerName: savedPass.volunteerName || volunteerName || undefined,
       },
-      (updated) => setSavedPass(updated)
+      (updated) => setSavedPass(updated),
+      arcadeCampus
     );
     setStep({ kind: 'winner', claim: savedPass, justUnlocked: false });
   };
 
   const handleStartFreshFriend = () => {
-    clearSavedPassLocally();
+    clearSavedPassLocally(arcadeCampus);
     clearLocalBests();
     resetVisitorIdForNewFriend();
     setSavedPass(null);
     const params = new URLSearchParams(window.location.search);
     params.delete('pass');
     const qs = params.toString();
-    window.history.replaceState({}, '', qs ? `/?${qs}` : '/');
-    void trackArcadeEvent({
-      eventType: 'page_view',
-      isPostInteraction: false,
-      volunteerName: volunteerName || undefined,
-    });
+    const basePath = arcadeCampus === 'sg' ? '/sggame' : '/';
+    window.history.replaceState({}, '', qs ? `${basePath}?${qs}` : basePath);
+    void trackArcadeEvent(
+      {
+        eventType: 'page_view',
+        isPostInteraction: false,
+        volunteerName: volunteerName || (arcadeCampus === 'sg' ? 'Singapore' : undefined),
+      },
+      undefined,
+      arcadeCampus
+    );
     setStep({ kind: 'lobby' });
   };
 
   const playingGame =
     step.kind === 'playing' ? ACTIVE_ARCADE_GAMES.find((g) => g.id === step.game) : undefined;
+
+  const isArcadePlayerRoute = routeMode === 'player' || routeMode === 'sggame';
+  const activeArcadeSettings =
+    routeMode === 'sggame' ? SINGAPORE_ARCADE_SETTINGS : settings;
+  const activeArcadeGoogleCalendarUrl =
+    routeMode === 'sggame' ? buildSgGoogleCalendarUrl() : googleCalendarUrl;
 
   const isWideRoute =
     routeMode === 'team' ||
@@ -419,22 +468,26 @@ export function App() {
     routeMode === 'storyboard' ||
     routeMode === 'winners' ||
     routeMode === 'register' ||
+    routeMode === 'sgregister' ||
     routeMode === 'reserve' ||
     routeMode === 'evangelism' ||
     routeMode === 'homechurchselesajaya' ||
     routeMode === 'homechurchselesajaya-poster' ||
     routeMode === 'opening' ||
     routeMode === 'present' ||
-    routeMode === 'poster';
+    routeMode === 'poster' ||
+    routeMode === 'sggame-poster';
 
   const isGuestInviteRoute =
     routeMode === 'register' ||
+    routeMode === 'sgregister' ||
     routeMode === 'reserve' ||
     routeMode === 'evangelism' ||
     routeMode === 'homechurchselesajaya' ||
     routeMode === 'homechurchselesajaya-poster' ||
     routeMode === 'opening' ||
-    routeMode === 'poster';
+    routeMode === 'poster' ||
+    routeMode === 'sggame-poster';
 
   return (
     <div
@@ -450,11 +503,11 @@ export function App() {
       {!isGuestInviteRoute && routeMode !== 'present' && (
       <header className="top-bar no-print">
         <a
-          href={`/${window.location.search}`}
+          href={`${routeMode === 'sggame' ? '/sggame' : '/'}${window.location.search}`}
           className="brand-mark"
           onClick={(e) => {
             e.preventDefault();
-            navigateMode('player');
+            navigateMode(routeMode === 'sggame' ? 'sggame' : 'player');
             setStep({ kind: 'lobby' });
           }}
         >
@@ -462,7 +515,7 @@ export function App() {
             <img src="/favicon.svg" alt="" width="34" height="34" />
           </span>
           <span className="brand-copy">
-            <span className="brand-copy__name">{settings.churchName}</span>
+            <span className="brand-copy__name">{activeArcadeSettings.churchName}</span>
             <span className="brand-copy__sub">
               {routeMode === 'storyboard'
                 ? 'Promo Storyboard'
@@ -470,13 +523,15 @@ export function App() {
                   ? 'Church Booth · Win a Seat'
                   : routeMode === 'admin'
                     ? 'Unified Soul & Attendance Admin'
-                    : 'Christmas Arcade'}
+                    : routeMode === 'sggame'
+                      ? 'Singapore Christmas Arcade'
+                      : 'Christmas Arcade'}
             </span>
           </span>
         </a>
 
         <nav aria-label="Controls" className="top-bar__controls">
-          {routeMode === 'player' && savedPass && step.kind !== 'winner' && (
+          {isArcadePlayerRoute && savedPass && step.kind !== 'winner' && (
             <button
               type="button"
               className="btn btn--primary btn--sm"
@@ -486,7 +541,7 @@ export function App() {
               <span>VIP Invite</span>
             </button>
           )}
-          {(routeMode === 'player' || routeMode === 'winners') && (
+          {(isArcadePlayerRoute || routeMode === 'winners') && (
             <button
               type="button"
               className={`icon-round-btn${soundMuted ? '' : ' icon-round-btn--music-on'}`}
@@ -588,7 +643,9 @@ export function App() {
             }}
           />
         ) : routeMode === 'register' ? (
-          <GuestSignupPage />
+          <GuestSignupPage campus="jb" />
+        ) : routeMode === 'sgregister' ? (
+          <GuestSignupPage campus="sg" />
         ) : routeMode === 'reserve' ? (
           <MemberReservePage settings={settings} />
         ) : routeMode === 'evangelism' ? (
@@ -605,7 +662,14 @@ export function App() {
           <OpeningLabPage />
         ) : routeMode === 'poster' ? (
           <ChristmasPosterPage
+            initialPreset="arcade"
             onBackHome={() => navigateMode('player')}
+            onOpenAdmin={() => navigateMode('admin')}
+          />
+        ) : routeMode === 'sggame-poster' ? (
+          <ChristmasPosterPage
+            initialPreset="sg-arcade"
+            onBackHome={() => navigateMode('sggame')}
             onOpenAdmin={() => navigateMode('admin')}
           />
         ) : routeMode === 'present' ? (
@@ -674,7 +738,7 @@ export function App() {
               <ArcadeLobby
                 volunteerName={challengerName}
                 targetScore={targetScore}
-                settings={settings}
+                settings={activeArcadeSettings}
                 savedPass={savedPass}
                 boards={boards}
                 invitedByMember={invitedByMember}
@@ -693,7 +757,7 @@ export function App() {
                 claimToken={savedPass?.claimToken}
                 guestName={savedPass?.name}
                 passBest={savedPass?.bestScores?.[playingGame.id] ?? 0}
-                volunteerName={volunteerName}
+                volunteerName={volunteerName || (arcadeCampus === 'sg' ? 'Singapore' : '')}
                 challengerName={challengerName}
                 targetScore={targetScore}
                 onExit={() => setStep({ kind: 'lobby' })}
@@ -719,18 +783,23 @@ export function App() {
                 projectedRank={step.projectedRank}
                 targetScore={targetScore}
                 volunteerName={volunteerName || step.rivalVolunteerName || ''}
-                settings={settings}
+                settings={activeArcadeSettings}
+                campus={arcadeCampus}
                 onClaimed={(claim) => {
-                  savePassLocally(claim);
+                  savePassLocally(claim, arcadeCampus);
                   setSavedPass(claim);
                   playArcadeTone('fanfare');
-                  void trackArcadeEvent({
-                    eventType: 'e_invite_view',
-                    claimToken: claim.claimToken,
-                    isPostInteraction: false,
-                    volunteerName:
-                      claim.volunteerName || volunteerName || step.rivalVolunteerName || undefined,
-                  });
+                  void trackArcadeEvent(
+                    {
+                      eventType: 'e_invite_view',
+                      claimToken: claim.claimToken,
+                      isPostInteraction: false,
+                      volunteerName:
+                        claim.volunteerName || volunteerName || step.rivalVolunteerName || undefined,
+                    },
+                    undefined,
+                    arcadeCampus
+                  );
                   setStep({ kind: 'winner', claim, justUnlocked: true });
                 }}
                 onReplay={() => setStep({ kind: 'lobby' })}
@@ -741,8 +810,9 @@ export function App() {
               <WinnerPass
                 claim={step.claim}
                 justUnlocked={Boolean(step.justUnlocked)}
-                settings={settings}
-                googleCalendarUrl={googleCalendarUrl}
+                settings={activeArcadeSettings}
+                googleCalendarUrl={activeArcadeGoogleCalendarUrl}
+                campus={arcadeCampus}
                 onPassUpdated={(next) => {
                   setSavedPass(next);
                   setStep((curr) => (curr.kind === 'winner' ? { ...curr, claim: next } : curr));

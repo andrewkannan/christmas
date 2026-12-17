@@ -1582,7 +1582,13 @@ describe('Christmas Pocket Arcade API & Security', () => {
 
     const overview = await agent.get('/api/team/admin-overview').expect(200);
     const pv = overview.body.pageVisits;
-    expect(pv.pages.map((p: { pagePath: string }) => p.pagePath)).toEqual(['/', '/register', '/reserve']);
+    expect(pv.pages.map((p: { pagePath: string }) => p.pagePath)).toEqual([
+      '/',
+      '/register',
+      '/reserve',
+      '/sggame',
+      '/sgregister',
+    ]);
     expect(pv.totalVisits).toBe(4);
     expect(pv.publicTotalVisits).toBe(4);
     expect(pv.uniqueVisitors).toBe(3);
@@ -2503,6 +2509,79 @@ describe('Christmas Pocket Arcade API & Security', () => {
     expect(csvRes.text).toContain('Needs Transport');
     expect(csvRes.text).toContain('Pickup Area');
     expect(csvRes.text).toContain('Taman Universiti, Skudai');
+  });
+
+  it('supports Singapore /sgregister, /sggame leads, page visits, and ?campus=sg calendar ICS', async () => {
+    // 1. Singapore calendar ICS
+    const sgIcs = await request(app).get('/api/calendar.ics?campus=sg').expect(200);
+    expect(sgIcs.text).toContain('DTSTART:20261219T100000Z');
+    expect(sgIcs.text).toContain('Yuanju Wellness');
+    expect(sgIcs.text).toContain('MacPherson MRT');
+
+    // 2. Singapore page visits
+    await request(app)
+      .post('/api/public/page-visit')
+      .send({ path: '/sggame', visitorId: 'vis-sg-1' })
+      .expect(201);
+    await request(app)
+      .post('/api/public/page-visit')
+      .send({ path: '/sgregister', visitorId: 'vis-sg-2' })
+      .expect(201);
+
+    // 3. /sgregister signup normalizes 8-digit SG mobile with +65 and builds Singapore WhatsApp confirmation
+    const sgReg = await request(app)
+      .post('/api/public/guest-signup')
+      .send({
+        guestName: 'Rachel Lim',
+        guestPhone: '9123 4567',
+        seats: 2,
+        campus: 'sg',
+        clientRequestId: 'sg-guest-signup-1',
+      })
+      .expect(201);
+
+    expect(sgReg.body.guest.confirmationCode).toMatch(/^SG-/);
+    expect(sgReg.body.guest.seats).toBe(2);
+
+    // 4. /sggame lead tagged with Singapore builds Singapore WhatsApp invite URL pointing to /sggame
+    await request(app)
+      .post('/api/leads')
+      .send({
+        name: 'Darren Tan',
+        phone: '8123 4567',
+        countryCode: '65',
+        gamePlayed: 'santa-dash',
+        score: 28,
+        targetScore: 18,
+        volunteerName: 'Singapore',
+        clientRequestId: 'sg-arcade-lead-1',
+        visitorId: 'vis-sg-1',
+      })
+      .expect(201);
+
+    const adminAgent = request.agent(app);
+    await adminAgent
+      .post('/api/team/login')
+      .set('X-Forwarded-For', '203.0.113.199')
+      .send({ pin: '7788' })
+      .expect(200);
+
+    const overview = await adminAgent.get('/api/team/admin-overview').expect(200);
+    const sgRec = overview.body.records.find((r: { soulName: string }) => r.soulName === 'Rachel Lim');
+    expect(sgRec).toMatchObject({
+      personType: 'direct_guest',
+      churchZone: 'Singapore Guest Sign-up',
+      soulNormalizedPhone: '6591234567',
+    });
+    expect(decodeURIComponent(sgRec.soulWhatsappUrl)).toContain('Yuanju Wellness');
+    expect(decodeURIComponent(sgRec.soulWhatsappUrl)).toContain('19 December 2026');
+    expect(decodeURIComponent(sgRec.soulWhatsappUrl)).toContain('+65 8999 2682');
+
+    const leadsRes = await adminAgent.get('/api/team/leads').expect(200);
+    const sgLead = leadsRes.body.leads.find((l: { name: string }) => l.name === 'Darren Tan');
+    expect(sgLead.normalizedPhone).toBe('6581234567');
+    expect(sgLead.personalInviteUrl).toContain('/sggame/?pass=');
+    expect(decodeURIComponent(sgLead.whatsappUrl)).toContain('Yuanju Wellness');
   });
 });
 

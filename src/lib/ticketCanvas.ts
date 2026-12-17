@@ -4,6 +4,11 @@ import {
   VENUE_ADDRESS_LABEL,
   VENUE_FULL_LABEL,
 } from '../invite/kingOfGloryInvite.ts';
+import {
+  SINGAPORE_INVITE,
+  SG_VENUE_ADDRESS_LABEL,
+  SG_VENUE_FULL_LABEL,
+} from '../invite/singaporeInvite.ts';
 
 function formatReadableDateClient(eventDateIso: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(eventDateIso);
@@ -159,8 +164,10 @@ function drawCornerFlourish(
 function paintTicketCanvas(params: {
   guestName: string;
   settings: EventSettings;
+  campus?: 'jb' | 'sg';
 }): HTMLCanvasElement | null {
-  const { guestName, settings } = params;
+  const { guestName, settings, campus = 'jb' } = params;
+  const isSg = campus === 'sg';
   const canvas = document.createElement('canvas');
   canvas.width = 1080;
   canvas.height = 1350;
@@ -271,29 +278,40 @@ function paintTicketCanvas(params: {
   // Gold Manger & Crown Crest
   drawMangerCrownCrest(ctx, 540, paperY + 106, 1.05);
 
-  // Church Brand & Bilingual Tagline
+  // Church Brand & Tagline
+  const churchShort = isSg ? SINGAPORE_INVITE.churchShortName : KING_OF_GLORY_INVITE.churchShortName;
+  const churchFull = isSg ? SINGAPORE_INVITE.churchFullName : KING_OF_GLORY_INVITE.churchFullName;
+  const tagline = isSg ? SINGAPORE_INVITE.tagline : KING_OF_GLORY_INVITE.tagline;
+  const arriveBy = isSg ? SINGAPORE_INVITE.arriveByLabel : KING_OF_GLORY_INVITE.arriveByLabel;
+
   ctx.textAlign = 'center';
   ctx.fillStyle = '#f5d27b';
   ctx.font = `800 20px ${sansFont}`;
   ctx.fillText(
-    `${KING_OF_GLORY_INVITE.churchShortName.toUpperCase()}  ·  ${KING_OF_GLORY_INVITE.churchFullName}`,
+    `${churchShort.toUpperCase()}  ·  ${churchFull}`,
     540,
     paperY + 194
   );
 
   ctx.fillStyle = 'rgba(251, 246, 232, 0.92)';
   ctx.font = `700 21px ${sansFont}`;
-  ctx.fillText(KING_OF_GLORY_INVITE.tagline.toUpperCase(), 540, paperY + 230);
+  ctx.fillText(tagline.toUpperCase(), 540, paperY + 230);
 
   // Display Serif Invitation Headline
   ctx.fillStyle = '#ffffff';
   ctx.font = `700 54px ${serifFont}`;
-  ctx.fillText('Come celebrate Christmas with us', 540, paperY + 298);
+  ctx.fillText(isSg ? SINGAPORE_INVITE.heroHeadline : 'Come celebrate Christmas with us', 540, paperY + 298);
 
   // Warm Invitation Lead
   ctx.fillStyle = '#fde68a';
   ctx.font = `600 24px ${sansFont}`;
-  ctx.fillText('You’re warmly invited to a Christmas Celebration evening with us.', 540, paperY + 350);
+  ctx.fillText(
+    isSg
+      ? 'Join us to celebrate Jesus, the King of Glory — Psalms 24:10'
+      : 'You’re warmly invited to a Christmas Celebration evening with us.',
+    540,
+    paperY + 350
+  );
 
   // Greatest Gift Promise Ribbon inside Hero
   const promiseY = paperY + 435;
@@ -338,16 +356,24 @@ function paintTicketCanvas(params: {
   ctx.fillStyle = '#2a1810';
   ctx.font = `800 35px ${sansFont}`;
   ctx.fillText(
-    `${formatReadableDateClient(settings.eventDateIso)}  (Arrive by ${KING_OF_GLORY_INVITE.arriveByLabel})`,
+    `${formatReadableDateClient(settings.eventDateIso)}  (Arrive by ${arriveBy})`,
     540,
     divY + 102
   );
 
-  // Venue (Menara Zurich fallback if legacy default)
+  // Venue
   const rawVenue = (settings.venueName || '').trim();
-  const displayVenue = !rawVenue || /Starlight Atrium/i.test(rawVenue) ? VENUE_FULL_LABEL : rawVenue;
+  const displayVenue = isSg
+    ? SG_VENUE_FULL_LABEL
+    : !rawVenue || /Starlight Atrium/i.test(rawVenue)
+      ? VENUE_FULL_LABEL
+      : rawVenue;
   const rawAddr = (settings.venueAddress || '').trim();
-  const displayAddr = !rawAddr || /Central Walk/i.test(rawAddr) ? VENUE_ADDRESS_LABEL : rawAddr;
+  const displayAddr = isSg
+    ? `${SG_VENUE_ADDRESS_LABEL} · Nearest MRT: ${SINGAPORE_INVITE.venue.nearestMrt}`
+    : !rawAddr || /Central Walk/i.test(rawAddr)
+      ? VENUE_ADDRESS_LABEL
+      : rawAddr;
 
   ctx.fillStyle = '#8b5e14';
   ctx.font = `800 20px ${sansFont}`;
@@ -401,6 +427,7 @@ export function renderPersonalizedETicketBlob(params: {
   guestName: string;
   redemptionCode?: string;
   settings: EventSettings;
+  campus?: 'jb' | 'sg';
 }): Promise<Blob | null> {
   const canvas = paintTicketCanvas(params);
   if (!canvas) return Promise.resolve(null);
@@ -416,6 +443,7 @@ export function renderPersonalizedETicketPng(params: {
   guestName: string;
   redemptionCode?: string;
   settings: EventSettings;
+  campus?: 'jb' | 'sg';
 }): string {
   const canvas = paintTicketCanvas(params);
   return canvas ? canvas.toDataURL('image/png') : '';

@@ -2,6 +2,11 @@ import type { ActiveGameId, PublicClaimResult, TrackEventInput } from '../types.
 
 const VISITOR_KEY = 'xmas_arcade_visitor_id_v1';
 const SAVED_PASS_KEY = 'xmas_arcade_saved_pass_v1';
+const SG_SAVED_PASS_KEY = 'xmas_arcade_saved_pass_sg_v1';
+
+function passStorageKey(scope: 'jb' | 'sg' = 'jb'): string {
+  return scope === 'sg' ? SG_SAVED_PASS_KEY : SAVED_PASS_KEY;
+}
 
 let memoryVisitorId = '';
 
@@ -36,9 +41,9 @@ export function resetVisitorIdForNewFriend(): string {
   return next;
 }
 
-export function loadSavedPass(): PublicClaimResult | null {
+export function loadSavedPass(scope: 'jb' | 'sg' = 'jb'): PublicClaimResult | null {
   try {
-    const raw = window.localStorage.getItem(SAVED_PASS_KEY);
+    const raw = window.localStorage.getItem(passStorageKey(scope));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as PublicClaimResult;
     if (parsed && parsed.claimToken && parsed.redemptionCode) {
@@ -50,17 +55,17 @@ export function loadSavedPass(): PublicClaimResult | null {
   }
 }
 
-export function savePassLocally(claim: PublicClaimResult): void {
+export function savePassLocally(claim: PublicClaimResult, scope: 'jb' | 'sg' = 'jb'): void {
   try {
-    window.localStorage.setItem(SAVED_PASS_KEY, JSON.stringify(claim));
+    window.localStorage.setItem(passStorageKey(scope), JSON.stringify(claim));
   } catch {
     // Ignore private mode restrictions
   }
 }
 
-export function clearSavedPassLocally(): void {
+export function clearSavedPassLocally(scope: 'jb' | 'sg' = 'jb'): void {
   try {
-    window.localStorage.removeItem(SAVED_PASS_KEY);
+    window.localStorage.removeItem(passStorageKey(scope));
   } catch {
     // Ignore
   }
@@ -107,7 +112,8 @@ export function clearLocalBests(): void {
 
 export async function trackArcadeEvent(
   params: Omit<TrackEventInput, 'visitorId'>,
-  onPassRefreshed?: (updated: PublicClaimResult) => void
+  onPassRefreshed?: (updated: PublicClaimResult) => void,
+  scope: 'jb' | 'sg' = 'jb'
 ): Promise<void> {
   const payload: TrackEventInput = {
     visitorId: getOrCreateVisitorId(),
@@ -126,7 +132,7 @@ export async function trackArcadeEvent(
         claim?: PublicClaimResult | null;
       } | null;
       if (data?.claim) {
-        savePassLocally(data.claim);
+        savePassLocally(data.claim, scope);
         onPassRefreshed?.(data.claim);
       }
     }

@@ -68,7 +68,12 @@ export function normalizePhoneForWhatsApp(
   }
 
   if (digits.startsWith('0')) {
-    digits = cleanCountry + digits.slice(1);
+    if (cleanCountry === '65' && digits.startsWith('01') && digits.length >= 10 && digits.length <= 11) {
+      // Malaysian mobile entered on Singapore form without +60 (SG numbers never start with 01)
+      digits = '60' + digits.slice(1);
+    } else {
+      digits = cleanCountry + digits.slice(1);
+    }
   } else if (cleanCountry === '60' && (digits.startsWith('8') || digits.startsWith('9')) && digits.length === 8) {
     // 8-digit Singapore mobile entered without +65
     digits = '65' + digits;

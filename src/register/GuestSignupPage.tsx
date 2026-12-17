@@ -13,6 +13,13 @@ import {
   buildInviteIcsContent,
 } from '../invite/kingOfGloryInvite.ts';
 import {
+  SINGAPORE_INVITE,
+  SG_VENUE_ADDRESS_LABEL,
+  SG_VENUE_NAV_LINKS,
+  buildSgGoogleCalendarUrl,
+  buildSgIcsContent,
+} from '../invite/singaporeInvite.ts';
+import {
   CalendarIcon,
   CheckCircleIcon,
   DownloadIcon,
@@ -28,9 +35,16 @@ import { ChristmasCastleMagic } from '../components/ChristmasCastleMagic.tsx';
 import { VenueMap } from './VenueMap.tsx';
 
 const PASS_STORAGE_KEY = 'ccc_kog_guest_pass_v1';
+const SG_PASS_STORAGE_KEY = 'ccc_kog_sg_guest_pass_v1';
 const MAX_SEATS = KING_OF_GLORY_INVITE.maxSeatsPerRegistration;
 const MAX_PEOPLE_GLYPHS = 8;
 const { venue } = KING_OF_GLORY_INVITE;
+
+type GuestCampus = 'jb' | 'sg';
+
+function getPassStorageKey(campus: GuestCampus): string {
+  return campus === 'sg' ? SG_PASS_STORAGE_KEY : PASS_STORAGE_KEY;
+}
 
 type FieldName = 'guestName' | 'guestPhone' | 'seats' | 'pickupArea';
 type FieldErrors = Partial<Record<FieldName, string>>;
@@ -42,9 +56,9 @@ type FormValues = {
   pickupArea: string;
 };
 
-function loadSavedPass(): GuestSignupResult | null {
+function loadSavedPass(campus: GuestCampus = 'jb'): GuestSignupResult | null {
   try {
-    const raw = localStorage.getItem(PASS_STORAGE_KEY);
+    const raw = localStorage.getItem(getPassStorageKey(campus));
     if (!raw) return null;
     const p = JSON.parse(raw) as Partial<GuestSignupResult>;
     if (typeof p.confirmationCode === 'string' && typeof p.guestName === 'string' && typeof p.seats === 'number') {
@@ -65,10 +79,11 @@ function loadSavedPass(): GuestSignupResult | null {
   return null;
 }
 
-function savePass(pass: GuestSignupResult | null): void {
+function savePass(pass: GuestSignupResult | null, campus: GuestCampus = 'jb'): void {
   try {
-    if (pass) localStorage.setItem(PASS_STORAGE_KEY, JSON.stringify(pass));
-    else localStorage.removeItem(PASS_STORAGE_KEY);
+    const key = getPassStorageKey(campus);
+    if (pass) localStorage.setItem(key, JSON.stringify(pass));
+    else localStorage.removeItem(key);
   } catch {
     // Storage may be full or disabled (private mode); the confirmation still shows on screen.
   }
@@ -80,7 +95,7 @@ function newRequestId(): string {
     : `guest-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function validate(field: FieldName, v: FormValues): string | undefined {
+function validate(field: FieldName, v: FormValues, campus: GuestCampus = 'jb'): string | undefined {
   switch (field) {
     case 'guestName':
       return v.guestName.trim().length < 2 ? 'Please enter your name (at least 2 characters).' : undefined;
@@ -88,7 +103,9 @@ function validate(field: FieldName, v: FormValues): string | undefined {
       if (!v.guestPhone.trim()) return 'Please enter your WhatsApp number.';
       const digits = v.guestPhone.replace(/\D/g, '');
       return digits.length < 8 || digits.length > 15
-        ? 'Please enter a valid mobile number, for example 012-345 6789.'
+        ? campus === 'sg'
+          ? 'Please enter a valid mobile number, for example +65 9123 4567.'
+          : 'Please enter a valid mobile number, for example 012-345 6789.'
         : undefined;
     }
     case 'seats':
@@ -170,7 +187,8 @@ function PeopleGlyphs({ count }: { count: number }) {
   );
 }
 
-function EventFacts({ variant }: { variant: 'hero' | 'ticket' }) {
+function EventFacts({ variant, campus = 'jb' }: { variant: 'hero' | 'ticket'; campus?: GuestCampus }) {
+  const isSg = campus === 'sg';
   return (
     <dl className={`rg-facts rg-facts--${variant}`}>
       <div className="rg-facts__row">
@@ -179,8 +197,8 @@ function EventFacts({ variant }: { variant: 'hero' | 'ticket' }) {
           <span className="visually-hidden">Date</span>
         </dt>
         <dd>
-          <strong>{KING_OF_GLORY_INVITE.dateLabel}</strong>
-          <span>Christmas Celebration</span>
+          <strong>{isSg ? SINGAPORE_INVITE.dateLabel : KING_OF_GLORY_INVITE.dateLabel}</strong>
+          <span>{isSg ? 'Christmas Celebration Service' : 'Christmas Celebration'}</span>
         </dd>
       </div>
       <div className="rg-facts__row">
@@ -189,8 +207,10 @@ function EventFacts({ variant }: { variant: 'hero' | 'ticket' }) {
           <span className="visually-hidden">Time</span>
         </dt>
         <dd>
-          <strong>{KING_OF_GLORY_INVITE.timeLabel}</strong>
-          <span>Please arrive by {KING_OF_GLORY_INVITE.arriveByLabel}</span>
+          <strong>{isSg ? SINGAPORE_INVITE.timeLabel : KING_OF_GLORY_INVITE.timeLabel}</strong>
+          <span>
+            Please arrive by {isSg ? SINGAPORE_INVITE.arriveByLabel : KING_OF_GLORY_INVITE.arriveByLabel}
+          </span>
         </dd>
       </div>
       <div className="rg-facts__row">
@@ -200,10 +220,12 @@ function EventFacts({ variant }: { variant: 'hero' | 'ticket' }) {
         </dt>
         <dd>
           <strong>
-            {venue.building}, {venue.floor}
+            {isSg ? `${SINGAPORE_INVITE.venue.building}, Singapore` : `${venue.building}, ${venue.floor}`}
           </strong>
           <span>
-            {venue.room} · {variant === 'ticket' ? VENUE_ADDRESS_LABEL : 'Jalan Dato Abdullah Tahir, Johor Bahru'}
+            {isSg
+              ? `${SG_VENUE_ADDRESS_LABEL} · Nearest MRT: ${SINGAPORE_INVITE.venue.nearestMrt}`
+              : `${venue.room} · ${variant === 'ticket' ? VENUE_ADDRESS_LABEL : 'Jalan Dato Abdullah Tahir, Johor Bahru'}`}
           </span>
         </dd>
       </div>
@@ -211,19 +233,25 @@ function EventFacts({ variant }: { variant: 'hero' | 'ticket' }) {
   );
 }
 
-function BrandBar() {
+function BrandBar({ campus = 'jb' }: { campus?: GuestCampus }) {
+  const isSg = campus === 'sg';
   return (
     <header className="rg-brand">
       <span className="rg-brand__mark" aria-hidden="true">
         <MangerCrownMark />
       </span>
-      <span className="rg-brand__name">{KING_OF_GLORY_INVITE.churchShortName}</span>
-      <span className="rg-brand__church">{KING_OF_GLORY_INVITE.churchFullName}</span>
+      <span className="rg-brand__name">
+        {isSg ? SINGAPORE_INVITE.churchShortName : KING_OF_GLORY_INVITE.churchShortName}
+      </span>
+      <span className="rg-brand__church">
+        {isSg ? SINGAPORE_INVITE.churchFullName : KING_OF_GLORY_INVITE.churchFullName}
+      </span>
     </header>
   );
 }
 
-function InviteHero() {
+function InviteHero({ campus = 'jb' }: { campus?: GuestCampus }) {
+  const isSg = campus === 'sg';
   return (
     <section className="rg-hero rg-shadow" aria-labelledby="rg-hero-title">
       <div className="rg-stamp rg-stamp--red">
@@ -234,15 +262,31 @@ function InviteHero() {
             <CornerFlourish className="rg-flourish--tr" />
             <CornerFlourish className="rg-flourish--bl" />
             <CornerFlourish className="rg-flourish--br" />
-            <p className="rg-hero__eyebrow">{KING_OF_GLORY_INVITE.tagline}</p>
+            <p className="rg-hero__eyebrow">
+              {isSg ? SINGAPORE_INVITE.tagline : KING_OF_GLORY_INVITE.tagline}
+            </p>
             <h1 id="rg-hero-title" className="rg-hero__title">
-              Come celebrate Christmas with us
+              {isSg ? SINGAPORE_INVITE.heroHeadline : 'Come celebrate Christmas with us'}
             </h1>
             <p className="rg-hero__lead">
-              You’re warmly invited to a Christmas Celebration evening with us. Bring your loved ones — we’ll save
-              seats for all of you.
+              {isSg
+                ? SINGAPORE_INVITE.heroLead
+                : 'You’re warmly invited to a Christmas Celebration evening with us. Bring your loved ones — we’ll save seats for all of you.'}
             </p>
-            <EventFacts variant="hero" />
+            {isSg && (
+              <p
+                style={{
+                  margin: '0 0 18px',
+                  fontSize: '0.9rem',
+                  fontStyle: 'italic',
+                  color: 'rgba(255, 241, 212, 0.92)',
+                  lineHeight: 1.5,
+                }}
+              >
+                “{SINGAPORE_INVITE.verse.text}” — <strong>{SINGAPORE_INVITE.verse.reference}</strong>
+              </p>
+            )}
+            <EventFacts variant="hero" campus={campus} />
             <MangerCrownMark className="rg-hero__manger" />
           </div>
         </div>
@@ -257,13 +301,21 @@ function InviteHero() {
 
 export function GuestSignupPage({
   skipOpeningOverlay = false,
+  campus = 'jb',
 }: {
   skipOpeningOverlay?: boolean;
+  campus?: GuestCampus;
 } = {}) {
-  const [completed, setCompleted] = useState<GuestSignupResult | null>(() => loadSavedPass());
+  const isSg = campus === 'sg';
+  const [completed, setCompleted] = useState<GuestSignupResult | null>(() => loadSavedPass(campus));
   // Show the opening envelope only on a fresh first visit (never on QR re-scan or "Register another guest").
-  const [showEnvelope] = useState<boolean>(() => !skipOpeningOverlay && !loadSavedPass());
+  const [showEnvelope] = useState<boolean>(() => !skipOpeningOverlay && !loadSavedPass(campus));
   const [justRegistered, setJustRegistered] = useState(false);
+
+  useEffect(() => {
+    setCompleted(loadSavedPass(campus));
+    setJustRegistered(false);
+  }, [campus]);
 
   const [guestName, setGuestName] = useState('');
   const [guestPhone, setGuestPhone] = useState('');
@@ -299,7 +351,7 @@ export function GuestSignupPage({
 
   const handleBlur = (field: FieldName, label: string) => {
     if (!interacted[field]) return;
-    const message = validate(field, values);
+    const message = validate(field, values, campus);
     setErrors((prev) => ({ ...prev, [field]: message }));
     window.clearTimeout(announceTimerRef.current);
     if (message) {
@@ -326,10 +378,10 @@ export function GuestSignupPage({
     setSubmitError('');
 
     const nextErrors: FieldErrors = {
-      guestName: validate('guestName', values),
-      guestPhone: validate('guestPhone', values),
-      seats: validate('seats', values),
-      pickupArea: validate('pickupArea', values),
+      guestName: validate('guestName', values, campus),
+      guestPhone: validate('guestPhone', values, campus),
+      seats: validate('seats', values, campus),
+      pickupArea: validate('pickupArea', values, campus),
     };
     setErrors(nextErrors);
     setInteracted({ guestName: true, guestPhone: true, seats: true, pickupArea: needsTransport });
@@ -349,9 +401,11 @@ export function GuestSignupPage({
         invitedBy: invitedBy.trim(),
         needsTransport,
         pickupArea: needsTransport ? pickupArea.trim() : '',
+        countryCode: isSg ? '65' : '60',
+        campus,
         clientRequestId: requestIdRef.current,
       });
-      savePass(guest);
+      savePass(guest, campus);
       setJustRegistered(true);
       setCompleted(guest);
       playCinematicConfirmationSound();
@@ -370,7 +424,7 @@ export function GuestSignupPage({
   };
 
   const handleRegisterAnother = () => {
-    savePass(null);
+    savePass(null, campus);
     setCompleted(null);
     setJustRegistered(false);
     setGuestName('');
@@ -391,18 +445,19 @@ export function GuestSignupPage({
   return (
     <div className="rg">
       {showEnvelope && <ChristmasCastleMagic variant="register" />}
-      <BrandBar />
+      <BrandBar campus={campus} />
 
       {completed ? (
         <GuestDone
           pass={completed}
+          campus={campus}
           justRegistered={justRegistered}
           headingRef={doneHeadingRef}
           onRegisterAnother={handleRegisterAnother}
         />
       ) : (
         <div className="rg-layout">
-          <InviteHero />
+          <InviteHero campus={campus} />
 
           <section className="rg-card" aria-labelledby="rg-form-title">
             <p className="rg-step">
@@ -414,7 +469,9 @@ export function GuestSignupPage({
               Save your seats
             </h2>
             <p className="rg-card__sub">
-              It takes less than a minute. Right after, I’ll show you exactly how to get to {venue.building}.
+              {isSg
+                ? `It takes less than a minute. Right after, we’ll show you the exact route from MacPherson MRT to ${SINGAPORE_INVITE.venue.building}.`
+                : `It takes less than a minute. Right after, I’ll show you exactly how to get to ${venue.building}.`}
             </p>
 
             <form className="rg-form" action="/api/public/guest-signup" method="post" noValidate onSubmit={handleSubmit}>
@@ -456,7 +513,9 @@ export function GuestSignupPage({
                   WhatsApp number
                 </label>
                 <span id="rg-guestPhone-hint" className="rg-hint">
-                  e.g. 012-345 6789 — only used to confirm your seats.
+                  {isSg
+                    ? 'e.g. +65 9123 4567 — only used to confirm your seats.'
+                    : 'e.g. 012-345 6789 — only used to confirm your seats.'}
                 </span>
                 <input
                   ref={phoneRef}
@@ -608,7 +667,11 @@ export function GuestSignupPage({
                       maxLength={200}
                       autoComplete="street-address"
                       enterKeyHint="next"
-                      placeholder="e.g. Taman Universiti, Skudai, Tampoi, or full address"
+                      placeholder={
+                        isSg
+                          ? 'e.g. MacPherson, Paya Lebar, Aljunied, or postal code'
+                          : 'e.g. Taman Universiti, Skudai, Tampoi, or full address'
+                      }
                       className="rg-input"
                       value={pickupArea}
                       aria-invalid={errors.pickupArea ? 'true' : 'false'}
@@ -672,8 +735,27 @@ export function GuestSignupPage({
 
               <p className="rg-trust">
                 <ShieldCheckIcon size={16} />
-                <span>Your details stay with the {KING_OF_GLORY_INVITE.churchShortName} welcome team.</span>
+                <span>
+                  Your details stay with the{' '}
+                  {isSg ? SINGAPORE_INVITE.churchShortName : KING_OF_GLORY_INVITE.churchShortName} welcome team.
+                </span>
               </p>
+
+              {isSg && (
+                <p
+                  className="rg-hint"
+                  style={{ textAlign: 'center', marginTop: '4px', lineHeight: 1.5 }}
+                >
+                  For further information, contact{' '}
+                  <a href="tel:+6589992682" style={{ color: 'inherit', fontWeight: 700 }}>
+                    +65 8999 2682 (Daniel)
+                  </a>{' '}
+                  /{' '}
+                  <a href="tel:+6591336046" style={{ color: 'inherit', fontWeight: 700 }}>
+                    +65 9133 6046 (Sherrin)
+                  </a>
+                </p>
+              )}
             </form>
           </section>
         </div>
@@ -692,21 +774,34 @@ export function GuestSignupPage({
 
 interface GuestDoneProps {
   pass: GuestSignupResult;
+  campus?: GuestCampus;
   justRegistered?: boolean;
   headingRef: RefObject<HTMLHeadingElement | null>;
   onRegisterAnother: () => void;
 }
 
-function GuestDone({ pass, justRegistered = false, headingRef, onRegisterAnother }: GuestDoneProps) {
+function GuestDone({
+  pass,
+  campus = 'jb',
+  justRegistered = false,
+  headingRef,
+  onRegisterAnother,
+}: GuestDoneProps) {
+  const isSg = campus === 'sg';
+  const navLinks = isSg ? SG_VENUE_NAV_LINKS : VENUE_NAV_LINKS;
+  const googleCalHref = isSg ? buildSgGoogleCalendarUrl() : buildInviteGoogleCalendarUrl();
   const [icsError, setIcsError] = useState('');
 
   const downloadIcs = () => {
     try {
-      const blob = new Blob([buildInviteIcsContent(pass.confirmationCode)], { type: 'text/calendar;charset=utf-8' });
+      const icsData = isSg
+        ? buildSgIcsContent(pass.confirmationCode)
+        : buildInviteIcsContent(pass.confirmationCode);
+      const blob = new Blob([icsData], { type: 'text/calendar;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'cccjb-christmas-celebration.ics';
+      a.download = isSg ? 'sg-christmas-celebration.ics' : 'cccjb-christmas-celebration.ics';
       document.body.append(a);
       a.click();
       a.remove();
@@ -752,7 +847,7 @@ function GuestDone({ pass, justRegistered = false, headingRef, onRegisterAnother
                     </div>
                   </div>
                 )}
-                <EventFacts variant="ticket" />
+                <EventFacts variant="ticket" campus={campus} />
               </div>
             </div>
           </div>
@@ -760,17 +855,17 @@ function GuestDone({ pass, justRegistered = false, headingRef, onRegisterAnother
         </div>
 
         <div className="rg-actions">
-          <a className="rg-btn rg-btn--primary" href={VENUE_NAV_LINKS.googleMaps} target="_blank" rel="noopener noreferrer">
+          <a className="rg-btn rg-btn--primary" href={navLinks.googleMaps} target="_blank" rel="noopener noreferrer">
             <MapPinIcon size={18} />
             <span>Directions in Google Maps</span>
           </a>
-          <a className="rg-btn rg-btn--waze" href={VENUE_NAV_LINKS.waze} target="_blank" rel="noopener noreferrer">
+          <a className="rg-btn rg-btn--waze" href={navLinks.waze} target="_blank" rel="noopener noreferrer">
             <WazeIcon size={18} />
             <span>Open in Waze</span>
           </a>
           <a
             className="rg-btn rg-btn--ghost"
-            href={buildInviteGoogleCalendarUrl()}
+            href={googleCalHref}
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -795,9 +890,20 @@ function GuestDone({ pass, justRegistered = false, headingRef, onRegisterAnother
           <div className="rg-qr-reminder__body">
             <strong>Need directions on the day of celebration?</strong>
             <p>
-              Just <strong>scan the QR code on your invitation card again</strong> on{' '}
-              {KING_OF_GLORY_INVITE.dateLabel} — it will open straight back to this page with your Google Maps / Waze
-              links and step-by-step driving, parking &amp; lift guide.
+              {isSg ? (
+                <>
+                  Just <strong>scan the QR code on your invitation card again</strong> on{' '}
+                  {SINGAPORE_INVITE.dateLabel} — it will open straight back to this page with your Google Maps / Waze
+                  links and MacPherson MRT walking guide. For info, contact{' '}
+                  <strong>+65 8999 2682 (Daniel)</strong> or <strong>+65 9133 6046 (Sherrin)</strong>.
+                </>
+              ) : (
+                <>
+                  Just <strong>scan the QR code on your invitation card again</strong> on{' '}
+                  {KING_OF_GLORY_INVITE.dateLabel} — it will open straight back to this page with your Google Maps / Waze
+                  links and step-by-step driving, parking &amp; lift guide.
+                </>
+              )}
             </p>
           </div>
         </div>
@@ -806,39 +912,67 @@ function GuestDone({ pass, justRegistered = false, headingRef, onRegisterAnother
       <section className="rg-route" aria-labelledby="rg-route-title">
         <div className="rg-route__head">
           <h2 id="rg-route-title" className="rg-route__title">
-            Your way to {venue.building}
+            Your way to {isSg ? SINGAPORE_INVITE.venue.building : venue.building}
           </h2>
           <p className="rg-route__sub">
-            Follow the quick guide below or tap each stop on the 3D map to preview driving in, parking after Level 3
-            (Level 4 &amp; above), and taking the car park lift to {venue.floor}, {venue.room}.
+            {isSg
+              ? 'Follow the quick guide below or tap each stop on the 3D map to preview walking 200 m from MacPherson MRT (Exit B) to Yuanju Wellness (#01-01A).'
+              : `Follow the quick guide below or tap each stop on the 3D map to preview driving in, parking after Level 3 (Level 4 & above), and taking the car park lift to ${venue.floor}, ${venue.room}.`}
           </p>
         </div>
 
-        <ol className="rg-arrival-tips" aria-label="Quick driving, parking and lift instructions">
-          <li>
-            <span className="rg-arrival-tips__badge">Drive in</span>
-            <span>
-              Turn into the <strong>{venue.building}</strong> driveway right off Jalan Dato Abdullah Tahir{' '}
-              <em>(coming by Grab? Drop off at Main Lobby)</em>.
-            </span>
-          </li>
-          <li>
-            <span className="rg-arrival-tips__badge rg-arrival-tips__badge--park">Park L4+</span>
-            <span>
-              Drive up the car park ramp <strong>past Level 3</strong> and park on{' '}
-              <strong>Level 4 or above</strong>.
-            </span>
-          </li>
-          <li>
-            <span className="rg-arrival-tips__badge rg-arrival-tips__badge--gold">Lift → L8</span>
-            <span>
-              Take the <strong>car park lift straight to {venue.floor}</strong> and follow our Christmas signs to{' '}
-              <strong>{venue.room}</strong> <em>(please arrive by {KING_OF_GLORY_INVITE.arriveByLabel})</em>.
-            </span>
-          </li>
-        </ol>
+        {isSg ? (
+          <ol className="rg-arrival-tips" aria-label="Quick MRT and arrival instructions">
+            <li>
+              <span className="rg-arrival-tips__badge">MRT · 200m</span>
+              <span>
+                Alight at <strong>MacPherson MRT Station (CC10 / DT26)</strong> and head out via{' '}
+                <strong>Exit B</strong>.
+              </span>
+            </li>
+            <li>
+              <span className="rg-arrival-tips__badge rg-arrival-tips__badge--park">2–3 min walk</span>
+              <span>
+                Walk <strong>200 m straight along Arumugam Road</strong> to{' '}
+                <strong>12 Arumugam Road, Singapore 409958</strong>{' '}
+                <em>(Grab/car? Drop off right outside 12 Arumugam Road)</em>.
+              </span>
+            </li>
+            <li>
+              <span className="rg-arrival-tips__badge rg-arrival-tips__badge--gold">Unit #01-01A</span>
+              <span>
+                Look for <strong>Yuanju Wellness</strong> on the ground floor (<strong>#01-01A</strong>). Need help?
+                Contact <strong>Daniel (+65 8999 2682)</strong> or <strong>Sherrin (+65 9133 6046)</strong>.
+              </span>
+            </li>
+          </ol>
+        ) : (
+          <ol className="rg-arrival-tips" aria-label="Quick driving, parking and lift instructions">
+            <li>
+              <span className="rg-arrival-tips__badge">Drive in</span>
+              <span>
+                Turn into the <strong>{venue.building}</strong> driveway right off Jalan Dato Abdullah Tahir{' '}
+                <em>(coming by Grab? Drop off at Main Lobby)</em>.
+              </span>
+            </li>
+            <li>
+              <span className="rg-arrival-tips__badge rg-arrival-tips__badge--park">Park L4+</span>
+              <span>
+                Drive up the car park ramp <strong>past Level 3</strong> and park on{' '}
+                <strong>Level 4 or above</strong>.
+              </span>
+            </li>
+            <li>
+              <span className="rg-arrival-tips__badge rg-arrival-tips__badge--gold">Lift → L8</span>
+              <span>
+                Take the <strong>car park lift straight to {venue.floor}</strong> and follow our Christmas signs to{' '}
+                <strong>{venue.room}</strong> <em>(please arrive by {KING_OF_GLORY_INVITE.arriveByLabel})</em>.
+              </span>
+            </li>
+          </ol>
+        )}
 
-        <VenueMap />
+        <VenueMap campus={campus} />
       </section>
 
       <div className="rg-again">
