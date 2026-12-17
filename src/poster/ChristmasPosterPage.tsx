@@ -11,6 +11,7 @@ export type PosterPresetId = 'arcade' | 'register' | 'reserve' | 'sg-arcade' | '
 interface PosterPreset {
   id: PosterPresetId;
   campus: 'jb' | 'sg';
+  theme?: 'red' | 'green';
   tabLabel: string;
   url: string;
   displayUrl: string;
@@ -63,6 +64,7 @@ const POSTER_PRESETS: readonly PosterPreset[] = [
   {
     id: 'sg-arcade',
     campus: 'sg',
+    theme: 'green',
     tabLabel: 'SG Arcade (/sggame)',
     url: `${BASE_PUBLIC_URL}/sggame`,
     displayUrl: 'christmas.thisiscccbilingual.com/sggame',
@@ -90,8 +92,12 @@ const POSTER_PRESETS: readonly PosterPreset[] = [
   },
 ];
 
-/** Builds a razor-sharp vector QR matrix with rounded crimson modules and clean finder eyes. */
-function StylizedQrSvg({ url }: { url: string }) {
+/** Builds a razor-sharp vector QR matrix with rounded festive modules and clean finder eyes. */
+function StylizedQrSvg({ url, theme = 'red' }: { url: string; theme?: 'red' | 'green' }) {
+  const isGreen = theme === 'green';
+  const finderColor = isGreen ? '#0c4b2c' : '#7f1318';
+  const moduleColor = isGreen ? '#125936' : '#85151b';
+  const mangerColor = isGreen ? '#0e5231' : '#8a1014';
   const qrData = useMemo(() => {
     const qr = QRCode.create(url, { errorCorrectionLevel: 'H' });
     const size = qr.modules.size;
@@ -149,10 +155,10 @@ function StylizedQrSvg({ url }: { url: string }) {
               height={6.1}
               rx={1.5}
               fill="none"
-              stroke="#7f1318"
+              stroke={finderColor}
               strokeWidth={0.92}
             />
-            <rect x={1.95} y={1.95} width={3.1} height={3.1} rx={0.85} fill="#7f1318" />
+            <rect x={1.95} y={1.95} width={3.1} height={3.1} rx={0.85} fill={finderColor} />
           </g>
         ))}
 
@@ -165,7 +171,7 @@ function StylizedQrSvg({ url }: { url: string }) {
             width={0.84}
             height={0.84}
             rx={0.22}
-            fill="#85151b"
+            fill={moduleColor}
           />
         ))}
       </g>
@@ -188,7 +194,7 @@ function StylizedQrSvg({ url }: { url: string }) {
           fill="#d99728"
           d="M18 46 L24 36 L28 44 L34 33 L40 43 L46 34 L52 43 L58 33 L64 43 L70 34 L76 43 L82 33 L88 44 L94 36 L100 46 Z"
         />
-        <g fill="#8a1014">
+        <g fill={mangerColor}>
           <path d="M14 45 H106 L96 66 H24 Z" />
           <path d="M30 64 L44 64 L30 90 L20 90 Z" />
           <path d="M76 64 L90 64 L100 90 L90 90 Z" />
@@ -424,6 +430,7 @@ export function ChristmasPosterPage({
 
   const preset = POSTER_PRESETS.find((p) => p.id === presetId) ?? POSTER_PRESETS[0];
   const isSg = preset.campus === 'sg';
+  const isGreenTheme = preset.theme === 'green';
 
   const handlePrintPdf = () => {
     setExportNote('Tip: In the print dialog, choose “Save as PDF”, Paper Size: A4, Margins: None, Background Graphics: ON.');
@@ -504,10 +511,10 @@ export function ChristmasPosterPage({
       <main className="a4-stage">
         <article
           ref={sheetRef}
-          className="a4-sheet"
+          className={`a4-sheet${isGreenTheme ? ' a4-sheet--green' : ''}`}
           aria-label={`A4 Christmas Arcade QR Poster linking to ${preset.url}`}
         >
-          {/* Full-bleed candy-striped red border + razor-sharp scalloped cream stamp */}
+          {/* Full-bleed candy-striped festive border + razor-sharp scalloped cream stamp */}
           <svg
             className="a4-sheet__backdrop"
             viewBox="0 0 2100 2970"
@@ -516,21 +523,33 @@ export function ChristmasPosterPage({
           >
             <defs>
               <pattern
-                id="a4-candy-stripes"
+                id={isGreenTheme ? 'a4-candy-stripes-green' : 'a4-candy-stripes'}
                 width="260"
                 height="260"
                 patternUnits="userSpaceOnUse"
                 patternTransform="rotate(5)"
               >
-                <rect x="0" y="0" width="130" height="260" fill="#c1272d" />
-                <rect x="130" y="0" width="130" height="260" fill="#98181e" />
+                <rect x="0" y="0" width="130" height="260" fill={isGreenTheme ? '#176b41' : '#c1272d'} />
+                <rect x="130" y="0" width="130" height="260" fill={isGreenTheme ? '#0d4a2b' : '#98181e'} />
               </pattern>
               <filter id="a4-stamp-shadow" x="-5%" y="-5%" width="110%" height="110%">
-                <feDropShadow dx="0" dy="14" stdDeviation="16" floodColor="#4a070a" floodOpacity="0.28" />
+                <feDropShadow
+                  dx="0"
+                  dy="14"
+                  stdDeviation="16"
+                  floodColor={isGreenTheme ? '#042113' : '#4a070a'}
+                  floodOpacity="0.3"
+                />
               </filter>
             </defs>
 
-            <rect x="0" y="0" width="2100" height="2970" fill="url(#a4-candy-stripes)" />
+            <rect
+              x="0"
+              y="0"
+              width="2100"
+              height="2970"
+              fill={`url(#${isGreenTheme ? 'a4-candy-stripes-green' : 'a4-candy-stripes'})`}
+            />
             <path d={SCALLOP_STAMP_PATH} fill="#fbf6eb" filter="url(#a4-stamp-shadow)" />
           </svg>
 
@@ -565,7 +584,7 @@ export function ChristmasPosterPage({
             {/* Hero Center QR Frame */}
             <div className="a4-qr-zone">
               <div className="a4-qr-card">
-                <StylizedQrSvg url={preset.url} />
+                <StylizedQrSvg url={preset.url} theme={preset.theme} />
                 <div className="a4-qr-card__pill">{preset.scanBadge}</div>
               </div>
               <p className="a4-url-label">{preset.displayUrl}</p>

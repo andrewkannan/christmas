@@ -503,7 +503,9 @@ export function App() {
     <div
       className={`app-shell ${isWideRoute ? 'app-shell--wide' : ''} ${
         routeMode === 'present' ? 'app-shell--present' : ''
-      } ${isGuestInviteRoute ? 'app-shell--invite' : ''}`}
+      } ${isGuestInviteRoute ? 'app-shell--invite' : ''} ${
+        routeMode === 'sggame' ? 'app-shell--sg-arcade' : ''
+      }`}
     >
       <a href="#main-content" className="skip-link visually-hidden">
         Skip to main content
