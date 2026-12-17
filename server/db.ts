@@ -192,6 +192,8 @@ interface RawLeadRow {
   created_at: string;
   attended?: number;
   attended_at?: string;
+  needs_transport?: number;
+  pickup_area?: string;
 }
 
 interface LeadEventAggRow {
@@ -352,8 +354,9 @@ export class ArcadeDatabase {
             id, client_request_id, visitor_id, redemption_code, claim_token,
             name, raw_phone, normalized_phone, game_played, score, target_score,
             volunteer_name, gift_claimed, whatsapp_sent, followup_status,
-            notes, notes_updated_at, created_at, attended, attended_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            notes, notes_updated_at, created_at, attended, attended_at,
+            needs_transport, pickup_area
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
         for (const l of snap.leads) {
           insertLead.run(
@@ -376,7 +379,9 @@ export class ArcadeDatabase {
             l.notes_updated_at,
             l.created_at,
             l.attended ? 1 : 0,
-            l.attended_at || ''
+            l.attended_at || '',
+            l.needs_transport ? 1 : 0,
+            l.pickup_area || ''
           );
         }
 
@@ -972,7 +977,9 @@ export class ArcadeDatabase {
         notes_updated_at TEXT NOT NULL DEFAULT '',
         created_at TEXT NOT NULL,
         attended INTEGER NOT NULL DEFAULT 0,
-        attended_at TEXT NOT NULL DEFAULT ''
+        attended_at TEXT NOT NULL DEFAULT '',
+        needs_transport INTEGER NOT NULL DEFAULT 0,
+        pickup_area TEXT NOT NULL DEFAULT ''
       );
 
       CREATE INDEX IF NOT EXISTS idx_leads_created_at ON leads(created_at DESC);
@@ -1158,6 +1165,14 @@ export class ArcadeDatabase {
 
       CREATE INDEX IF NOT EXISTS idx_hc_newcomers_slug ON home_church_newcomers(group_slug);
     `);
+
+    const leadCols = this.db.prepare('PRAGMA table_info(leads)').all() as Array<{ name: string }>;
+    if (!leadCols.some((c) => c.name === 'needs_transport')) {
+      this.db.exec('ALTER TABLE leads ADD COLUMN needs_transport INTEGER NOT NULL DEFAULT 0');
+    }
+    if (!leadCols.some((c) => c.name === 'pickup_area')) {
+      this.db.exec("ALTER TABLE leads ADD COLUMN pickup_area TEXT NOT NULL DEFAULT ''");
+    }
 
     const evangSlotCols = this.db.prepare('PRAGMA table_info(evangelism_slots)').all() as Array<{
       name: string;
@@ -1758,6 +1773,18 @@ export class ArcadeDatabase {
           ? existing.attended_at || new Date(this.now()).toISOString()
           : ''
         : existing.attended_at || '';
+    const nextNeedsTransport =
+      patch.needsTransport !== undefined
+        ? patch.needsTransport
+          ? 1
+          : 0
+        : (existing.needs_transport ?? 0);
+    const nextPickupArea =
+      patch.needsTransport === false
+        ? ''
+        : patch.pickupArea !== undefined
+          ? patch.pickupArea.trim().slice(0, 200)
+          : (existing.pickup_area ?? '');
 
     this.db
       .prepare(
@@ -1769,7 +1796,9 @@ export class ArcadeDatabase {
              notes_updated_at = ?,
              volunteer_name = ?,
              attended = ?,
-             attended_at = ?
+             attended_at = ?,
+             needs_transport = ?,
+             pickup_area = ?
          WHERE id = ?`
       )
       .run(
@@ -1781,6 +1810,8 @@ export class ArcadeDatabase {
         nextVolunteer,
         nextAttended,
         nextAttendedAt,
+        nextNeedsTransport,
+        nextPickupArea,
         id
       );
     this.syncLeadById(id);
@@ -4183,6 +4214,18 @@ export class ArcadeDatabase {
         : existing.church_zone;
     const nextAddress =
       patch.address !== undefined ? patch.address.trim().slice(0, 400) : existing.address;
+    const nextNeedsTransport =
+      patch.needsTransport !== undefined
+        ? patch.needsTransport
+          ? 1
+          : 0
+        : (existing.needs_transport ?? 0);
+    const nextPickupArea =
+      patch.needsTransport === false
+        ? ''
+        : patch.pickupArea !== undefined
+          ? patch.pickupArea.trim().slice(0, 200)
+          : (existing.pickup_area ?? '');
 
     let nextMemberName = existing.member_name;
     let nextMemberPhone = existing.member_phone;
@@ -4226,7 +4269,7 @@ export class ArcadeDatabase {
         `UPDATE soul_registrations
          SET person_type = ?, member_name = ?, member_phone = ?, member_normalized_phone = ?,
              attended = ?, attended_at = ?, whatsapp_sent = ?, notes = ?,
-             member_count = ?, church_zone = ?, address = ?
+             member_count = ?, church_zone = ?, address = ?, needs_transport = ?, pickup_area = ?
          WHERE id = ?`
       )
       .run(
@@ -4241,6 +4284,8 @@ export class ArcadeDatabase {
         nextCount,
         nextZone,
         nextAddress,
+        nextNeedsTransport,
+        nextPickupArea,
         id
       );
 
@@ -4797,13 +4842,17 @@ export class ArcadeDatabase {
       if (isWaSent) {
         whatsappSentCount += 1;
       }
+      const isSgLead = /^singapore\b/i.test((l.volunteer_name || '').trim());
+      const waBaseUrl = isSgLead
+        ? `${publicBaseUrl.replace(/\/+$/, '')}/sggame`
+        : publicBaseUrl;
       const waParams = {
         normalizedPhone: l.normalized_phone,
         guestName: l.name,
         volunteerName: l.volunteer_name,
         claimToken: l.claim_token,
-        settings,
-        publicBaseUrl,
+        settings: isSgLead ? SINGAPORE_ARCADE_SETTINGS : settings,
+        publicBaseUrl: waBaseUrl,
       };
       unified.push({
         uid: `arcade-${l.id}`,
@@ -4816,6 +4865,8 @@ export class ArcadeDatabase {
         soulNormalizedPhone: l.normalized_phone,
         memberCount: 1,
         address: '',
+        needsTransport: Boolean(l.needs_transport),
+        pickupArea: l.pickup_area || '',
         memberName: l.volunteer_name || 'Direct Arcade Scan',
         memberPhone: '',
         memberNormalizedPhone: '',

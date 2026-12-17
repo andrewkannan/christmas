@@ -222,6 +222,8 @@ export interface LeadPatchInput {
   followUpStatus?: FollowUpStatus;
   volunteerName?: string;
   attended?: boolean;
+  needsTransport?: boolean;
+  pickupArea?: string;
 }
 
 export interface TeamLeadRecord {
@@ -826,6 +828,8 @@ export interface SoulRegistrationPatchInput {
   churchZone?: string;
   address?: string;
   personType?: SoulPersonType;
+  needsTransport?: boolean;
+  pickupArea?: string;
 }
 
 export interface SoulRegistrationRecord {

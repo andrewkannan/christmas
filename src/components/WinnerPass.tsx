@@ -629,7 +629,7 @@ export function WinnerPass({
 
                   <div className="vip-invitation__crest-row">
                     <span className="vip-invitation__badge">
-                      <span>{isSg ? SINGAPORE_INVITE.tagline : KING_OF_GLORY_INVITE.tagline}</span>
+                      <span>{isSg ? 'Christmas · Singapore' : KING_OF_GLORY_INVITE.tagline}</span>
                     </span>
                     <span className="vip-invitation__free-tag">Free Entry</span>
                   </div>
@@ -639,29 +639,23 @@ export function WinnerPass({
                   </div>
 
                   <h2 className="vip-invitation__title">
-                    {isSg ? SINGAPORE_INVITE.heroHeadline : 'Come celebrate Christmas with us'}
+                    {isSg ? SINGAPORE_INVITE.title : 'Come celebrate Christmas with us'}
                   </h2>
                   <p className="vip-invitation__subtitle">
                     {isSg
-                      ? SINGAPORE_INVITE.heroLead
+                      ? 'Singapore, come celebrate Christmas with us!'
                       : 'You’re warmly invited to a Christmas Celebration evening with us. Bring your loved ones — we’ll save a place for you!'}
                   </p>
 
-                  <div className="vip-invitation__promise">
-                    <SparkleIcon size={15} />
-                    <span>
-                      {isSg ? (
-                        <>
-                          “{SINGAPORE_INVITE.verse.text}” — <strong>{SINGAPORE_INVITE.verse.reference}</strong>
-                        </>
-                      ) : (
-                        <>
-                          Join our <strong>Celebration Service</strong> &amp; receive the{' '}
-                          <strong>Greatest Gift</strong> there.
-                        </>
-                      )}
-                    </span>
-                  </div>
+                  {!isSg && (
+                    <div className="vip-invitation__promise">
+                      <SparkleIcon size={15} />
+                      <span>
+                        Join our <strong>Celebration Service</strong> &amp; receive the{' '}
+                        <strong>Greatest Gift</strong> there.
+                      </span>
+                    </div>
+                  )}
 
                   <dl className="vip-invitation__facts">
                     <div className="vip-invitation__fact-row">
@@ -671,23 +665,22 @@ export function WinnerPass({
                       </dt>
                       <dd>
                         <strong>{dateText}</strong>
-                        <span>{isSg ? 'Christmas Celebration Service' : 'Christmas Celebration'}</span>
+                        <span>{isSg ? `${timeText} · Arrive by ${SINGAPORE_INVITE.arriveByLabel}` : 'Christmas Celebration'}</span>
                       </dd>
                     </div>
 
-                    <div className="vip-invitation__fact-row">
-                      <dt>
-                        <TimerClockIcon size={17} />
-                        <span className="visually-hidden">Time</span>
-                      </dt>
-                      <dd>
-                        <strong>{timeText}</strong>
-                        <span>
-                          Please arrive by{' '}
-                          {isSg ? SINGAPORE_INVITE.arriveByLabel : KING_OF_GLORY_INVITE.arriveByLabel}
-                        </span>
-                      </dd>
-                    </div>
+                    {!isSg && (
+                      <div className="vip-invitation__fact-row">
+                        <dt>
+                          <TimerClockIcon size={17} />
+                          <span className="visually-hidden">Time</span>
+                        </dt>
+                        <dd>
+                          <strong>{timeText}</strong>
+                          <span>Please arrive by {KING_OF_GLORY_INVITE.arriveByLabel}</span>
+                        </dd>
+                      </div>
+                    )}
 
                     <div className="vip-invitation__fact-row">
                       <dt>
@@ -695,8 +688,12 @@ export function WinnerPass({
                         <span className="visually-hidden">Venue</span>
                       </dt>
                       <dd>
-                        <strong>{displayVenueName}</strong>
-                        <span>{displayVenueAddress}</span>
+                        <strong>{isSg ? SINGAPORE_INVITE.venue.building : displayVenueName}</strong>
+                        <span>
+                          {isSg
+                            ? `${SG_VENUE_ADDRESS_LABEL} · MacPherson MRT (200 m)`
+                            : displayVenueAddress}
+                        </span>
                       </dd>
                     </div>
                   </dl>

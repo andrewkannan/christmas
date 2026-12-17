@@ -30,6 +30,8 @@ export interface PersistedLeadRow {
   created_at: string;
   attended?: number;
   attended_at?: string;
+  needs_transport?: number;
+  pickup_area?: string;
 }
 
 export interface PersistedAnalyticsEventRow {
@@ -262,11 +264,15 @@ export const POSTGRES_SCHEMA_SQL = `
     notes_updated_at TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
     attended INTEGER NOT NULL DEFAULT 0,
-    attended_at TEXT NOT NULL DEFAULT ''
+    attended_at TEXT NOT NULL DEFAULT '',
+    needs_transport INTEGER NOT NULL DEFAULT 0,
+    pickup_area TEXT NOT NULL DEFAULT ''
   );
 
   ALTER TABLE leads ADD COLUMN IF NOT EXISTS attended INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE leads ADD COLUMN IF NOT EXISTS attended_at TEXT NOT NULL DEFAULT '';
+  ALTER TABLE leads ADD COLUMN IF NOT EXISTS needs_transport INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE leads ADD COLUMN IF NOT EXISTS pickup_area TEXT NOT NULL DEFAULT '';
 
   CREATE INDEX IF NOT EXISTS idx_pg_leads_created_at ON leads(created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_pg_leads_volunteer ON leads(volunteer_name);
@@ -597,6 +603,8 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       created_at: String(r.created_at),
       attended: r.attended ? 1 : 0,
       attended_at: String(r.attended_at ?? ''),
+      needs_transport: r.needs_transport ? 1 : 0,
+      pickup_area: String(r.pickup_area ?? ''),
     }));
 
     const events: PersistedAnalyticsEventRow[] = eventsRes.rows.map((r) => ({
@@ -793,12 +801,14 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
          id, client_request_id, visitor_id, redemption_code, claim_token,
          name, raw_phone, normalized_phone, game_played, score, target_score,
          volunteer_name, gift_claimed, whatsapp_sent, followup_status,
-         notes, notes_updated_at, created_at, attended, attended_at
+         notes, notes_updated_at, created_at, attended, attended_at,
+         needs_transport, pickup_area
        ) VALUES (
          $1, $2, $3, $4, $5,
          $6, $7, $8, $9, $10, $11,
          $12, $13, $14, $15,
-         $16, $17, $18, $19, $20
+         $16, $17, $18, $19, $20,
+         $21, $22
        )
        ON CONFLICT (id) DO UPDATE SET
          visitor_id = EXCLUDED.visitor_id,
@@ -815,7 +825,9 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
          notes = EXCLUDED.notes,
          notes_updated_at = EXCLUDED.notes_updated_at,
          attended = EXCLUDED.attended,
-         attended_at = EXCLUDED.attended_at`,
+         attended_at = EXCLUDED.attended_at,
+         needs_transport = EXCLUDED.needs_transport,
+         pickup_area = EXCLUDED.pickup_area`,
       [
         row.id,
         row.client_request_id,
@@ -837,6 +849,8 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
         row.created_at,
         row.attended ? 1 : 0,
         row.attended_at ?? '',
+        row.needs_transport ? 1 : 0,
+        row.pickup_area ?? '',
       ]
     );
   }

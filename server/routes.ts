@@ -138,6 +138,8 @@ const LeadPatchSchema = z.object({
   followUpStatus: z.enum(['new', 'contacted', 'replied', 'confirmed', 'not_free']).optional(),
   volunteerName: z.string().trim().max(40).optional(),
   attended: z.boolean().optional(),
+  needsTransport: z.boolean().optional(),
+  pickupArea: z.string().trim().max(200).optional(),
 });
 
 const CreateTeamUserSchema = z.object({
@@ -441,6 +443,8 @@ const SoulRegistrationPatchSchema = z.object({
   churchZone: z.string().trim().min(1).max(80).optional(),
   address: z.string().trim().max(400).optional(),
   personType: z.enum(['church_member', 'invited_guest', 'direct_guest']).optional(),
+  needsTransport: z.boolean().optional(),
+  pickupArea: z.string().trim().max(200).optional(),
 });
 
 const CrownSettingsPatchSchema = z.object({

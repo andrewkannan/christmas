@@ -18655,3 +18655,36 @@ body:has(.evang-page) {
   padding: 0.24rem 0.62rem;
   font-size: 0.75rem;
 }
+
+.admin-transport-btn--active {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1.5px solid #f59e0b;
+  font-weight: 700;
+}
+
+.admin-transport-btn--active:hover:not(:disabled) {
+  background: #fde68a;
+  border-color: #d97706;
+  color: #78350f;
+}
+
+.admin-transport-editor {
+  margin-block-start: 0.45rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 10px;
+  background: #fffbeb;
+  border: 1px solid rgba(217, 119, 6, 0.35);
+  display: grid;
+  gap: 0.42rem;
+}
+
+.admin-transport-editor__label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #92400e;
+}
+
+.admin-transport-editor .admin-note-editor__btns {
+  flex-wrap: wrap;
+}

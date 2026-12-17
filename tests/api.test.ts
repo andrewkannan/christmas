@@ -2583,6 +2583,93 @@ describe('Christmas Pocket Arcade API & Security', () => {
     expect(sgLead.personalInviteUrl).toContain('/sggame/?pass=');
     expect(decodeURIComponent(sgLead.whatsappUrl)).toContain('Yuanju Wellness');
   });
+
+  it('allows admin to add, update, and remove a transport tag after registration on both guest signups and arcade leads', async () => {
+    // 1. Create a regular JB guest signup WITHOUT transport
+    await request(app)
+      .post('/api/public/guest-signup')
+      .send({
+        guestName: 'Suresh Nair',
+        guestPhone: '012-554 8899',
+        seats: 2,
+        needsTransport: false,
+        clientRequestId: 'post-reg-transport-guest-1',
+      })
+      .expect(201);
+
+    // 2. Create an arcade lead (arcade form has no transport checkbox)
+    await request(app)
+      .post('/api/leads')
+      .send({
+        name: 'Kavitha Raj',
+        phone: '017-662 3344',
+        countryCode: '60',
+        gamePlayed: 'gift-breaker',
+        score: 120,
+        targetScore: 100,
+        volunteerName: 'Andrew',
+        clientRequestId: 'post-reg-transport-lead-1',
+        visitorId: 'vis-post-reg-transport-1',
+      })
+      .expect(201);
+
+    const adminAgent = request.agent(app);
+    await adminAgent
+      .post('/api/team/login')
+      .set('X-Forwarded-For', '203.0.113.205')
+      .send({ pin: '7788' })
+      .expect(200);
+
+    const before = await adminAgent.get('/api/team/admin-overview').expect(200);
+    const sureshBefore = before.body.records.find((r: { soulName: string }) => r.soulName === 'Suresh Nair');
+    const kavithaBefore = before.body.records.find((r: { soulName: string }) => r.soulName === 'Kavitha Raj');
+    expect(sureshBefore.needsTransport).toBe(false);
+    expect(kavithaBefore.needsTransport).toBe(false);
+
+    // 3. Admin tags both entries as needing transport after registration
+    await adminAgent
+      .patch(`/api/team/soul-registrations/${sureshBefore.recordId}`)
+      .send({ needsTransport: true, pickupArea: 'Tampoi / Kip Mall' })
+      .expect(200);
+
+    await adminAgent
+      .patch(`/api/team/leads/${kavithaBefore.recordId}`)
+      .send({ needsTransport: true, pickupArea: 'Skudai Parade' })
+      .expect(200);
+
+    const afterAdd = await adminAgent.get('/api/team/admin-overview').expect(200);
+    const sureshAfter = afterAdd.body.records.find((r: { soulName: string }) => r.soulName === 'Suresh Nair');
+    const kavithaAfter = afterAdd.body.records.find((r: { soulName: string }) => r.soulName === 'Kavitha Raj');
+    expect(sureshAfter).toMatchObject({
+      needsTransport: true,
+      pickupArea: 'Tampoi / Kip Mall',
+    });
+    expect(kavithaAfter).toMatchObject({
+      needsTransport: true,
+      pickupArea: 'Skudai Parade',
+    });
+
+    const csvRes = await adminAgent.get('/api/team/admin-export.csv').expect(200);
+    expect(csvRes.text).toContain('Tampoi / Kip Mall');
+    expect(csvRes.text).toContain('Skudai Parade');
+
+    // 4. Admin removes the transport tags cleanly
+    await adminAgent
+      .patch(`/api/team/soul-registrations/${sureshBefore.recordId}`)
+      .send({ needsTransport: false, pickupArea: '' })
+      .expect(200);
+
+    await adminAgent
+      .patch(`/api/team/leads/${kavithaBefore.recordId}`)
+      .send({ needsTransport: false, pickupArea: '' })
+      .expect(200);
+
+    const afterRemove = await adminAgent.get('/api/team/admin-overview').expect(200);
+    const sureshRemoved = afterRemove.body.records.find((r: { soulName: string }) => r.soulName === 'Suresh Nair');
+    const kavithaRemoved = afterRemove.body.records.find((r: { soulName: string }) => r.soulName === 'Kavitha Raj');
+    expect(sureshRemoved).toMatchObject({ needsTransport: false, pickupArea: '' });
+    expect(kavithaRemoved).toMatchObject({ needsTransport: false, pickupArea: '' });
+  });
 });
 
 

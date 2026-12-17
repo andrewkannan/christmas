@@ -220,11 +220,11 @@ function EventFacts({ variant, campus = 'jb' }: { variant: 'hero' | 'ticket'; ca
         </dt>
         <dd>
           <strong>
-            {isSg ? `${SINGAPORE_INVITE.venue.building}, Singapore` : `${venue.building}, ${venue.floor}`}
+            {isSg ? SINGAPORE_INVITE.venue.building : `${venue.building}, ${venue.floor}`}
           </strong>
           <span>
             {isSg
-              ? `${SG_VENUE_ADDRESS_LABEL} · Nearest MRT: ${SINGAPORE_INVITE.venue.nearestMrt}`
+              ? `${SG_VENUE_ADDRESS_LABEL} · MacPherson MRT (200 m)`
               : `${venue.room} · ${variant === 'ticket' ? VENUE_ADDRESS_LABEL : 'Jalan Dato Abdullah Tahir, Johor Bahru'}`}
           </span>
         </dd>
@@ -266,26 +266,13 @@ function InviteHero({ campus = 'jb' }: { campus?: GuestCampus }) {
               {isSg ? SINGAPORE_INVITE.tagline : KING_OF_GLORY_INVITE.tagline}
             </p>
             <h1 id="rg-hero-title" className="rg-hero__title">
-              {isSg ? SINGAPORE_INVITE.heroHeadline : 'Come celebrate Christmas with us'}
+              {isSg ? SINGAPORE_INVITE.title : 'Come celebrate Christmas with us'}
             </h1>
             <p className="rg-hero__lead">
               {isSg
-                ? SINGAPORE_INVITE.heroLead
+                ? 'Singapore, come celebrate Christmas with us!'
                 : 'You’re warmly invited to a Christmas Celebration evening with us. Bring your loved ones — we’ll save seats for all of you.'}
             </p>
-            {isSg && (
-              <p
-                style={{
-                  margin: '0 0 18px',
-                  fontSize: '0.9rem',
-                  fontStyle: 'italic',
-                  color: 'rgba(255, 241, 212, 0.92)',
-                  lineHeight: 1.5,
-                }}
-              >
-                “{SINGAPORE_INVITE.verse.text}” — <strong>{SINGAPORE_INVITE.verse.reference}</strong>
-              </p>
-            )}
             <EventFacts variant="hero" campus={campus} />
             <MangerCrownMark className="rg-hero__manger" />
           </div>

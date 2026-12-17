@@ -135,10 +135,12 @@ export function AdminConsolePage({
   const [zoneFilter, setZoneFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  // Row mutation, role switch, notes & password-protected delete modal state
+  // Row mutation, role switch, notes, transport tag & password-protected delete modal state
   const [busyUid, setBusyUid] = useState<string | null>(null);
   const [editingNoteUid, setEditingNoteUid] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState<string>('');
+  const [editingTransportUid, setEditingTransportUid] = useState<string | null>(null);
+  const [transportPickupDraft, setTransportPickupDraft] = useState<string>('');
   const [actionToast, setActionToast] = useState<string>('');
   const [deleteTarget, setDeleteTarget] = useState<AdminUnifiedRecord | null>(null);
   const [deletePassword, setDeletePassword] = useState<string>('');
@@ -346,6 +348,43 @@ export function AdminConsolePage({
       await loadOverview();
     } catch {
       // Ignore
+    } finally {
+      setBusyUid(null);
+    }
+  };
+
+  const handleSaveTransport = async (
+    rec: AdminUnifiedRecord,
+    nextNeedsTransport: boolean,
+    nextPickupArea: string
+  ) => {
+    setBusyUid(rec.uid);
+    setActionToast('');
+    setError('');
+    const trimmedPickup = nextNeedsTransport ? nextPickupArea.trim() : '';
+    try {
+      if (rec.source === 'register') {
+        await patchSoulRegistration(rec.recordId, {
+          needsTransport: nextNeedsTransport,
+          pickupArea: trimmedPickup,
+        });
+      } else {
+        await patchTeamLead(rec.recordId, {
+          needsTransport: nextNeedsTransport,
+          pickupArea: trimmedPickup,
+        });
+      }
+      setEditingTransportUid(null);
+      await loadOverview();
+      setActionToast(
+        nextNeedsTransport
+          ? `🚐 Tagged ${rec.soulName} as Needs Transport${trimmedPickup ? ` (${trimmedPickup})` : ''}.`
+          : `Removed transport tag from ${rec.soulName}.`
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Unable to update transport tag right now.'
+      );
     } finally {
       setBusyUid(null);
     }
@@ -1517,6 +1556,7 @@ export function AdminConsolePage({
                   const { rec, isGroupedChild } = item;
                   const isBusy = busyUid === rec.uid;
                   const isEditingNote = editingNoteUid === rec.uid;
+                  const isEditingTransport = editingTransportUid === rec.uid;
                   const roleMeta = getRoleBadgeMeta(rec.personType);
                   const bringingSummary =
                     rec.personType === 'church_member'
@@ -1731,11 +1771,37 @@ export function AdminConsolePage({
 
                           <button
                             type="button"
+                            disabled={isBusy}
+                            aria-expanded={isEditingTransport}
+                            className={`btn btn--sm ${
+                              rec.needsTransport ? 'admin-transport-btn--active' : 'btn--ghost'
+                            }`}
+                            title={
+                              rec.needsTransport
+                                ? 'Edit pickup area or remove transport tag'
+                                : 'Tag this entry as needing transport'
+                            }
+                            onClick={() => {
+                              if (isEditingTransport) {
+                                setEditingTransportUid(null);
+                              } else {
+                                setEditingNoteUid(null);
+                                setEditingTransportUid(rec.uid);
+                                setTransportPickupDraft(rec.pickupArea || rec.address || '');
+                              }
+                            }}
+                          >
+                            <span>{rec.needsTransport ? '🚐 Transport' : '🚐 + Transport'}</span>
+                          </button>
+
+                          <button
+                            type="button"
                             className="btn btn--ghost btn--sm"
                             onClick={() => {
                               if (isEditingNote) {
                                 setEditingNoteUid(null);
                               } else {
+                                setEditingTransportUid(null);
                                 setEditingNoteUid(rec.uid);
                                 setNoteDraft(rec.notes || '');
                               }
@@ -1757,6 +1823,62 @@ export function AdminConsolePage({
                             </button>
                           )}
                         </div>
+
+                        {isEditingTransport && (
+                          <div className="admin-transport-editor">
+                            <label
+                              htmlFor={`transport-input-${rec.uid}`}
+                              className="admin-transport-editor__label"
+                            >
+                              🚐 Transport pickup area for {rec.soulName}
+                            </label>
+                            <input
+                              id={`transport-input-${rec.uid}`}
+                              type="text"
+                              className="form-input"
+                              placeholder="Pickup area / address (optional, e.g. Tampoi, Skudai)"
+                              value={transportPickupDraft}
+                              onChange={(e) => setTransportPickupDraft(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  void handleSaveTransport(rec, true, transportPickupDraft);
+                                } else if (e.key === 'Escape') {
+                                  setEditingTransportUid(null);
+                                }
+                              }}
+                            />
+                            <div className="admin-note-editor__btns">
+                              <button
+                                type="button"
+                                className="btn btn--primary btn--sm"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  void handleSaveTransport(rec, true, transportPickupDraft)
+                                }
+                              >
+                                {rec.needsTransport ? 'Update Transport' : 'Add Transport Tag'}
+                              </button>
+                              {rec.needsTransport && (
+                                <button
+                                  type="button"
+                                  className="btn btn--sm admin-delete-btn"
+                                  disabled={isBusy}
+                                  onClick={() => void handleSaveTransport(rec, false, '')}
+                                >
+                                  Remove Tag
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                className="btn btn--ghost btn--sm"
+                                onClick={() => setEditingTransportUid(null)}
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        )}
 
                         {isEditingNote && (
                           <div className="admin-note-editor">
