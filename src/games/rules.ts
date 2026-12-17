@@ -27,8 +27,8 @@ export const GAME_RULES: Record<ActiveGameId, GameRules> = {
     lives: 3,
     moves: null,
     timeLimitSec: 60,
-    maxPointsPerSec: 16,
-    maxScore: 950,
+    maxPointsPerSec: 75,
+    maxScore: 4500,
     controlHint: 'Drag paddle left & right · smash gift bricks & catch power-ups!',
   },
   'santa-dash': {
@@ -59,8 +59,8 @@ export const GAME_RULES: Record<ActiveGameId, GameRules> = {
     lives: null,
     moves: 12,
     timeLimitSec: 45,
-    maxPointsPerSec: 350,
-    maxScore: 8000,
+    maxPointsPerSec: 600,
+    maxScore: 20000,
     controlHint: 'Swap neighbours to match 3+ · trigger Gift Bombs & Rainbow Stars · 12 moves',
   },
 };

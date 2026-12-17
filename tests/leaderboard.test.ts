@@ -261,4 +261,43 @@ describe('Verified rounds & all-time leaderboard', () => {
     expect(breaker.completions).toBe(2);
     expect(breaker.highScore).toBe(36);
   });
+
+  it('verifies legitimate high-combo Gift Breaker scores (1090 / 1472 pts in 60s) and recovers previously rejected plausible runs', async () => {
+    await register('Jessica George', 'vis-jessica-gb');
+    const highRun = await playRound({
+      gameId: 'gift-breaker',
+      visitorId: 'vis-jessica-gb',
+      score: 1472,
+      seconds: 60,
+      endReason: 'time',
+    });
+    expect(highRun.body.status).toBe('verified');
+    expect(highRun.body.rank).toBe(1);
+    expect(highRun.body.board.top[0]).toMatchObject({ name: 'Jessica G.', score: 1472 });
+
+    // Simulate a previously rejected plausible run (from older 950 cap) and ensure reverify promotes it
+    await register('Jasmine Lim', 'vis-jasmine-gb');
+    const startedMs = clockMs;
+    const finishedMs = startedMs + 60_000;
+    const jasmineRun = await playRound({
+      gameId: 'gift-breaker',
+      visitorId: 'vis-jasmine-gb',
+      score: 1090,
+      seconds: 60,
+      endReason: 'time',
+    });
+    expect(jasmineRun.body.status).toBe('verified');
+    // Force it to 'rejected' as if scored under the old 950 cap, then run reverifyPlausibleRejectedRuns
+    (db as unknown as { db: { prepare: (s: string) => { run: (...a: unknown[]) => void } } }).db
+      .prepare("UPDATE game_runs SET status = 'rejected', started_ms = ?, finished_ms = ? WHERE visitor_id = ? AND score = 1090")
+      .run(startedMs, finishedMs, 'vis-jasmine-gb');
+
+    const promoted = db.reverifyPlausibleRejectedRuns();
+    expect(promoted).toBe(1);
+    const board = db.getGameBoard('gift-breaker', null);
+    expect(board.top.map((e) => [e.name, e.score])).toEqual([
+      ['Jessica G.', 1472],
+      ['Jasmine L.', 1090],
+    ]);
+  });
 });

@@ -628,6 +628,10 @@ export class ArcadeDatabase {
         throw err;
       }
 
+      // Re-verify any previously rejected runs (e.g. Gift Breaker / Candy Match high scores
+      // caught by earlier tighter caps) now that score caps reflect multi-ball & combo scoring.
+      this.reverifyPlausibleRejectedRuns();
+
       // If upgrading an existing Postgres DB that had no evangelism slots yet, seed defaults & sync up.
       // Also apply the idempotent Dec 14–18 confirmed schedule & team roster upgrade if still on v1 TBC placeholders.
       if (snapEvangSlots.length === 0) {
@@ -1208,6 +1212,7 @@ export class ArcadeDatabase {
 
     this.seedDefaultEvangelismSlots();
     this.upgradeEvangelismDec14To18Roster();
+    this.reverifyPlausibleRejectedRuns();
 
     const soulCols = this.db.prepare('PRAGMA table_info(soul_registrations)').all() as Array<{ name: string }>;
     if (!soulCols.some((c) => c.name === 'person_type')) {
@@ -2466,6 +2471,38 @@ export class ArcadeDatabase {
     });
 
     return runId;
+  }
+
+  /**
+   * Re-evaluates previously rejected finished runs against the current plausibility rules
+   * (e.g. after raising Gift Breaker / Candy Match score ceilings) and promotes valid runs
+   * to 'verified' so legitimate high scores immediately appear on the Champion Board.
+   */
+  reverifyPlausibleRejectedRuns(): number {
+    const rejectedRows = this.db
+      .prepare(
+        `SELECT id, game_id, score, started_ms, finished_ms
+         FROM game_runs
+         WHERE status = 'rejected' AND finished_ms IS NOT NULL AND score > 0`
+      )
+      .all() as Array<{
+      id: string;
+      game_id: ActiveGameId;
+      score: number;
+      started_ms: number;
+      finished_ms: number;
+    }>;
+
+    let promoted = 0;
+    for (const row of rejectedRows) {
+      const elapsedMs = row.finished_ms - row.started_ms;
+      if (elapsedMs < 0 || elapsedMs > RUN_EXPIRY_MS) continue;
+      if (!isPlausibleScore(row.game_id, row.score, elapsedMs / 1000)) continue;
+      this.db.prepare("UPDATE game_runs SET status = 'verified' WHERE id = ?").run(row.id);
+      this.syncRunById(row.id);
+      promoted += 1;
+    }
+    return promoted;
   }
 
   /**
