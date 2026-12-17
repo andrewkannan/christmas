@@ -381,10 +381,15 @@ export function GuestSignupPage({
       guestName: validate('guestName', values, campus),
       guestPhone: validate('guestPhone', values, campus),
       seats: validate('seats', values, campus),
-      pickupArea: validate('pickupArea', values, campus),
+      pickupArea: isSg ? undefined : validate('pickupArea', values, campus),
     };
     setErrors(nextErrors);
-    setInteracted({ guestName: true, guestPhone: true, seats: true, pickupArea: needsTransport });
+    setInteracted({
+      guestName: true,
+      guestPhone: true,
+      seats: true,
+      pickupArea: !isSg && needsTransport,
+    });
 
     // Focus moves to the first invalid field so its error is read out with it.
     if (nextErrors.guestName) return nameRef.current?.focus();
@@ -399,8 +404,8 @@ export function GuestSignupPage({
         guestPhone: guestPhone.trim(),
         seats,
         invitedBy: invitedBy.trim(),
-        needsTransport,
-        pickupArea: needsTransport ? pickupArea.trim() : '',
+        needsTransport: isSg ? false : needsTransport,
+        pickupArea: !isSg && needsTransport ? pickupArea.trim() : '',
         countryCode: isSg ? '65' : '60',
         campus,
         clientRequestId: requestIdRef.current,
@@ -602,7 +607,8 @@ export function GuestSignupPage({
                 )}
               </div>
 
-              {/* Free Transport Option */}
+              {/* Free Transport Option (JB only) */}
+              {!isSg && (
               <div className="rg-field rg-transport">
                 <span className="rg-label" id="rg-transport-label">
                   Need transport to the celebration?
@@ -667,11 +673,7 @@ export function GuestSignupPage({
                       maxLength={200}
                       autoComplete="street-address"
                       enterKeyHint="next"
-                      placeholder={
-                        isSg
-                          ? 'e.g. MacPherson, Paya Lebar, Aljunied, or postal code'
-                          : 'e.g. Taman Universiti, Skudai, Tampoi, or full address'
-                      }
+                      placeholder="e.g. Taman Universiti, Skudai, Tampoi, or full address"
                       className="rg-input"
                       value={pickupArea}
                       aria-invalid={errors.pickupArea ? 'true' : 'false'}
@@ -690,6 +692,7 @@ export function GuestSignupPage({
                   </div>
                 )}
               </div>
+              )}
 
               <details className="rg-invited">
                 <summary>
@@ -834,7 +837,7 @@ function GuestDone({
                 <p className="rg-ticket__lead">
                   We’ve saved <strong>{seatsLabel(pass.seats)}</strong> for you. See you at our Christmas Celebration!
                 </p>
-                {pass.needsTransport && (
+                {!isSg && pass.needsTransport && (
                   <div className="rg-ticket__transport" role="status">
                     <span aria-hidden="true">🚐</span>
                     <div>

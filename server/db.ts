@@ -3942,7 +3942,7 @@ export class ArcadeDatabase {
     }
 
     const invitedBy = (input.invitedBy || '').trim().replace(/\s+/g, ' ').slice(0, 80);
-    const needsTransport = Boolean(input.needsTransport);
+    const needsTransport = isSgCampus ? false : Boolean(input.needsTransport);
     const pickupArea = needsTransport
       ? (input.pickupArea || '').trim().replace(/\s+/g, ' ').slice(0, 200)
       : '';
