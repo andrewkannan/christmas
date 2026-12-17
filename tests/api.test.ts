@@ -2783,6 +2783,42 @@ describe('Christmas Pocket Arcade API & Security', () => {
       gamePlayed: 'gift-breaker',
       score: 160,
     });
+
+    // 4. Standalone arcade player can be marked as Church Member directly from /admin and switched back
+    const benBefore = overview.body.records.find((r: { soulName: string }) => r.soulName === 'Benjamin Koh');
+    expect(benBefore.personType).toBe('arcade_guest');
+
+    await adminAgent
+      .patch(`/api/team/leads/${benBefore.recordId}`)
+      .send({ isChurchMember: true })
+      .expect(200);
+
+    const afterMark = await adminAgent.get('/api/team/admin-overview').expect(200);
+    const benMarked = afterMark.body.records.find((r: { soulName: string }) => r.soulName === 'Benjamin Koh');
+    expect(benMarked).toMatchObject({
+      source: 'arcade',
+      personType: 'church_member',
+      gamePlayed: 'santa-dash',
+    });
+    expect(afterMark.body.stats).toMatchObject({
+      churchMemberRecordsCount: 2,
+      churchMemberHeadcount: 5,
+      arcadeRecordsCount: 0,
+      totalCombinedHeadcount: 7,
+    });
+
+    const csvRes = await adminAgent.get('/api/team/admin-export.csv').expect(200);
+    expect(csvRes.text).toContain('Church Member (Arcade)');
+
+    await adminAgent
+      .patch(`/api/team/leads/${benBefore.recordId}`)
+      .send({ isChurchMember: false })
+      .expect(200);
+
+    const afterRevert = await adminAgent.get('/api/team/admin-overview').expect(200);
+    const benReverted = afterRevert.body.records.find((r: { soulName: string }) => r.soulName === 'Benjamin Koh');
+    expect(benReverted.personType).toBe('arcade_guest');
+    expect(afterRevert.body.stats.arcadeRecordsCount).toBe(1);
   });
 });
 

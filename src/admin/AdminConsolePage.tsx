@@ -525,17 +525,28 @@ export function AdminConsolePage({
   };
 
   const handleSwitchPersonType = async (rec: AdminUnifiedRecord, nextType: SoulPersonType) => {
-    if (rec.source !== 'register') return;
     setBusyUid(rec.uid);
     setActionToast('');
+    setError('');
     try {
-      await patchSoulRegistration(rec.recordId, { personType: nextType });
-      await loadOverview();
-      setActionToast(
-        nextType === 'church_member'
-          ? `Moved "${rec.soulName}" to Church Members.`
-          : `Moved "${rec.soulName}" to New Guests (/register).`
-      );
+      if (rec.source === 'arcade') {
+        const markAsMember = nextType === 'church_member';
+        await patchTeamLead(rec.recordId, { isChurchMember: markAsMember });
+        await loadOverview();
+        setActionToast(
+          markAsMember
+            ? `⛪ Marked "${rec.soulName}" (Arcade) as Church Member.`
+            : `🕹️ Switched "${rec.soulName}" back to Arcade Guest.`
+        );
+      } else {
+        await patchSoulRegistration(rec.recordId, { personType: nextType });
+        await loadOverview();
+        setActionToast(
+          nextType === 'church_member'
+            ? `⛪ Moved "${rec.soulName}" to Church Members.`
+            : `🎟️ Moved "${rec.soulName}" to New Guests.`
+        );
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update person type.');
     } finally {
@@ -1018,22 +1029,36 @@ export function AdminConsolePage({
                   <td className="admin-cell-member">
                     <div className="admin-member-info">
                       {isChurchMember ? (
-                        <>
-                          <strong>Church Member &amp; Family</strong>
-                          <span className="admin-zone-tag">Registered on /reserve</span>
-                          {bringingSummary && bringingSummary.guestEntries > 0 ? (
-                            <span className="admin-bringing-chip">
-                              ✨ Bringing {bringingSummary.guestEntries}{' '}
-                              {bringingSummary.guestEntries === 1 ? 'guest' : 'guests'} (
-                              {bringingSummary.guestSeats}{' '}
-                              {bringingSummary.guestSeats === 1 ? 'seat' : 'seats'})
+                        rec.source === 'arcade' ? (
+                          <>
+                            <strong>Church Member (Arcade)</strong>
+                            <span className="admin-zone-tag">
+                              {campus === 'sg' ? 'Played on /sggame' : 'Played on Street Arcade'}
                             </span>
-                          ) : (
-                            <span className="muted-text" style={{ fontSize: '0.76rem' }}>
-                              Family seats only
-                            </span>
-                          )}
-                        </>
+                            {rec.gamePlayed && (
+                              <span className="admin-game-tag">
+                                {GAME_LABELS_MAP[rec.gamePlayed] || rec.gamePlayed} · {rec.score} pts
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            <strong>Church Member &amp; Family</strong>
+                            <span className="admin-zone-tag">Registered on /reserve</span>
+                            {bringingSummary && bringingSummary.guestEntries > 0 ? (
+                              <span className="admin-bringing-chip">
+                                ✨ Bringing {bringingSummary.guestEntries}{' '}
+                                {bringingSummary.guestEntries === 1 ? 'guest' : 'guests'} (
+                                {bringingSummary.guestSeats}{' '}
+                                {bringingSummary.guestSeats === 1 ? 'seat' : 'seats'})
+                              </span>
+                            ) : (
+                              <span className="muted-text" style={{ fontSize: '0.76rem' }}>
+                                Family seats only
+                              </span>
+                            )}
+                          </>
+                        )
                       ) : rec.personType === 'invited_guest' ? (
                         <>
                           <span className="admin-invited-by-label">Invited by Church Member</span>
@@ -1128,30 +1153,36 @@ export function AdminConsolePage({
                         </a>
                       )}
 
-                      {rec.source === 'register' && campus === 'jb' && (
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          className={`btn btn--sm ${
-                            isChurchMember ? 'btn--ghost' : 'admin-promote-btn'
-                          }`}
-                          title={
-                            isChurchMember
-                              ? 'Switch back to New Guest (/register)'
-                              : 'Move this person to Church Members (if they registered on /register by mistake)'
-                          }
-                          onClick={() =>
-                            void handleSwitchPersonType(
-                              rec,
-                              isChurchMember ? 'direct_guest' : 'church_member'
-                            )
-                          }
-                        >
-                          <span>
-                            {isChurchMember ? '🎟️ Switch to Guest' : '⛪ Make Church Member'}
-                          </span>
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        className={`btn btn--sm ${
+                          isChurchMember ? 'btn--ghost' : 'admin-promote-btn'
+                        }`}
+                        title={
+                          isChurchMember
+                            ? rec.source === 'arcade'
+                              ? 'Switch back to Arcade Guest'
+                              : 'Switch back to New Guest'
+                            : rec.source === 'arcade'
+                              ? 'Mark this arcade player as a Church Member'
+                              : 'Move this person to Church Members'
+                        }
+                        onClick={() =>
+                          void handleSwitchPersonType(
+                            rec,
+                            isChurchMember ? 'direct_guest' : 'church_member'
+                          )
+                        }
+                      >
+                        <span>
+                          {isChurchMember
+                            ? rec.source === 'arcade'
+                              ? '🕹️ Switch to Arcade'
+                              : '🎟️ Switch to Guest'
+                            : '⛪ Make Church Member'}
+                        </span>
+                      </button>
 
                       <button
                         type="button"

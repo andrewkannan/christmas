@@ -194,6 +194,7 @@ interface RawLeadRow {
   attended_at?: string;
   needs_transport?: number;
   pickup_area?: string;
+  is_church_member?: number;
 }
 
 interface LeadEventAggRow {
@@ -355,8 +356,8 @@ export class ArcadeDatabase {
             name, raw_phone, normalized_phone, game_played, score, target_score,
             volunteer_name, gift_claimed, whatsapp_sent, followup_status,
             notes, notes_updated_at, created_at, attended, attended_at,
-            needs_transport, pickup_area
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            needs_transport, pickup_area, is_church_member
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
         for (const l of snap.leads) {
           insertLead.run(
@@ -381,7 +382,8 @@ export class ArcadeDatabase {
             l.attended ? 1 : 0,
             l.attended_at || '',
             l.needs_transport ? 1 : 0,
-            l.pickup_area || ''
+            l.pickup_area || '',
+            l.is_church_member ? 1 : 0
           );
         }
 
@@ -979,7 +981,8 @@ export class ArcadeDatabase {
         attended INTEGER NOT NULL DEFAULT 0,
         attended_at TEXT NOT NULL DEFAULT '',
         needs_transport INTEGER NOT NULL DEFAULT 0,
-        pickup_area TEXT NOT NULL DEFAULT ''
+        pickup_area TEXT NOT NULL DEFAULT '',
+        is_church_member INTEGER NOT NULL DEFAULT 0
       );
 
       CREATE INDEX IF NOT EXISTS idx_leads_created_at ON leads(created_at DESC);
@@ -1172,6 +1175,9 @@ export class ArcadeDatabase {
     }
     if (!leadCols.some((c) => c.name === 'pickup_area')) {
       this.db.exec("ALTER TABLE leads ADD COLUMN pickup_area TEXT NOT NULL DEFAULT ''");
+    }
+    if (!leadCols.some((c) => c.name === 'is_church_member')) {
+      this.db.exec('ALTER TABLE leads ADD COLUMN is_church_member INTEGER NOT NULL DEFAULT 0');
     }
 
     const evangSlotCols = this.db.prepare('PRAGMA table_info(evangelism_slots)').all() as Array<{
@@ -1785,6 +1791,12 @@ export class ArcadeDatabase {
         : patch.pickupArea !== undefined
           ? patch.pickupArea.trim().slice(0, 200)
           : (existing.pickup_area ?? '');
+    const nextIsChurchMember =
+      patch.isChurchMember !== undefined
+        ? patch.isChurchMember
+          ? 1
+          : 0
+        : (existing.is_church_member ?? 0);
 
     this.db
       .prepare(
@@ -1798,7 +1810,8 @@ export class ArcadeDatabase {
              attended = ?,
              attended_at = ?,
              needs_transport = ?,
-             pickup_area = ?
+             pickup_area = ?,
+             is_church_member = ?
          WHERE id = ?`
       )
       .run(
@@ -1812,6 +1825,7 @@ export class ArcadeDatabase {
         nextAttendedAt,
         nextNeedsTransport,
         nextPickupArea,
+        nextIsChurchMember,
         id
       );
     this.syncLeadById(id);
@@ -4946,7 +4960,7 @@ export class ArcadeDatabase {
         uid: `arcade-${l.id}`,
         source: 'arcade',
         campus: isSgLead ? 'sg' : 'jb',
-        personType: 'arcade_guest',
+        personType: l.is_church_member ? 'church_member' : 'arcade_guest',
         recordId: l.id,
         code: l.redemption_code,
         soulName: l.name,
@@ -5008,8 +5022,6 @@ export class ArcadeDatabase {
       if (r.source === 'register') {
         registerRecordsCount += 1;
         registerHeadcount += r.memberCount;
-      } else {
-        arcadeRecordsCount += 1;
       }
 
       if (r.personType === 'church_member') {
@@ -5021,6 +5033,8 @@ export class ArcadeDatabase {
       } else if (r.personType === 'direct_guest') {
         directGuestRecordsCount += 1;
         directGuestHeadcount += r.memberCount;
+      } else {
+        arcadeRecordsCount += 1;
       }
 
       if (r.attended) {
@@ -5036,7 +5050,7 @@ export class ArcadeDatabase {
         sgHeadcount += r.memberCount;
         if (r.personType === 'arcade_guest') {
           sgArcadeHeadcount += r.memberCount;
-        } else {
+        } else if (r.personType !== 'church_member') {
           sgDirectGuestHeadcount += r.memberCount;
         }
         if (r.attended) sgAttendedHeadcount += r.memberCount;
@@ -5066,7 +5080,7 @@ export class ArcadeDatabase {
         crownProgressSouls: crownStatus.totalProgressSouls,
         crownFillPercentage: crownStatus.fillPercentage,
         totalUnifiedRecords: unified.length,
-        totalCombinedHeadcount: registerHeadcount + arcadeRecordsCount,
+        totalCombinedHeadcount: jbHeadcount + sgHeadcount,
         registerRecordsCount,
         registerHeadcount,
         churchMemberRecordsCount,
@@ -5276,7 +5290,9 @@ export class ArcadeDatabase {
     for (const r of overview.records) {
       const roleLabel =
         r.personType === 'church_member'
-          ? 'Church Member (/reserve)'
+          ? r.source === 'arcade'
+            ? 'Church Member (Arcade)'
+            : 'Church Member (/reserve)'
           : r.personType === 'invited_guest'
             ? 'Invited Guest (Brought by Member)'
             : r.personType === 'direct_guest'

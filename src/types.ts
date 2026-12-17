@@ -224,6 +224,7 @@ export interface LeadPatchInput {
   attended?: boolean;
   needsTransport?: boolean;
   pickupArea?: string;
+  isChurchMember?: boolean;
 }
 
 export interface TeamLeadRecord {

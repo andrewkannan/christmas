@@ -140,6 +140,7 @@ const LeadPatchSchema = z.object({
   attended: z.boolean().optional(),
   needsTransport: z.boolean().optional(),
   pickupArea: z.string().trim().max(200).optional(),
+  isChurchMember: z.boolean().optional(),
 });
 
 const CreateTeamUserSchema = z.object({
