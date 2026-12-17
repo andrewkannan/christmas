@@ -1952,6 +1952,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
       timeLabel: '7:30 PM',
       leaderName: 'Andrew',
       meetingPoint: 'Kip Mall Parking',
+      cardsPlanted: 30,
       volunteerCount: 9,
     });
     expect(tasek).toMatchObject({
@@ -2039,7 +2040,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
     expect(adminOverview.body).toMatchObject({
       totalSlotSignups: 47, // 44 pre-seeded confirmed roster entries + 3 Esther Tan sign-ups
       totalNeedTransport: 1,
-      totalCardsPlanted: 145, // 51 (Tampoi) + 54 (Villa Kristal) + 40 (Beletime)
+      totalCardsPlanted: 175, // 51 (Mon Tampoi) + 54 (Villa Kristal) + 40 (Beletime) + 30 (Wed Tampoi)
       activeSlotsCount: 9,
     });
 

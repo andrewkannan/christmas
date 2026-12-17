@@ -5207,6 +5207,7 @@ export class ArcadeDatabase {
       timeLabel: '7:30 PM',
       leaderName: 'Andrew',
       meetingPoint: 'Kip Mall Parking',
+      cardsPlanted: 30,
       sortOrder: 1,
       roster: [
         { name: 'Keshwin Logaraja' },
