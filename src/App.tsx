@@ -62,6 +62,7 @@ type RouteMode =
   | 'sggame'
   | 'sggame-poster'
   | 'sgregister'
+  | 'sgregister-poster'
   | 'team'
   | 'storyboard'
   | 'winners'
@@ -79,6 +80,7 @@ function resolveRouteMode(pathname: string): RouteMode {
   const normalized = pathname.toLowerCase();
   if (normalized.startsWith('/sggame/poster')) return 'sggame-poster';
   if (normalized.startsWith('/sggame')) return 'sggame';
+  if (normalized.startsWith('/sgregister/poster')) return 'sgregister-poster';
   if (normalized.startsWith('/sgregister')) return 'sgregister';
   if (normalized.startsWith('/homechurchselesajaya/poster')) return 'homechurchselesajaya-poster';
   if (normalized.startsWith('/homechurchselesajaya')) return 'homechurchselesajaya';
@@ -313,7 +315,10 @@ export function App() {
 
   useEffect(() => {
     const isSgRoute =
-      routeMode === 'sggame' || routeMode === 'sggame-poster' || routeMode === 'sgregister';
+      routeMode === 'sggame' ||
+      routeMode === 'sggame-poster' ||
+      routeMode === 'sgregister' ||
+      routeMode === 'sgregister-poster';
     document.title = isSgRoute
       ? 'A Christmas Celebration · Singapore | Jesus, the King of Glory'
       : 'Jesus, the King of Glory · A Bilingual Christmas Celebration | CCCJB Bilingual';
@@ -331,6 +336,7 @@ export function App() {
       routeMode === 'evangelism' ||
       routeMode === 'poster' ||
       routeMode === 'sggame-poster' ||
+      routeMode === 'sgregister-poster' ||
       routeMode === 'present'
     ) {
       setMusicScene('none');
@@ -359,7 +365,9 @@ export function App() {
             ? '/register'
             : nextMode === 'sgregister'
               ? '/sgregister'
-              : nextMode === 'sggame'
+              : nextMode === 'sgregister-poster'
+                ? '/sgregister/poster'
+                : nextMode === 'sggame'
                 ? `/sggame${window.location.search}`
                 : nextMode === 'sggame-poster'
                   ? '/sggame/poster'
@@ -476,7 +484,8 @@ export function App() {
     routeMode === 'opening' ||
     routeMode === 'present' ||
     routeMode === 'poster' ||
-    routeMode === 'sggame-poster';
+    routeMode === 'sggame-poster' ||
+    routeMode === 'sgregister-poster';
 
   const isGuestInviteRoute =
     routeMode === 'register' ||
@@ -487,7 +496,8 @@ export function App() {
     routeMode === 'homechurchselesajaya-poster' ||
     routeMode === 'opening' ||
     routeMode === 'poster' ||
-    routeMode === 'sggame-poster';
+    routeMode === 'sggame-poster' ||
+    routeMode === 'sgregister-poster';
 
   return (
     <div
@@ -668,6 +678,12 @@ export function App() {
           <ChristmasPosterPage
             initialPreset="sg-arcade"
             onBackHome={() => navigateMode('sggame')}
+            onOpenAdmin={() => navigateMode('admin')}
+          />
+        ) : routeMode === 'sgregister-poster' ? (
+          <ChristmasPosterPage
+            initialPreset="sg-register"
+            onBackHome={() => navigateMode('sgregister')}
             onOpenAdmin={() => navigateMode('admin')}
           />
         ) : routeMode === 'present' ? (

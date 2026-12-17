@@ -82,9 +82,11 @@ const POSTER_PRESETS: readonly PosterPreset[] = [
     displayUrl: 'christmas.thisiscccbilingual.com/sgregister',
     titleLine1: 'Christmas',
     titleLine2: 'Celebration',
-    scanBadge: 'SCAN TO RSVP · SG',
-    tagline: 'Singapore, Christmas is calling! Save your free seats today!',
-    steps: ['1. Scan QR', '2. Save Your Seats', '3. MacPherson MRT Guide'],
+    scanBadge: 'FREE ENTRY · SCAN TO RSVP',
+    tagline: 'Come celebrate Jesus, the King of Glory with us!',
+    steps: ['1. Scan QR', '2. Reserve Free Seats', '3. See You 19 Dec!'],
+    pngHref: '/sg-christmas-register-poster.png',
+    pngFileName: 'sg-christmas-register-poster.png',
   },
 ];
 
@@ -290,6 +292,29 @@ function ControllerDoodle() {
   );
 }
 
+function BellDoodle() {
+  return (
+    <svg viewBox="0 0 120 110" className="a4-doodle a4-doodle--controller" aria-hidden="true">
+      <g fill="none" stroke="#135836" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+        {/* Festive Christmas Ribbon Bow */}
+        <path d="M58 24 C45 10, 28 14, 34 26 C39 34, 51 30, 58 24 Z" fill="#fbf6eb" />
+        <path d="M62 24 C75 10, 92 14, 86 26 C81 34, 69 30, 62 24 Z" fill="#fbf6eb" />
+        <circle cx="60" cy="24" r="5" fill="#f0b443" stroke="#96181e" strokeWidth="2.4" />
+        {/* Christmas Bell */}
+        <path
+          d="M60 28 C40 28, 32 45, 29 66 L22 78 C20 82, 23 85, 27 85 H93 C97 85, 100 82, 98 78 L91 66 C88 45, 80 28, 60 28 Z"
+          fill="#fbf6eb"
+        />
+        <path d="M30 71 H90" stroke="#96181e" strokeWidth="2.4" />
+        <circle cx="60" cy="92" r="7" fill="#f0b443" stroke="#96181e" strokeWidth="2.6" />
+        {/* Sound Sparkles */}
+        <path d="M14 50 C10 56, 10 64, 14 70" stroke="#96181e" strokeWidth="2.4" />
+        <path d="M106 50 C110 56, 110 64, 106 70" stroke="#96181e" strokeWidth="2.4" />
+      </g>
+    </svg>
+  );
+}
+
 function TreeDoodle() {
   return (
     <svg viewBox="0 0 110 135" className="a4-doodle a4-doodle--tree" aria-hidden="true">
@@ -457,7 +482,13 @@ export function ChristmasPosterPage({
           )}
           {onBackHome && (
             <button type="button" className="a4-toolbar__btn" onClick={onBackHome}>
-              Open Arcade
+              {preset.id === 'sg-register'
+                ? 'Open /sgregister'
+                : preset.id === 'register'
+                  ? 'Open /register'
+                  : preset.id === 'reserve'
+                    ? 'Open /reserve'
+                    : 'Open Arcade'}
             </button>
           )}
         </div>
@@ -510,7 +541,11 @@ export function ChristmasPosterPage({
             <GiftBoxDoodle />
             <CandyCaneDoodle className="a4-doodle--cane-big" />
             <BaubleDoodle />
-            <ControllerDoodle />
+            {preset.id === 'arcade' || preset.id === 'sg-arcade' ? (
+              <ControllerDoodle />
+            ) : (
+              <BellDoodle />
+            )}
             <TreeDoodle />
             <StarburstDoodle className="a4-star--1" />
             <StarburstDoodle className="a4-star--2" />
@@ -518,7 +553,11 @@ export function ChristmasPosterPage({
             <StarburstDoodle className="a4-star--4" />
 
             {/* Playful Script Title */}
-            <h1 className="a4-title">
+            <h1
+              className={`a4-title${
+                preset.titleLine2.length >= 9 ? ' a4-title--compact' : ''
+              }`}
+            >
               <span>{preset.titleLine1}</span>
               <span>{preset.titleLine2}</span>
             </h1>
@@ -551,12 +590,15 @@ export function ChristmasPosterPage({
                 <>
                   <strong>
                     {SINGAPORE_INVITE.dateLabel} · {SINGAPORE_INVITE.timeLabel}
+                    {preset.id === 'sg-register' ? ' · Free Entry' : ''}
                   </strong>
                   <span>
                     {SINGAPORE_INVITE.venue.building} · {SG_VENUE_ADDRESS_LABEL}
                   </span>
-                  <span style={{ fontSize: '0.88em', opacity: 0.92 }}>
-                    Nearest MRT: {SINGAPORE_INVITE.venue.nearestMrt}
+                  <span style={{ fontSize: '0.84em', opacity: 0.92 }}>
+                    {preset.id === 'sg-register'
+                      ? 'MacPherson MRT (200 m) · Info: +65 8999 2682 (Daniel) / +65 9133 6046 (Sherrin)'
+                      : `Nearest MRT: ${SINGAPORE_INVITE.venue.nearestMrt}`}
                   </span>
                 </>
               ) : (

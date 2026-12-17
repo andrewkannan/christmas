@@ -1446,7 +1446,8 @@ export function AdminConsolePage({
             <a href="/poster" target="_blank" rel="noopener noreferrer">/poster</a>
             <a href="/sgregister" target="_blank" rel="noopener noreferrer">🇸🇬 /sgregister</a>
             <a href="/sggame" target="_blank" rel="noopener noreferrer">🇸🇬 /sggame</a>
-            <a href="/sggame/poster" target="_blank" rel="noopener noreferrer">🇸🇬 SG Poster</a>
+            <a href="/sgregister/poster" target="_blank" rel="noopener noreferrer">🇸🇬 RSVP Poster</a>
+            <a href="/sggame/poster" target="_blank" rel="noopener noreferrer">🇸🇬 Game Poster</a>
             <a href="/homechurchselesajaya" target="_blank" rel="noopener noreferrer">/homechurchselesajaya</a>
           </div>
 

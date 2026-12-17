@@ -14062,6 +14062,11 @@ body:has(.app-shell--invite) {
   text-shadow: 0.35cqw 0.45cqw 0 rgba(240, 180, 67, 0.32);
 }
 
+.a4-title--compact {
+  font-size: 9.8cqw;
+  line-height: 1.14;
+}
+
 .a4-qr-zone {
   display: flex;
   flex-direction: column;
