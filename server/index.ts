@@ -36,13 +36,46 @@ export function createApp(
 
   const distDir = path.resolve(__dirname, '../dist');
   if (fs.existsSync(distDir)) {
-    app.use(express.static(distDir));
+    const indexPath = path.join(distDir, 'index.html');
+    const cachedIndexHtml = fs.existsSync(indexPath) ? fs.readFileSync(indexPath, 'utf8') : '';
+    const sgIndexHtml = cachedIndexHtml
+      .replaceAll(
+        'Jesus, the King of Glory · A Bilingual Christmas Celebration | CCCJB Bilingual',
+        'A Christmas Celebration · Singapore | CCC SG Bilingual'
+      )
+      .replaceAll(
+        'CCCJB Bilingual · Jesus, the King of Glory',
+        'CCC SG Bilingual · Jesus, the King of Glory'
+      )
+      .replaceAll(
+        'Jesus, the King of Glory · A Bilingual Christmas Celebration',
+        'A Christmas Celebration · Jesus, the King of Glory (Singapore)'
+      )
+      .replaceAll(
+        'You’re warmly invited to our Bilingual Christmas Celebration on Thursday, 24 December 2026 at 7:30 PM — Menara Zurich, Level 8 (Auditorium 3), Johor Bahru.',
+        'Singapore, Christmas is calling! Join us on Saturday, 19 December 2026 at 6:00 PM — Yuanju Wellness, 12 Arumugam Road, #01-01A, Singapore 409958 (Nearest MRT: MacPherson MRT, 200 m).'
+      );
+
+    app.use(express.static(distDir, { index: false }));
     app.get('*', (req, res, next) => {
       if (req.path.startsWith('/api/')) {
         next();
         return;
       }
-      res.sendFile(path.join(distDir, 'index.html'));
+      res.setHeader('Cache-Control', 'no-cache');
+      const lowerPath = req.path.toLowerCase();
+      if (
+        sgIndexHtml &&
+        (lowerPath.startsWith('/sggame') || lowerPath.startsWith('/sgregister'))
+      ) {
+        res.type('html').send(sgIndexHtml);
+        return;
+      }
+      if (cachedIndexHtml) {
+        res.type('html').send(cachedIndexHtml);
+        return;
+      }
+      res.sendFile(indexPath);
     });
   }
 
