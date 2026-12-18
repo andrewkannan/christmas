@@ -19412,6 +19412,16 @@ body:has(.evang-page) {
   color: #57534e;
 }
 
+.adm-campus-kpis--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.member-role-badge--sg {
+  background: #d1fae5;
+  color: #065f46;
+  border: 1px solid #6ee7b7;
+}
+
 .evang-hero-chip--guests {
   background: linear-gradient(135deg, rgba(6, 95, 70, 0.72) 0%, rgba(4, 120, 87, 0.58) 100%);
   border-color: rgba(110, 231, 183, 0.65);

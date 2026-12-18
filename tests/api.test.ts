@@ -2962,6 +2962,190 @@ describe('Christmas Pocket Arcade API & Security', () => {
       seats: 1,
     });
   });
+
+  it('enforces strict Singapore-only data isolation for SG_ADMIN_PIN and named sg_admin passcodes', async () => {
+    const prevSgPin = process.env.SG_ADMIN_PIN;
+    process.env.SG_ADMIN_PIN = 'SG2026PIN';
+    try {
+      // 1. Seed a JB direct guest + a SG direct guest + a JB arcade lead + a SG arcade lead
+      await request(app)
+        .post('/api/public/guest-signup')
+        .set('X-Forwarded-For', '203.0.113.231')
+        .send({
+          guestName: 'JB Secret Guest',
+          guestPhone: '012-777 8899',
+          seats: 3,
+          countryCode: '60',
+        })
+        .expect(201);
+
+      await request(app)
+        .post('/api/public/guest-signup')
+        .set('X-Forwarded-For', '203.0.113.232')
+        .send({
+          guestName: 'SG Daniel Guest',
+          guestPhone: '8123 4567',
+          seats: 2,
+          countryCode: '65',
+          campus: 'sg',
+        })
+        .expect(201);
+
+      // Seed JB + SG arcade leads
+      await request(app)
+        .post('/api/leads')
+        .set('X-Forwarded-For', '203.0.113.233')
+        .send({
+          clientRequestId: 'lead-jb-iso-1',
+          gamePlayed: 'santa-dash',
+          score: 30,
+          targetScore: 18,
+          name: 'JB Arcade Player',
+          phone: '016-333 4455',
+          countryCode: '60',
+          volunteerName: 'Direct Arcade Scan',
+          visitorId: 'vis-jb-iso-1',
+        })
+        .expect(201);
+
+      await request(app)
+        .post('/api/leads')
+        .set('X-Forwarded-For', '203.0.113.234')
+        .send({
+          clientRequestId: 'lead-sg-iso-1',
+          gamePlayed: 'santa-dash',
+          score: 35,
+          targetScore: 18,
+          name: 'SG Arcade Player',
+          phone: '9876 5432',
+          countryCode: '65',
+          volunteerName: 'Singapore Arcade',
+          visitorId: 'vis-sg-iso-1',
+        })
+        .expect(201);
+
+      // 2. Main admin sees all 4 records and creates a named sg_admin passcode for Sherrin
+      const mainAdmin = request.agent(app);
+      await mainAdmin
+        .post('/api/team/login')
+        .set('X-Forwarded-For', '203.0.113.235')
+        .send({ pin: '7788' })
+        .expect(200);
+
+      const fullOverview = await mainAdmin.get('/api/team/admin-overview').expect(200);
+      expect(fullOverview.body.records).toHaveLength(4);
+      const jbRegId = fullOverview.body.records.find(
+        (r: { soulName: string }) => r.soulName === 'JB Secret Guest'
+      ).recordId;
+      const sgRegId = fullOverview.body.records.find(
+        (r: { soulName: string }) => r.soulName === 'SG Daniel Guest'
+      ).recordId;
+      const jbLeadId = fullOverview.body.records.find(
+        (r: { soulName: string }) => r.soulName === 'JB Arcade Player'
+      ).recordId;
+      const sgLeadId = fullOverview.body.records.find(
+        (r: { soulName: string }) => r.soulName === 'SG Arcade Player'
+      ).recordId;
+
+      const createSgUser = await mainAdmin
+        .post('/api/team/users')
+        .send({ name: 'Sherrin SG', passcode: 'SHERRIN26', role: 'sg_admin' })
+        .expect(201);
+      expect(createSgUser.body.user.role).toBe('sg_admin');
+
+      // 3. Sign in via SG_ADMIN_PIN and verify strict Singapore-only overview + CSV
+      const sgPinAgent = request.agent(app);
+      const pinLogin = await sgPinAgent
+        .post('/api/team/login')
+        .set('X-Forwarded-For', '203.0.113.236')
+        .send({ passcode: 'SG2026PIN' })
+        .expect(200);
+      expect(pinLogin.body.user).toMatchObject({
+        name: 'Singapore Admin',
+        role: 'sg_admin',
+        authMethod: 'sg_pin',
+      });
+
+      const sgOverview = await sgPinAgent.get('/api/team/admin-overview').expect(200);
+      const sgNames = sgOverview.body.records.map((r: { soulName: string }) => r.soulName).sort();
+      expect(sgNames).toEqual(['SG Arcade Player', 'SG Daniel Guest']);
+      expect(sgOverview.body.stats.jbRecordsCount).toBe(0);
+      expect(sgOverview.body.stats.jbHeadcount).toBe(0);
+      expect(sgOverview.body.stats.sgRecordsCount).toBe(2);
+      expect(sgOverview.body.stats.sgHeadcount).toBe(3);
+      expect(sgOverview.body.deletedBackups).toEqual([]);
+      expect(
+        sgOverview.body.pageVisits.pages.every((p: { pagePath: string }) =>
+          ['/sgregister', '/sggame'].includes(p.pagePath)
+        )
+      ).toBe(true);
+
+      const sgCsv = await sgPinAgent.get('/api/team/admin-export.csv').expect(200);
+      expect(sgCsv.headers['content-disposition']).toContain('singapore-christmas-registrations.csv');
+      expect(sgCsv.text).toContain('SG Daniel Guest');
+      expect(sgCsv.text).toContain('SG Arcade Player');
+      expect(sgCsv.text).not.toContain('JB Secret Guest');
+      expect(sgCsv.text).not.toContain('JB Arcade Player');
+
+      // 4. Sign in via named sg_admin passcode (Sherrin SG) and verify mutations + 403 blocks
+      const sgNamedAgent = request.agent(app);
+      const namedLogin = await sgNamedAgent
+        .post('/api/team/login')
+        .set('X-Forwarded-For', '203.0.113.237')
+        .send({ passcode: 'sherrin26' })
+        .expect(200);
+      expect(namedLogin.body.user).toMatchObject({
+        name: 'Sherrin SG',
+        role: 'sg_admin',
+        authMethod: 'passcode',
+      });
+
+      // Allowed: check in & note on Singapore registration + Singapore arcade lead
+      const patchSgReg = await sgNamedAgent
+        .patch(`/api/team/soul-registrations/${sgRegId}`)
+        .send({ attended: true, notes: 'Arrived at Yuanju Wellness' })
+        .expect(200);
+      expect(patchSgReg.body.registration.attended).toBe(true);
+      expect(patchSgReg.body.registration.notes).toBe('Arrived at Yuanju Wellness');
+
+      const patchSgLead = await sgNamedAgent
+        .patch(`/api/team/leads/${sgLeadId}`)
+        .send({ attended: true, whatsappSent: true })
+        .expect(200);
+      expect(patchSgLead.body.lead.attended).toBe(true);
+
+      // Blocked (403): attempting to touch JB registration or JB arcade lead
+      await sgNamedAgent
+        .patch(`/api/team/soul-registrations/${jbRegId}`)
+        .send({ attended: true })
+        .expect(403);
+      await sgNamedAgent
+        .patch(`/api/team/leads/${jbLeadId}`)
+        .send({ attended: true })
+        .expect(403);
+
+      // Blocked (403): all JB / full-team / destructive endpoints
+      await sgNamedAgent.get('/api/team/evangelism').expect(403);
+      await sgNamedAgent.get('/api/team/home-church/selesajaya').expect(403);
+      await sgNamedAgent.get('/api/team/leads').expect(403);
+      await sgNamedAgent.get('/api/team/users').expect(403);
+      await sgNamedAgent.get('/api/team/master-stats').expect(403);
+      await sgNamedAgent
+        .delete(`/api/team/soul-registrations/${sgRegId}`)
+        .send({ passcode: 'SG2026PIN' })
+        .expect(403);
+      await sgNamedAgent
+        .delete(`/api/team/leads/${sgLeadId}`)
+        .send({ passcode: 'SG2026PIN' })
+        .expect(403);
+    } finally {
+      if (prevSgPin === undefined) {
+        delete process.env.SG_ADMIN_PIN;
+      } else {
+        process.env.SG_ADMIN_PIN = prevSgPin;
+      }
+    }
+  });
 });
 
 

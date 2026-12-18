@@ -7,9 +7,11 @@ import type { TeamSessionUser } from '../src/types.ts';
 import type { ArcadeDatabase } from './db.ts';
 import {
   clearTeamSessionCookie,
+  getConfiguredSgAdminPin,
   getRequestCookiePayload,
   setTeamSessionCookie,
   SlidingWindowRateLimiter,
+  verifySgAdminPin,
   verifyTeamPin,
 } from './auth.ts';
 import { buildGoogleCalendarUrl, buildIcsContent } from './calendar.ts';
@@ -157,7 +159,7 @@ const CreateTeamUserSchema = z.object({
       /^[A-Za-z0-9]{4,24}$/,
       'Passcode must be 4–24 letters or numbers with no spaces (e.g. AK2708).'
     ),
-  role: z.enum(['admin', 'member']).optional().default('member'),
+  role: z.enum(['admin', 'member', 'sg_admin']).optional().default('member'),
 });
 
 const PatchTeamUserSchema = z.object({
@@ -167,7 +169,7 @@ const PatchTeamUserSchema = z.object({
     .min(1, 'Please enter the team member name.')
     .max(60, 'Name must be 60 characters or fewer.')
     .optional(),
-  role: z.enum(['admin', 'member']).optional(),
+  role: z.enum(['admin', 'member', 'sg_admin']).optional(),
   active: z.boolean().optional(),
   passcode: z
     .string()
@@ -968,6 +970,15 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
         authMethod: 'master_pin',
       };
     }
+    if (payload.authMethod === 'sg_pin') {
+      if (!getConfiguredSgAdminPin()) return null;
+      return {
+        id: null,
+        name: 'Singapore Admin',
+        role: 'sg_admin',
+        authMethod: 'sg_pin',
+      };
+    }
     if (payload.authMethod === 'passcode' && payload.memberId !== null) {
       const member = db.getTeamUserById(payload.memberId);
       if (!member || !member.active) return null;
@@ -987,6 +998,24 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
       res.status(401).json({ error: 'Team passcode or PIN session required.' });
       return;
     }
+    res.locals.teamUser = user;
+    next();
+  };
+
+  /** Blocks campus-scoped Singapore Admins from accessing Johor Bahru or full-campaign APIs. */
+  const requireFullCampusAuth = (req: Request, res: Response, next: NextFunction): void => {
+    const user = resolveTeamSessionUser(req);
+    if (!user) {
+      res.status(401).json({ error: 'Team passcode or PIN session required.' });
+      return;
+    }
+    if (user.role === 'sg_admin') {
+      res.status(403).json({
+        error: 'Singapore Admin access is limited to Singapore registrations only.',
+      });
+      return;
+    }
+    res.locals.teamUser = user;
     next();
   };
 
@@ -1000,6 +1029,7 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
       res.status(403).json({ error: 'Team Leader / Admin permission required.' });
       return;
     }
+    res.locals.teamUser = user;
     next();
   };
 
@@ -1044,6 +1074,19 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
         return;
       }
 
+      if (verifySgAdminPin(rawCode)) {
+        const sgAdmin: TeamSessionUser = {
+          id: null,
+          name: 'Singapore Admin',
+          role: 'sg_admin',
+          authMethod: 'sg_pin',
+        };
+        pinLimiter.reset(ip);
+        setTeamSessionCookie(req, res, sgAdmin);
+        res.json({ authenticated: true, user: sgAdmin });
+        return;
+      }
+
       const memberUser = db.authenticateTeamUserByPasscode(rawCode);
       if (!memberUser) {
         res.status(401).json({ error: 'Incorrect passcode or Team PIN.' });
@@ -1062,7 +1105,7 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
     res.json({ authenticated: false, user: null });
   });
 
-  router.get('/team/users', requireActiveTeamAuth, (_req, res) => {
+  router.get('/team/users', requireFullCampusAuth, (_req, res) => {
     res.json({ users: db.listTeamUsers() });
   });
 
@@ -1111,7 +1154,7 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
           res.status(400).json({ error: 'You cannot pause your own active account.' });
           return;
         }
-        if (parsed.data.role === 'member') {
+        if (parsed.data.role && parsed.data.role !== 'admin') {
           res.status(400).json({
             error: 'You cannot remove your own Team Leader / Admin role while signed in.',
           });
@@ -1157,11 +1200,11 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
     })
   );
 
-  router.get('/team/master-stats', requireActiveTeamAuth, (_req, res) => {
+  router.get('/team/master-stats', requireFullCampusAuth, (_req, res) => {
     res.json(db.getMasterAnalytics());
   });
 
-  router.get('/team/activity-log', requireActiveTeamAuth, (req, res) => {
+  router.get('/team/activity-log', requireFullCampusAuth, (req, res) => {
     const parsed = ActivityLogQuerySchema.safeParse(req.query);
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid activity log filter parameters.' });
@@ -1170,7 +1213,7 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
     res.json(db.listActivityLogs(parsed.data));
   });
 
-  router.get('/team/leads', requireActiveTeamAuth, (req, res) => {
+  router.get('/team/leads', requireFullCampusAuth, (req, res) => {
     const payload = db.listTeamLeads(getPublicBaseUrl(req));
     res.json(payload);
   });
@@ -1189,7 +1232,30 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
         res.status(400).json({ error: 'Invalid update payload.' });
         return;
       }
-      const updated = db.updateLeadStatus(id, parsed.data, getPublicBaseUrl(req));
+
+      const actor = res.locals.teamUser as TeamSessionUser | undefined;
+      let patchPayload = parsed.data;
+      if (actor?.role === 'sg_admin') {
+        const campus = db.getLeadCampus(id);
+        if (!campus) {
+          res.status(404).json({ error: 'Contact not found.' });
+          return;
+        }
+        if (campus !== 'sg') {
+          res.status(403).json({
+            error: 'Singapore Admin access is limited to Singapore registrations only.',
+          });
+          return;
+        }
+        // Restrict SG Admin mutations to attendance check-in, WhatsApp status, and notes
+        patchPayload = {
+          attended: parsed.data.attended,
+          whatsappSent: parsed.data.whatsappSent,
+          notes: parsed.data.notes,
+        };
+      }
+
+      const updated = db.updateLeadStatus(id, patchPayload, getPublicBaseUrl(req));
       if (!updated) {
         res.status(404).json({ error: 'Contact not found.' });
         return;
@@ -1199,7 +1265,7 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
     })
   );
 
-  router.get('/team/leads/export.csv', requireActiveTeamAuth, (req, res) => {
+  router.get('/team/leads/export.csv', requireFullCampusAuth, (req, res) => {
     const { leads } = db.listTeamLeads(getPublicBaseUrl(req));
     const headers = [
       'ID',
@@ -1273,14 +1339,14 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
 
   // --- Church Member Booth (/winners) Team Management ---
 
-  router.get('/team/booth-winners', requireActiveTeamAuth, (req, res) => {
+  router.get('/team/booth-winners', requireFullCampusAuth, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json(db.listBoothWinners(getPublicBaseUrl(req)));
   });
 
   router.patch(
     '/team/booth-winners/:id',
-    requireActiveTeamAuth,
+    requireFullCampusAuth,
     asyncHandler(async (req, res) => {
       const id = Number(req.params.id);
       if (!Number.isInteger(id) || id <= 0) {
@@ -1310,7 +1376,9 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
 
   router.get('/team/admin-overview', requireActiveTeamAuth, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json(db.getAdminOverview(getPublicBaseUrl(req)));
+    const actor = res.locals.teamUser as TeamSessionUser | undefined;
+    const scope = actor?.role === 'sg_admin' ? 'sg' : 'all';
+    res.json(db.getAdminOverview(getPublicBaseUrl(req), scope));
   });
 
   router.patch(
@@ -1329,16 +1397,42 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
         return;
       }
 
-      const updated = db.patchSoulRegistrationById(id, parsed.data, getPublicBaseUrl(req));
+      const actor = res.locals.teamUser as TeamSessionUser | undefined;
+      let patchPayload = parsed.data;
+      if (actor?.role === 'sg_admin') {
+        const campus = db.getSoulRegistrationCampus(id);
+        if (!campus) {
+          res.status(404).json({ error: 'Soul registration record not found.' });
+          return;
+        }
+        if (campus !== 'sg') {
+          res.status(403).json({
+            error: 'Singapore Admin access is limited to Singapore registrations only.',
+          });
+          return;
+        }
+        // Restrict SG Admin mutations to attendance check-in, WhatsApp status, and notes
+        patchPayload = {
+          attended: parsed.data.attended,
+          whatsappSent: parsed.data.whatsappSent,
+          notes: parsed.data.notes,
+        };
+      }
+
+      const updated = db.patchSoulRegistrationById(id, patchPayload, getPublicBaseUrl(req));
       if (!updated) {
         res.status(404).json({ error: 'Soul registration record not found.' });
         return;
       }
 
       await db.flushPersistence();
+      const baseUrl = getPublicBaseUrl(req);
       res.json({
         registration: updated,
-        crownStatus: db.getCrownStatus(),
+        crownStatus:
+          actor?.role === 'sg_admin'
+            ? db.getAdminOverview(baseUrl, 'sg').crownStatus
+            : db.getCrownStatus(),
       });
     })
   );
@@ -1454,7 +1548,7 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
 
   router.patch(
     '/team/crown-settings',
-    requireActiveTeamAuth,
+    requireFullCampusAuth,
     asyncHandler(async (req, res) => {
       const parsed = CrownSettingsPatchSchema.safeParse(req.body ?? {});
       if (!parsed.success) {
@@ -1473,11 +1567,15 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
   );
 
   router.get('/team/admin-export.csv', requireActiveTeamAuth, (req, res) => {
-    const csv = db.exportAdminUnifiedCsv(getPublicBaseUrl(req));
+    const actor = res.locals.teamUser as TeamSessionUser | undefined;
+    const isSgOnly = actor?.role === 'sg_admin';
+    const csv = db.exportAdminUnifiedCsv(getPublicBaseUrl(req), isSgOnly ? 'sg' : 'all');
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader(
       'Content-Disposition',
-      'attachment; filename="christmas-unified-souls-attendance.csv"'
+      isSgOnly
+        ? 'attachment; filename="singapore-christmas-registrations.csv"'
+        : 'attachment; filename="christmas-unified-souls-attendance.csv"'
     );
     res.send(csv);
   });
@@ -1556,7 +1654,7 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
     })
   );
 
-  router.get('/team/qr.svg', requireActiveTeamAuth, async (req, res) => {
+  router.get('/team/qr.svg', requireFullCampusAuth, async (req, res) => {
     const targetUrl = String(req.query.url || '').trim();
     if (!targetUrl || !/^https?:\/\//i.test(targetUrl) || targetUrl.length > 500) {
       res.status(400).json({ error: 'Valid http(s) URL required.' });
@@ -1759,7 +1857,7 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
     })
   );
 
-  router.get('/team/evangelism', requireActiveTeamAuth, (req, res) => {
+  router.get('/team/evangelism', requireFullCampusAuth, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json(db.getEvangelismAdminOverview(getPublicBaseUrl(req)));
   });
@@ -1914,7 +2012,7 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
     })
   );
 
-  router.get('/team/home-church/:slug', requireActiveTeamAuth, (req, res) => {
+  router.get('/team/home-church/:slug', requireFullCampusAuth, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json(db.getHomeChurchAdminOverview(req.params.slug));
   });

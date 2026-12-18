@@ -24,6 +24,24 @@ export function verifyTeamPin(candidate: string): boolean {
 }
 
 /**
+ * Optional dedicated Singapore Admin PIN configured via SG_ADMIN_PIN env var.
+ * Returns empty string when unset so no weak default SG passcode is ever active.
+ */
+export function getConfiguredSgAdminPin(): string {
+  return (process.env.SG_ADMIN_PIN || '').trim();
+}
+
+export function verifySgAdminPin(candidate: string): boolean {
+  const expected = getConfiguredSgAdminPin();
+  if (!expected) return false;
+  const trimmed = candidate.trim();
+  if (!trimmed) return false;
+  const hashA = crypto.createHash('sha256').update(trimmed).digest();
+  const hashB = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
+/**
  * Normalizes personal passcodes (e.g. " ak2708 " -> "AK2708") so evangelists can sign in
  * comfortably from mobile keyboards regardless of Shift/caps state.
  */
@@ -77,7 +95,7 @@ export interface ParsedTeamSessionPayload {
   accessRole: TeamUserRole;
   memberId: number | null;
   memberName: string;
-  authMethod: 'master_pin' | 'passcode';
+  authMethod: 'master_pin' | 'sg_pin' | 'passcode';
   exp: number;
 }
 
@@ -133,9 +151,18 @@ export function parseSessionCookieValue(
     if (parsed.role !== 'team' || typeof parsed.exp !== 'number' || parsed.exp <= Date.now()) {
       return null;
     }
-    const accessRole: TeamUserRole = parsed.accessRole === 'member' ? 'member' : 'admin';
-    const authMethod: 'master_pin' | 'passcode' =
-      parsed.authMethod === 'passcode' ? 'passcode' : 'master_pin';
+    const accessRole: TeamUserRole =
+      parsed.accessRole === 'member'
+        ? 'member'
+        : parsed.accessRole === 'sg_admin'
+          ? 'sg_admin'
+          : 'admin';
+    const authMethod: 'master_pin' | 'sg_pin' | 'passcode' =
+      parsed.authMethod === 'passcode'
+        ? 'passcode'
+        : parsed.authMethod === 'sg_pin'
+          ? 'sg_pin'
+          : 'master_pin';
     const memberId =
       typeof parsed.memberId === 'number' && Number.isInteger(parsed.memberId) && parsed.memberId > 0
         ? parsed.memberId

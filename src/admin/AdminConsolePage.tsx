@@ -217,14 +217,20 @@ function getMemberGroupKey(rec: AdminUnifiedRecord): string {
   return rec.memberNormalizedPhone || rec.memberName.trim().toLowerCase();
 }
 
-function getRoleBadgeMeta(personType: AdminPersonType): { label: string; className: string } {
+function getRoleBadgeMeta(
+  personType: AdminPersonType,
+  campus?: 'jb' | 'sg'
+): { label: string; className: string } {
   switch (personType) {
     case 'church_member':
       return { label: '⛪ Church Member', className: 'admin-role-badge admin-role-badge--member' };
     case 'invited_guest':
       return { label: '✨ Invited Guest', className: 'admin-role-badge admin-role-badge--invited' };
     case 'direct_guest':
-      return { label: '🎟️ New Guest (/register)', className: 'admin-role-badge admin-role-badge--direct' };
+      return {
+        label: campus === 'sg' ? '🎟️ New Guest (/sgregister)' : '🎟️ New Guest (/register)',
+        className: 'admin-role-badge admin-role-badge--direct',
+      };
     case 'arcade_guest':
       return { label: '🕹️ Arcade Guest', className: 'admin-role-badge admin-role-badge--arcade' };
   }
@@ -292,6 +298,9 @@ export function AdminConsolePage({
 
   // Private Past JB Member Autofill Directory (hidden by default to keep /admin tidy)
   const isAdminUser = currentUser?.role === 'admin';
+  const isSgAdmin = currentUser?.role === 'sg_admin';
+  const effectiveTab: AdminTab = isSgAdmin ? 'registrations' : activeTab;
+  const effectiveCampusFilter: CampusFilter = isSgAdmin ? 'sg' : campusFilter;
   const [showAutofillPanel, setShowAutofillPanel] = useState(false);
   const [showDeletedBackups, setShowDeletedBackups] = useState(false);
   const [dirStatus, setDirStatus] = useState<MemberDirectoryStatus | null>(null);
@@ -696,10 +705,10 @@ export function AdminConsolePage({
 
   const campusRecords = useMemo(() => {
     const records = data?.records ?? [];
-    if (campusFilter === 'sg') return records.filter((r) => isSingaporeRecord(r));
-    if (campusFilter === 'jb') return records.filter((r) => !isSingaporeRecord(r));
+    if (effectiveCampusFilter === 'sg') return records.filter((r) => isSingaporeRecord(r));
+    if (effectiveCampusFilter === 'jb') return records.filter((r) => !isSingaporeRecord(r));
     return records;
-  }, [data?.records, campusFilter]);
+  }, [data?.records, effectiveCampusFilter]);
 
   const campusCounts = useMemo(() => {
     const records = data?.records ?? [];
@@ -943,7 +952,7 @@ export function AdminConsolePage({
               const isBusy = busyUid === rec.uid;
               const isEditingNote = editingNoteUid === rec.uid;
               const isEditingTransport = editingTransportUid === rec.uid;
-              const roleMeta = getRoleBadgeMeta(rec.personType);
+              const roleMeta = getRoleBadgeMeta(rec.personType, campus);
               const bringingSummary =
                 rec.personType === 'church_member'
                   ? memberGuestTotals.get(getMemberGroupKey(rec))
@@ -1153,61 +1162,65 @@ export function AdminConsolePage({
                         </a>
                       )}
 
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        className={`btn btn--sm ${
-                          isChurchMember ? 'btn--ghost' : 'admin-promote-btn'
-                        }`}
-                        title={
-                          isChurchMember
-                            ? rec.source === 'arcade'
-                              ? 'Switch back to Arcade Guest'
-                              : 'Switch back to New Guest'
-                            : rec.source === 'arcade'
-                              ? 'Mark this arcade player as a Church Member'
-                              : 'Move this person to Church Members'
-                        }
-                        onClick={() =>
-                          void handleSwitchPersonType(
-                            rec,
-                            isChurchMember ? 'direct_guest' : 'church_member'
-                          )
-                        }
-                      >
-                        <span>
-                          {isChurchMember
-                            ? rec.source === 'arcade'
-                              ? '🕹️ Switch to Arcade'
-                              : '🎟️ Switch to Guest'
-                            : '⛪ Make Church Member'}
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        aria-expanded={isEditingTransport}
-                        className={`btn btn--sm ${
-                          rec.needsTransport ? 'admin-transport-btn--active' : 'btn--ghost'
-                        }`}
-                        title={
-                          rec.needsTransport
-                            ? 'Edit pickup area or remove transport tag'
-                            : 'Tag this entry as needing transport'
-                        }
-                        onClick={() => {
-                          if (isEditingTransport) {
-                            setEditingTransportUid(null);
-                          } else {
-                            setEditingNoteUid(null);
-                            setEditingTransportUid(rec.uid);
-                            setTransportPickupDraft(rec.pickupArea || rec.address || '');
+                      {!isSgAdmin && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          className={`btn btn--sm ${
+                            isChurchMember ? 'btn--ghost' : 'admin-promote-btn'
+                          }`}
+                          title={
+                            isChurchMember
+                              ? rec.source === 'arcade'
+                                ? 'Switch back to Arcade Guest'
+                                : 'Switch back to New Guest'
+                              : rec.source === 'arcade'
+                                ? 'Mark this arcade player as a Church Member'
+                                : 'Move this person to Church Members'
                           }
-                        }}
-                      >
-                        <span>{rec.needsTransport ? '🚐 Transport' : '🚐 + Transport'}</span>
-                      </button>
+                          onClick={() =>
+                            void handleSwitchPersonType(
+                              rec,
+                              isChurchMember ? 'direct_guest' : 'church_member'
+                            )
+                          }
+                        >
+                          <span>
+                            {isChurchMember
+                              ? rec.source === 'arcade'
+                                ? '🕹️ Switch to Arcade'
+                                : '🎟️ Switch to Guest'
+                              : '⛪ Make Church Member'}
+                          </span>
+                        </button>
+                      )}
+
+                      {!isSgAdmin && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          aria-expanded={isEditingTransport}
+                          className={`btn btn--sm ${
+                            rec.needsTransport ? 'admin-transport-btn--active' : 'btn--ghost'
+                          }`}
+                          title={
+                            rec.needsTransport
+                              ? 'Edit pickup area or remove transport tag'
+                              : 'Tag this entry as needing transport'
+                          }
+                          onClick={() => {
+                            if (isEditingTransport) {
+                              setEditingTransportUid(null);
+                            } else {
+                              setEditingNoteUid(null);
+                              setEditingTransportUid(rec.uid);
+                              setTransportPickupDraft(rec.pickupArea || rec.address || '');
+                            }
+                          }}
+                        >
+                          <span>{rec.needsTransport ? '🚐 Transport' : '🚐 + Transport'}</span>
+                        </button>
+                      )}
 
                       <button
                         type="button"
@@ -1381,35 +1394,46 @@ export function AdminConsolePage({
               </span>
               <div>
                 <span className="evang-hero__church">
-                  CCC JB &amp; SG BILINGUAL · CHRISTMAS 2026
+                  {isSgAdmin
+                    ? '🇸🇬 CCC SG BILINGUAL · SINGAPORE CHRISTMAS 2026'
+                    : 'CCC JB & SG BILINGUAL · CHRISTMAS 2026'}
                 </span>
                 {currentUser && (
                   <div className="adm-evang-hero__user">
-                    Signed in as {currentUser.name} ({currentUser.role})
+                    Signed in as {currentUser.name}
+                    {isSgAdmin
+                      ? currentUser.name === 'Singapore Admin'
+                        ? ' · SG Only'
+                        : ' (Singapore Admin)'
+                      : ` (${currentUser.role})`}
                   </div>
                 )}
               </div>
             </div>
 
             <div className="adm-topbar__actions">
-              <button
-                type="button"
-                className="adm-hero-btn adm-hero-btn--gold"
-                onClick={onOpenPresent}
-              >
-                <CrownIcon size={14} />
-                <span>TV Screen</span>
-              </button>
-              <button
-                type="button"
-                className="adm-hero-btn"
-                onClick={onOpenTeamConsole}
-              >
-                <span>Arcade Stats</span>
-              </button>
+              {!isSgAdmin && (
+                <button
+                  type="button"
+                  className="adm-hero-btn adm-hero-btn--gold"
+                  onClick={onOpenPresent}
+                >
+                  <CrownIcon size={14} />
+                  <span>TV Screen</span>
+                </button>
+              )}
+              {!isSgAdmin && (
+                <button
+                  type="button"
+                  className="adm-hero-btn"
+                  onClick={onOpenTeamConsole}
+                >
+                  <span>Arcade Stats</span>
+                </button>
+              )}
               <a href="/api/team/admin-export.csv" className="adm-hero-btn">
                 <DownloadIcon size={14} />
-                <span>CSV</span>
+                <span>{isSgAdmin ? 'SG CSV' : 'CSV'}</span>
               </a>
               <button
                 type="button"
@@ -1433,50 +1457,69 @@ export function AdminConsolePage({
           </div>
 
           <div className="adm-evang-hero__headline">
-            <span className="evang-hero__script">King of Glory 2026</span>
-            <h1 className="evang-hero__title">Christmas Command Center</h1>
+            <span className="evang-hero__script">
+              {isSgAdmin ? 'King of Glory 2026 · Singapore' : 'King of Glory 2026'}
+            </span>
+            <h1 className="evang-hero__title">
+              {isSgAdmin ? 'Singapore Admin Console' : 'Christmas Command Center'}
+            </h1>
           </div>
 
           {/* Quick Page Links in Glass Pills */}
           <div className="adm-evang-quicklinks" aria-label="Quick campaign page links">
             <span className="adm-evang-quicklinks__label">Quick Pages:</span>
-            <a href="/reserve" target="_blank" rel="noopener noreferrer">/reserve</a>
-            <a href="/register" target="_blank" rel="noopener noreferrer">/register</a>
-            <a href="/evangelism" target="_blank" rel="noopener noreferrer">/evangelism</a>
-            <a href="/poster" target="_blank" rel="noopener noreferrer">/poster</a>
+            {!isSgAdmin && (
+              <>
+                <a href="/reserve" target="_blank" rel="noopener noreferrer">/reserve</a>
+                <a href="/register" target="_blank" rel="noopener noreferrer">/register</a>
+                <a href="/evangelism" target="_blank" rel="noopener noreferrer">/evangelism</a>
+                <a href="/poster" target="_blank" rel="noopener noreferrer">/poster</a>
+              </>
+            )}
             <a href="/sgregister" target="_blank" rel="noopener noreferrer">🇸🇬 /sgregister</a>
             <a href="/sggame" target="_blank" rel="noopener noreferrer">🇸🇬 /sggame</a>
             <a href="/sgregister/poster" target="_blank" rel="noopener noreferrer">🇸🇬 RSVP Poster</a>
             <a href="/sggame/poster" target="_blank" rel="noopener noreferrer">🇸🇬 Game Poster</a>
-            <a href="/homechurchselesajaya" target="_blank" rel="noopener noreferrer">/homechurchselesajaya</a>
+            {!isSgAdmin && (
+              <a href="/homechurchselesajaya" target="_blank" rel="noopener noreferrer">/homechurchselesajaya</a>
+            )}
           </div>
 
-          {/* Split Top Reserved Seat Counters: Johor Bahru vs Singapore */}
-          <div className="adm-campus-kpis" aria-label="Reserved seats split by Johor Bahru and Singapore">
-            <button
-              type="button"
-              className="adm-campus-kpi adm-campus-kpi--jb"
-              onClick={() => focusCampusPanel('jb')}
-            >
-              <div className="adm-campus-kpi__head">
-                <span className="adm-campus-kpi__eyebrow">🇲🇾 JOHOR BAHRU · 24 DEC</span>
-                <span className="adm-campus-kpi__venue">Menara Zurich · Lvl 8</span>
-              </div>
-              <div className="adm-campus-kpi__metric">
-                <strong>{(stats?.jbHeadcount ?? campusCounts.jbPax).toLocaleString()}</strong>
-                <span>Reserved Seats</span>
-              </div>
-              <div className="adm-campus-kpi__chips">
-                <span>⛪ {(stats?.jbChurchMemberHeadcount ?? 0).toLocaleString()} Members</span>
-                <span>✨ {(stats?.jbGuestHeadcount ?? 0).toLocaleString()} Guests</span>
-                <span>✅ {(stats?.jbAttendedHeadcount ?? 0).toLocaleString()} Checked In</span>
-                {(stats?.jbTransportCount ?? 0) > 0 && (
-                  <span className="adm-campus-kpi__chip--amber">
-                    🚐 {stats?.jbTransportCount} Transport
-                  </span>
-                )}
-              </div>
-            </button>
+          {/* Split Top Reserved Seat Counters: Johor Bahru vs Singapore (SG-only for Singapore Admin) */}
+          <div
+            className={`adm-campus-kpis${isSgAdmin ? ' adm-campus-kpis--single' : ''}`}
+            aria-label={
+              isSgAdmin
+                ? 'Singapore reserved seats summary'
+                : 'Reserved seats split by Johor Bahru and Singapore'
+            }
+          >
+            {!isSgAdmin && (
+              <button
+                type="button"
+                className="adm-campus-kpi adm-campus-kpi--jb"
+                onClick={() => focusCampusPanel('jb')}
+              >
+                <div className="adm-campus-kpi__head">
+                  <span className="adm-campus-kpi__eyebrow">🇲🇾 JOHOR BAHRU · 24 DEC</span>
+                  <span className="adm-campus-kpi__venue">Menara Zurich · Lvl 8</span>
+                </div>
+                <div className="adm-campus-kpi__metric">
+                  <strong>{(stats?.jbHeadcount ?? campusCounts.jbPax).toLocaleString()}</strong>
+                  <span>Reserved Seats</span>
+                </div>
+                <div className="adm-campus-kpi__chips">
+                  <span>⛪ {(stats?.jbChurchMemberHeadcount ?? 0).toLocaleString()} Members</span>
+                  <span>✨ {(stats?.jbGuestHeadcount ?? 0).toLocaleString()} Guests</span>
+                  <span>✅ {(stats?.jbAttendedHeadcount ?? 0).toLocaleString()} Checked In</span>
+                  {(stats?.jbTransportCount ?? 0) > 0 && (
+                    <span className="adm-campus-kpi__chip--amber">
+                      🚐 {stats?.jbTransportCount} Transport
+                    </span>
+                  )}
+                </div>
+              </button>
+            )}
 
             <button
               type="button"
@@ -1495,7 +1538,7 @@ export function AdminConsolePage({
                 <span>🎟️ {(stats?.sgDirectGuestHeadcount ?? 0).toLocaleString()} /sgregister</span>
                 <span>🕹️ {(stats?.sgArcadeHeadcount ?? 0).toLocaleString()} /sggame</span>
                 <span>✅ {(stats?.sgAttendedHeadcount ?? 0).toLocaleString()} Checked In</span>
-                {(stats?.sgTransportCount ?? 0) > 0 && (
+                {!isSgAdmin && (stats?.sgTransportCount ?? 0) > 0 && (
                   <span className="adm-campus-kpi__chip--amber">
                     🚐 {stats?.sgTransportCount} Transport
                   </span>
@@ -1505,30 +1548,33 @@ export function AdminConsolePage({
           </div>
 
           {/* Compact Combined Summary Ribbon */}
-          <div className="adm-hero-summary-ribbon">
-            <span className="evang-hero-chip evang-hero-chip--gold">
-              👑 Total Combined: <strong>{(stats?.totalCombinedHeadcount ?? 0).toLocaleString()}</strong> seats
-            </span>
-            <span className="evang-hero-chip">
-              ✅ Checked In: <strong>{(stats?.attendedHeadcount ?? 0).toLocaleString()}</strong>
-            </span>
-            <button
-              type="button"
-              className="evang-hero-chip adm-hero-chip-btn"
-              onClick={() => setActiveTab('visits')}
-            >
-              📊 Page Visits: <strong>{(pageVisits?.totalVisits ?? 0).toLocaleString()}</strong> ({(pageVisits?.visitsToday ?? 0).toLocaleString()} today)
-            </button>
-            {(stats?.mergedArcadeLeadsCount ?? 0) > 0 && (
-              <span className="evang-hero-chip adm-hero-chip--merged">
-                🕹️ {stats?.mergedArcadeLeadsCount}{' '}
-                {stats?.mergedArcadeLeadsCount === 1 ? 'arcade play' : 'arcade plays'} merged (no duplicates)
+          {!isSgAdmin && (
+            <div className="adm-hero-summary-ribbon">
+              <span className="evang-hero-chip evang-hero-chip--gold">
+                👑 Total Combined: <strong>{(stats?.totalCombinedHeadcount ?? 0).toLocaleString()}</strong> seats
               </span>
-            )}
-          </div>
+              <span className="evang-hero-chip">
+                ✅ Checked In: <strong>{(stats?.attendedHeadcount ?? 0).toLocaleString()}</strong>
+              </span>
+              <button
+                type="button"
+                className="evang-hero-chip adm-hero-chip-btn"
+                onClick={() => setActiveTab('visits')}
+              >
+                📊 Page Visits: <strong>{(pageVisits?.totalVisits ?? 0).toLocaleString()}</strong> ({(pageVisits?.visitsToday ?? 0).toLocaleString()} today)
+              </button>
+              {(stats?.mergedArcadeLeadsCount ?? 0) > 0 && (
+                <span className="evang-hero-chip adm-hero-chip--merged">
+                  🕹️ {stats?.mergedArcadeLeadsCount}{' '}
+                  {stats?.mergedArcadeLeadsCount === 1 ? 'arcade play' : 'arcade plays'} merged (no duplicates)
+                </span>
+              )}
+            </div>
+          )}
         </header>
 
-      {/* Floating Glass & 24k Gold 5-Tab Workspace Navigation */}
+      {/* Floating Glass & 24k Gold 5-Tab Workspace Navigation (full campaign staff only) */}
+      {!isSgAdmin && (
       <nav className="adm-tabs adm-evang-tabs" aria-label="Admin workspace sections" role="tablist">
         <button
           type="button"
@@ -1585,9 +1631,10 @@ export function AdminConsolePage({
           )}
         </button>
       </nav>
+      )}
 
       {/* TAB: Page Visits & Analytics */}
-      {activeTab === 'visits' && (
+      {effectiveTab === 'visits' && (
       <section className="card-panel admin-visits-panel" aria-labelledby="admin-visits-heading">
         <div className="admin-visits-panel__head">
           <div>
@@ -1686,7 +1733,7 @@ export function AdminConsolePage({
       )}
 
       {/* TAB: Settings — Crown Target & Private Autofill Directory */}
-      {activeTab === 'settings' && (
+      {effectiveTab === 'settings' && (
       <section className="card-panel admin-crown-config" aria-labelledby="crown-config-heading">
         <div className="admin-crown-config__grid">
           <div className="admin-crown-config__main">
@@ -1810,7 +1857,7 @@ export function AdminConsolePage({
       )}
 
       {/* Settings: Private Past JB Member Autofill Directory (/reserve) */}
-      {activeTab === 'settings' && isAdminUser && showAutofillPanel && (
+      {effectiveTab === 'settings' && isAdminUser && showAutofillPanel && (
         <section className="card-panel admin-autofill-panel" aria-labelledby="admin-autofill-heading">
           <div className="admin-autofill-panel__head">
             <div>
@@ -1919,43 +1966,45 @@ export function AdminConsolePage({
       )}
 
       {/* TAB: Registrations — Filter Deck + 2 Split Campus Panels (Johor Bahru & Singapore) */}
-      {activeTab === 'registrations' && (
+      {effectiveTab === 'registrations' && (
       <div className="adm-reg-workspace">
         {/* Shared Filters & Search Parchment Deck */}
         <section className="card-panel adm-filter-deck" aria-labelledby="admin-directory-heading">
           <div className="adm-reg-head">
             <div className="adm-reg-head__left">
               <h2 id="admin-directory-heading" className="section-title">
-                Registered List
+                {isSgAdmin ? 'Singapore Registered List' : 'Registered List'}
                 <span className="adm-count-chip">
                   {filteredRecords.length} {filteredRecords.length === 1 ? 'entry' : 'entries'} ·{' '}
                   {filteredRecords.reduce((s, r) => s + r.memberCount, 0).toLocaleString()} seats
                 </span>
               </h2>
               {/* Campus Panel Switcher: Both Panels / JB Only / SG Only */}
-              <div className="adm-campus-pills" role="group" aria-label="Show campus panels">
-                <button
-                  type="button"
-                  className={`adm-campus-pill${campusFilter === 'all' ? ' is-active' : ''}`}
-                  onClick={() => setCampusFilter('all')}
-                >
-                  Both Panels ({campusCounts.allPax})
-                </button>
-                <button
-                  type="button"
-                  className={`adm-campus-pill${campusFilter === 'jb' ? ' is-active' : ''}`}
-                  onClick={() => setCampusFilter('jb')}
-                >
-                  🇲🇾 Johor Bahru ({campusCounts.jbPax})
-                </button>
-                <button
-                  type="button"
-                  className={`adm-campus-pill${campusFilter === 'sg' ? ' is-active' : ''}`}
-                  onClick={() => setCampusFilter('sg')}
-                >
-                  🇸🇬 Singapore ({campusCounts.sgPax})
-                </button>
-              </div>
+              {!isSgAdmin && (
+                <div className="adm-campus-pills" role="group" aria-label="Show campus panels">
+                  <button
+                    type="button"
+                    className={`adm-campus-pill${campusFilter === 'all' ? ' is-active' : ''}`}
+                    onClick={() => setCampusFilter('all')}
+                  >
+                    Both Panels ({campusCounts.allPax})
+                  </button>
+                  <button
+                    type="button"
+                    className={`adm-campus-pill${campusFilter === 'jb' ? ' is-active' : ''}`}
+                    onClick={() => setCampusFilter('jb')}
+                  >
+                    🇲🇾 Johor Bahru ({campusCounts.jbPax})
+                  </button>
+                  <button
+                    type="button"
+                    className={`adm-campus-pill${campusFilter === 'sg' ? ' is-active' : ''}`}
+                    onClick={() => setCampusFilter('sg')}
+                  >
+                    🇸🇬 Singapore ({campusCounts.sgPax})
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="adm-seg-switch" role="group" aria-label="List arrangement mode">
@@ -1987,52 +2036,60 @@ export function AdminConsolePage({
                 <span>All</span>
                 <b>{roleCounts.allPax}</b>
               </button>
-              <button
-                type="button"
-                className={`adm-pill adm-pill--member${roleFilter === 'church_member' ? ' is-active' : ''}`}
-                onClick={() => setRoleFilter('church_member')}
-              >
-                <span>⛪ Members</span>
-                <b>{roleCounts.churchMemberPax}</b>
-              </button>
-              <button
-                type="button"
-                className={`adm-pill adm-pill--invited${roleFilter === 'invited_guest' ? ' is-active' : ''}`}
-                onClick={() => setRoleFilter('invited_guest')}
-              >
-                <span>✨ Invited</span>
-                <b>{roleCounts.invitedPax}</b>
-              </button>
+              {!isSgAdmin && (
+                <button
+                  type="button"
+                  className={`adm-pill adm-pill--member${roleFilter === 'church_member' ? ' is-active' : ''}`}
+                  onClick={() => setRoleFilter('church_member')}
+                >
+                  <span>⛪ Members</span>
+                  <b>{roleCounts.churchMemberPax}</b>
+                </button>
+              )}
+              {!isSgAdmin && (
+                <button
+                  type="button"
+                  className={`adm-pill adm-pill--invited${roleFilter === 'invited_guest' ? ' is-active' : ''}`}
+                  onClick={() => setRoleFilter('invited_guest')}
+                >
+                  <span>✨ Invited</span>
+                  <b>{roleCounts.invitedPax}</b>
+                </button>
+              )}
               <button
                 type="button"
                 className={`adm-pill adm-pill--direct${roleFilter === 'direct_guest' ? ' is-active' : ''}`}
                 onClick={() => setRoleFilter('direct_guest')}
               >
-                <span>🎟️ Direct RSVP</span>
+                <span>{isSgAdmin ? '🎟️ /sgregister' : '🎟️ Direct RSVP'}</span>
                 <b>{roleCounts.directPax}</b>
               </button>
-              <button
-                type="button"
-                className={`adm-pill${roleFilter === 'new_guests' ? ' is-active' : ''}`}
-                onClick={() => setRoleFilter('new_guests')}
-              >
-                <span>All Guests</span>
-                <b>{roleCounts.newGuestsPax}</b>
-              </button>
-              <button
-                type="button"
-                className={`adm-pill adm-pill--transport${roleFilter === 'needs_transport' ? ' is-active' : ''}`}
-                onClick={() => setRoleFilter('needs_transport')}
-              >
-                <span>🚐 Transport</span>
-                <b>{roleCounts.transportPax}</b>
-              </button>
+              {!isSgAdmin && (
+                <button
+                  type="button"
+                  className={`adm-pill${roleFilter === 'new_guests' ? ' is-active' : ''}`}
+                  onClick={() => setRoleFilter('new_guests')}
+                >
+                  <span>All Guests</span>
+                  <b>{roleCounts.newGuestsPax}</b>
+                </button>
+              )}
+              {!isSgAdmin && (
+                <button
+                  type="button"
+                  className={`adm-pill adm-pill--transport${roleFilter === 'needs_transport' ? ' is-active' : ''}`}
+                  onClick={() => setRoleFilter('needs_transport')}
+                >
+                  <span>🚐 Transport</span>
+                  <b>{roleCounts.transportPax}</b>
+                </button>
+              )}
               <button
                 type="button"
                 className={`adm-pill adm-pill--arcade${roleFilter === 'arcade_guest' ? ' is-active' : ''}`}
                 onClick={() => setRoleFilter('arcade_guest')}
               >
-                <span>🕹️ Arcade</span>
+                <span>{isSgAdmin ? '🕹️ /sggame' : '🕹️ Arcade'}</span>
                 <b>{roleCounts.arcade}</b>
               </button>
             </div>
@@ -2045,7 +2102,11 @@ export function AdminConsolePage({
                 <input
                   id="admin-search-input"
                   type="search"
-                  placeholder="Search name, phone, inviter, or notes…"
+                  placeholder={
+                    isSgAdmin
+                      ? 'Search Singapore guest name, phone, or notes…'
+                      : 'Search name, phone, inviter, or notes…'
+                  }
                   className="form-input"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -2064,20 +2125,22 @@ export function AdminConsolePage({
                 <option value="pending">⏳ Not Checked In</option>
               </select>
 
-              <select
-                id="admin-zone-filter"
-                aria-label="Filter by Zone or Source"
-                className="form-input form-select adm-select"
-                value={zoneFilter}
-                onChange={(e) => setZoneFilter(e.target.value)}
-              >
-                <option value="ALL">All Sources</option>
-                {availableZones.map((z) => (
-                  <option key={z} value={z}>
-                    {z}
-                  </option>
-                ))}
-              </select>
+              {!isSgAdmin && (
+                <select
+                  id="admin-zone-filter"
+                  aria-label="Filter by Zone or Source"
+                  className="form-input form-select adm-select"
+                  value={zoneFilter}
+                  onChange={(e) => setZoneFilter(e.target.value)}
+                >
+                  <option value="ALL">All Sources</option>
+                  {availableZones.map((z) => (
+                    <option key={z} value={z}>
+                      {z}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
           </search>
 
@@ -2096,7 +2159,7 @@ export function AdminConsolePage({
 
         {/* Split Results: Panel 1 (Johor Bahru) & Panel 2 (Singapore) */}
         <div className="adm-split-panels">
-          {(campusFilter === 'all' || campusFilter === 'jb') && (
+          {(effectiveCampusFilter === 'all' || effectiveCampusFilter === 'jb') && (
             <section
               ref={jbPanelRef}
               className="card-panel admin-directory-panel adm-campus-panel adm-campus-panel--jb"
@@ -2132,7 +2195,7 @@ export function AdminConsolePage({
             </section>
           )}
 
-          {(campusFilter === 'all' || campusFilter === 'sg') && (
+          {(effectiveCampusFilter === 'all' || effectiveCampusFilter === 'sg') && (
             <section
               ref={sgPanelRef}
               className="card-panel admin-directory-panel adm-campus-panel adm-campus-panel--sg"
@@ -2172,7 +2235,7 @@ export function AdminConsolePage({
       )}
 
       {/* TAB: Settings — Deleted Records Backup Log + Autofill Directory Toggle */}
-      {activeTab === 'settings' && (
+      {effectiveTab === 'settings' && (
       <section className="card-panel admin-backup-panel" aria-labelledby="admin-backup-heading">
         <div className="admin-backup-panel__head">
           <div>
@@ -2267,10 +2330,10 @@ export function AdminConsolePage({
       )}
 
       {/* TAB: Christmas @ Home Church (Selesa Jaya) Newcomers */}
-      {activeTab === 'homechurch' && <AdminHomeChurchPanel isAdminUser={isAdminUser} />}
+      {effectiveTab === 'homechurch' && <AdminHomeChurchPanel isAdminUser={isAdminUser} />}
 
       {/* TAB: Christmas Evangelism Slots & Volunteers Manager */}
-      {activeTab === 'evangelism' && <AdminEvangelismPanel isAdminUser={isAdminUser} />}
+      {effectiveTab === 'evangelism' && <AdminEvangelismPanel isAdminUser={isAdminUser} />}
 
       {/* Password-Protected Delete Confirmation Modal */}
       {deleteTarget && (

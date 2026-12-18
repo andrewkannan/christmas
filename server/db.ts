@@ -107,6 +107,7 @@ import {
   isValidPasscodeFormat,
   normalizePasscode,
   verifyPasscodeScrypt,
+  verifySgAdminPin,
   verifyTeamPin,
 } from './auth.ts';
 import {
@@ -2776,9 +2777,15 @@ export class ArcadeDatabase {
     return {
       id: row.id,
       name: row.name,
-      role: row.role === 'admin' ? 'admin' : 'member',
+      role: this.normalizeTeamRole(row.role),
       authMethod: 'passcode',
     };
+  }
+
+  private normalizeTeamRole(raw: string | undefined): TeamUserRole {
+    if (raw === 'admin') return 'admin';
+    if (raw === 'sg_admin') return 'sg_admin';
+    return 'member';
   }
 
   createTeamUser(input: {
@@ -2809,12 +2816,15 @@ export class ArcadeDatabase {
     if (
       verifyTeamPin(rawPasscode) ||
       verifyTeamPin(normalizePasscode(rawPasscode)) ||
-      verifyTeamPin(rawPasscode.toLowerCase())
+      verifyTeamPin(rawPasscode.toLowerCase()) ||
+      verifySgAdminPin(rawPasscode) ||
+      verifySgAdminPin(normalizePasscode(rawPasscode)) ||
+      verifySgAdminPin(rawPasscode.toLowerCase())
     ) {
       return {
         ok: false,
         status: 409,
-        error: 'Choose a personal passcode different from the Master Team PIN.',
+        error: 'Choose a personal passcode different from the Master or Singapore Admin PIN.',
       };
     }
 
@@ -2831,7 +2841,7 @@ export class ArcadeDatabase {
     }
 
     const hash = hashPasscodeScrypt(rawPasscode);
-    const role: TeamUserRole = input.role === 'admin' ? 'admin' : 'member';
+    const role: TeamUserRole = this.normalizeTeamRole(input.role);
     const createdAt = new Date(this.now()).toISOString();
 
     const info = this.db
@@ -2889,12 +2899,8 @@ export class ArcadeDatabase {
 
     const nextRole: TeamUserRole =
       patch.role !== undefined
-        ? patch.role === 'admin'
-          ? 'admin'
-          : 'member'
-        : existing.role === 'admin'
-          ? 'admin'
-          : 'member';
+        ? this.normalizeTeamRole(patch.role)
+        : this.normalizeTeamRole(existing.role);
 
     const nextActive =
       patch.active !== undefined ? (patch.active ? 1 : 0) : existing.active ? 1 : 0;
@@ -2913,7 +2919,10 @@ export class ArcadeDatabase {
       if (
         verifyTeamPin(rawPasscode) ||
         verifyTeamPin(normalizePasscode(rawPasscode)) ||
-        verifyTeamPin(rawPasscode.toLowerCase())
+        verifyTeamPin(rawPasscode.toLowerCase()) ||
+        verifySgAdminPin(rawPasscode) ||
+        verifySgAdminPin(normalizePasscode(rawPasscode)) ||
+        verifySgAdminPin(rawPasscode.toLowerCase())
       ) {
         return {
           ok: false,
@@ -2965,7 +2974,7 @@ export class ArcadeDatabase {
     return {
       id: row.id,
       name: row.name,
-      role: row.role === 'admin' ? 'admin' : 'member',
+      role: this.normalizeTeamRole(row.role),
       active: Boolean(row.active),
       createdAt: row.created_at,
       lastLoginAt: row.last_login_at || '',
@@ -4873,9 +4882,30 @@ export class ArcadeDatabase {
     });
   }
 
-  getAdminOverview(publicBaseUrl: string): AdminOverviewResponse {
+  getSoulRegistrationCampus(id: number): 'sg' | 'jb' | null {
+    const row = this.db
+      .prepare('SELECT church_zone, confirmation_code FROM soul_registrations WHERE id = ?')
+      .get(id) as { church_zone?: string; confirmation_code?: string } | undefined;
+    if (!row) return null;
+    const isSg =
+      row.church_zone === SG_GUEST_SIGNUP_ZONE || /^SG-/i.test(row.confirmation_code || '');
+    return isSg ? 'sg' : 'jb';
+  }
+
+  getLeadCampus(id: number): 'sg' | 'jb' | null {
+    const row = this.db
+      .prepare('SELECT volunteer_name FROM leads WHERE id = ?')
+      .get(id) as { volunteer_name?: string } | undefined;
+    if (!row) return null;
+    return /^singapore\b/i.test((row.volunteer_name || '').trim()) ? 'sg' : 'jb';
+  }
+
+  getAdminOverview(
+    publicBaseUrl: string,
+    campusScope: 'all' | 'sg' = 'all'
+  ): AdminOverviewResponse {
     const settings = this.getSettings();
-    const crownStatus = this.getCrownStatus();
+    const crownStatus = campusScope === 'sg' ? null : this.getCrownStatus();
 
     const soulRows = this.db
       .prepare('SELECT * FROM soul_registrations ORDER BY id DESC')
@@ -4942,6 +4972,7 @@ export class ArcadeDatabase {
     }
 
     let mergedArcadeLeadsCount = 0;
+    let sgMergedArcadeLeadsCount = 0;
 
     for (const l of leadRows) {
       const cleanLeadPhone = (l.normalized_phone || '').trim();
@@ -4950,6 +4981,9 @@ export class ArcadeDatabase {
       if (matchedSoul) {
         // Merge arcade participation into the existing registration instead of duplicating seats
         mergedArcadeLeadsCount += 1;
+        if (matchedSoul.campus === 'sg') {
+          sgMergedArcadeLeadsCount += 1;
+        }
         matchedSoul.arcadeMerged = true;
         matchedSoul.mergedLeadId = l.id;
         if (!matchedSoul.gamePlayed || l.score > matchedSoul.score) {
@@ -5029,7 +5063,13 @@ export class ArcadeDatabase {
 
     unified.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-    // Compute all summary and per-campus (JB vs SG) stats from the deduplicated unified list
+    // Strictly isolate records when caller is scoped to Singapore only (zero JB data leaves the server)
+    const scopedRecords =
+      campusScope === 'sg' ? unified.filter((r) => r.campus === 'sg') : unified;
+    const effectiveMergedArcadeLeadsCount =
+      campusScope === 'sg' ? sgMergedArcadeLeadsCount : mergedArcadeLeadsCount;
+
+    // Compute all summary and per-campus (JB vs SG) stats from the scoped deduplicated list
     let registerRecordsCount = 0;
     let registerHeadcount = 0;
     let churchMemberRecordsCount = 0;
@@ -5057,7 +5097,7 @@ export class ArcadeDatabase {
     let sgAttendedHeadcount = 0;
     let sgTransportCount = 0;
 
-    for (const r of unified) {
+    for (const r of scopedRecords) {
       if (r.source === 'register') {
         registerRecordsCount += 1;
         registerHeadcount += r.memberCount;
@@ -5112,13 +5152,64 @@ export class ArcadeDatabase {
     const newGuestsTotalHeadcount =
       invitedGuestHeadcount + directGuestHeadcount + arcadeRecordsCount;
 
+    const fullPageVisits = this.getPageVisitSummary();
+    const scopedPageVisits =
+      campusScope === 'sg'
+        ? (() => {
+            const sgPages = fullPageVisits.pages.filter(
+              (p) => p.pagePath === '/sgregister' || p.pagePath === '/sggame'
+            );
+            const totalVisits = sgPages.reduce((s, p) => s + p.totalVisits, 0);
+            const visitsToday = sgPages.reduce((s, p) => s + p.visitsToday, 0);
+            const uniqueVisitors = sgPages.reduce((s, p) => s + p.uniqueVisitors, 0);
+            return {
+              totalVisits,
+              publicTotalVisits: totalVisits,
+              uniqueVisitors,
+              visitsToday,
+              pages: sgPages,
+            };
+          })()
+        : fullPageVisits;
+
+    const effectiveCrownStatus: CrownStatusResponse =
+      crownStatus ?? {
+        targetSouls: settings.crownTargetSouls ?? 500,
+        countArcadeLeads: settings.crownCountArcadeLeads !== false,
+        totalProgressSouls: sgHeadcount,
+        registeredSoulsHeadcount: sgDirectGuestHeadcount,
+        registeredGroupsCount: registerRecordsCount,
+        arcadeLeadsCount: sgArcadeHeadcount,
+        attendedSoulsCount: sgAttendedHeadcount,
+        fillPercentage: Math.min(
+          100,
+          Math.round((sgHeadcount / Math.max(1, settings.crownTargetSouls ?? 500)) * 100)
+        ),
+        churchZones: [SG_GUEST_SIGNUP_ZONE],
+        zoneLeaderboard: [],
+        recentRegistrations: [],
+        tvBoard: {
+          totalSeatsReserved: sgHeadcount,
+          churchMemberSeats: 0,
+          churchMemberCount: 0,
+          invitedGuestSeats: 0,
+          invitedGuestEntries: 0,
+          directGuestSeats: sgDirectGuestHeadcount,
+          arcadeGuestCount: sgArcadeHeadcount,
+          totalGuestsCount: sgHeadcount,
+          goldMembers: [],
+          redMembers: [],
+          directGuests: [],
+        },
+      };
+
     return {
       stats: {
-        crownTargetSouls: crownStatus.targetSouls,
-        crownCountArcadeLeads: crownStatus.countArcadeLeads,
-        crownProgressSouls: crownStatus.totalProgressSouls,
-        crownFillPercentage: crownStatus.fillPercentage,
-        totalUnifiedRecords: unified.length,
+        crownTargetSouls: effectiveCrownStatus.targetSouls,
+        crownCountArcadeLeads: effectiveCrownStatus.countArcadeLeads,
+        crownProgressSouls: effectiveCrownStatus.totalProgressSouls,
+        crownFillPercentage: effectiveCrownStatus.fillPercentage,
+        totalUnifiedRecords: scopedRecords.length,
         totalCombinedHeadcount: jbHeadcount + sgHeadcount,
         registerRecordsCount,
         registerHeadcount,
@@ -5131,7 +5222,7 @@ export class ArcadeDatabase {
         newGuestsTotalRecordsCount,
         newGuestsTotalHeadcount,
         arcadeRecordsCount,
-        mergedArcadeLeadsCount,
+        mergedArcadeLeadsCount: effectiveMergedArcadeLeadsCount,
         attendedRecordsCount,
         attendedHeadcount,
         whatsappSentCount,
@@ -5148,10 +5239,10 @@ export class ArcadeDatabase {
         sgAttendedHeadcount,
         sgTransportCount,
       },
-      crownStatus,
-      pageVisits: this.getPageVisitSummary(),
-      deletedBackups: this.getDeletedRecordBackups(),
-      records: unified,
+      crownStatus: effectiveCrownStatus,
+      pageVisits: scopedPageVisits,
+      deletedBackups: campusScope === 'sg' ? [] : this.getDeletedRecordBackups(),
+      records: scopedRecords,
     };
   }
 
@@ -5301,8 +5392,8 @@ export class ArcadeDatabase {
     };
   }
 
-  exportAdminUnifiedCsv(publicBaseUrl: string): string {
-    const overview = this.getAdminOverview(publicBaseUrl);
+  exportAdminUnifiedCsv(publicBaseUrl: string, campusScope: 'all' | 'sg' = 'all'): string {
+    const overview = this.getAdminOverview(publicBaseUrl, campusScope);
     const headers = [
       'Source',
       'Code',

@@ -204,6 +204,15 @@ export function TeamMembersPanel({
   };
 
   const buildInviteText = (notice: IssuedPasscodeNotice): string => {
+    if (notice.role === 'sg_admin') {
+      const adminUrl = `${window.location.origin}/admin`;
+      return (
+        `Hi ${notice.memberName}! 🎄🇸🇬 You have been added as a Singapore Admin for the CCC SG Bilingual Christmas Celebration.\n\n` +
+        `🔗 Sign in here: ${adminUrl}\n` +
+        `🔑 Personal Passcode: ${notice.passcode}\n\n` +
+        `Enter your passcode only (no username needed) to view Singapore registrations (/sgregister & /sggame), check in guests, message via WhatsApp, and export the Singapore CSV!`
+      );
+    }
     const teamUrl = `${window.location.origin}/team`;
     const roleLabel =
       notice.role === 'admin' ? 'Team Leader / Admin' : 'Evangelist / Team Member';
@@ -240,7 +249,8 @@ export function TeamMembersPanel({
   };
 
   const handleToggleRole = async (member: TeamMemberRecord) => {
-    const nextRole: TeamUserRole = member.role === 'admin' ? 'member' : 'admin';
+    const nextRole: TeamUserRole =
+      member.role === 'member' ? 'sg_admin' : member.role === 'sg_admin' ? 'admin' : 'member';
     setBusyMemberId(member.id);
     setRowError(null);
     try {
@@ -522,6 +532,27 @@ export function TeamMembersPanel({
               </label>
 
               <label
+                htmlFor={`${uid}-role-sg-admin`}
+                className={`team-role-card${role === 'sg_admin' ? ' team-role-card--selected' : ''}`}
+              >
+                <input
+                  id={`${uid}-role-sg-admin`}
+                  type="radio"
+                  name="role"
+                  value="sg_admin"
+                  checked={role === 'sg_admin'}
+                  onChange={() => setRole('sg_admin')}
+                />
+                <span className="team-role-card__body">
+                  <strong>🇸🇬 Singapore Admin (SG Only)</strong>
+                  <span>
+                    Signs into /admin with passcode · Sees ONLY Singapore registrations (/sgregister
+                    &amp; /sggame), Check-In, WhatsApp &amp; SG CSV export. Zero JB data access.
+                  </span>
+                </span>
+              </label>
+
+              <label
                 htmlFor={`${uid}-role-admin`}
                 className={`team-role-card${role === 'admin' ? ' team-role-card--selected' : ''}`}
               >
@@ -641,10 +672,16 @@ export function TeamMembersPanel({
                           className={`member-role-badge ${
                             member.role === 'admin'
                               ? 'member-role-badge--admin'
-                              : 'member-role-badge--member'
+                              : member.role === 'sg_admin'
+                                ? 'member-role-badge--sg'
+                                : 'member-role-badge--member'
                           }`}
                         >
-                          {member.role === 'admin' ? 'Team Leader / Admin' : 'Evangelist'}
+                          {member.role === 'admin'
+                            ? 'Team Leader / Admin'
+                            : member.role === 'sg_admin'
+                              ? '🇸🇬 Singapore Admin'
+                              : 'Evangelist'}
                         </span>
                       </td>
 
@@ -689,11 +726,17 @@ export function TeamMembersPanel({
                               aria-label={
                                 member.role === 'admin'
                                   ? `Change ${member.name} to Evangelist role`
-                                  : `Make ${member.name} Team Leader Admin`
+                                  : member.role === 'sg_admin'
+                                    ? `Promote ${member.name} to full Team Leader Admin`
+                                    : `Change ${member.name} to Singapore Admin`
                               }
                               onClick={() => void handleToggleRole(member)}
                             >
-                              {member.role === 'admin' ? 'Make Member' : 'Make Admin'}
+                              {member.role === 'admin'
+                                ? 'Make Member'
+                                : member.role === 'sg_admin'
+                                  ? 'Make Full Admin'
+                                  : 'Make SG Admin'}
                             </button>
 
                             <button

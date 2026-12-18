@@ -724,6 +724,21 @@ export function App() {
         ) : routeMode === 'team' ? (
           teamAuthed === null ? (
             <div className="card-panel">Checking session…</div>
+          ) : teamAuthed && teamUser?.role === 'sg_admin' ? (
+            <AdminConsolePage
+              currentUser={teamUser}
+              settings={settings}
+              onSettingsUpdated={(next) => {
+                setSettings(next);
+              }}
+              onOpenPresent={() => navigateMode('present')}
+              onOpenRegister={() => navigateMode('register')}
+              onOpenTeamConsole={() => navigateMode('admin')}
+              onLoggedOut={() => {
+                setTeamUser(null);
+                setTeamAuthed(false);
+              }}
+            />
           ) : teamAuthed ? (
             <TeamDashboard
               currentUser={teamUser}

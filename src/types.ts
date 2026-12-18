@@ -520,13 +520,13 @@ export interface JoinHockeyRoomResponse {
   snapshot: HockeyRoomSnapshot;
 }
 
-export type TeamUserRole = 'admin' | 'member';
+export type TeamUserRole = 'admin' | 'member' | 'sg_admin';
 
 export interface TeamSessionUser {
   id: number | null;
   name: string;
   role: TeamUserRole;
-  authMethod: 'master_pin' | 'passcode';
+  authMethod: 'master_pin' | 'sg_pin' | 'passcode';
 }
 
 export interface TeamMemberRecord {
