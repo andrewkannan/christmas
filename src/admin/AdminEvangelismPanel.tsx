@@ -180,8 +180,9 @@ export function AdminEvangelismPanel({ isAdminUser }: AdminEvangelismPanelProps)
             <strong>🔥 {data.totalCardsPlanted}</strong> Cards Planted
           </span>
           <span className="admin-evang-stat-pill admin-evang-stat-pill--guests">
-            <strong>🎟️ {data.totalOutreachGuestSignups}</strong> Guest Sign-Ups ({data.totalOutreachGuestSeats}{' '}
-            {data.totalOutreachGuestSeats === 1 ? 'seat' : 'seats'})
+            <strong>🎟️ {data.totalOutreachGuestSignups}</strong> Guest Sign-Ups ·{' '}
+            <strong>{data.totalOutreachGuestSeats}</strong>{' '}
+            {data.totalOutreachGuestSeats === 1 ? 'Guest' : 'Guests'} Added
           </span>
           <span className="admin-evang-stat-pill">
             <strong>{data.totalUniqueVolunteers}</strong> Unique Volunteers
@@ -397,9 +398,9 @@ export function AdminEvangelismPanel({ isAdminUser }: AdminEvangelismPanelProps)
                         {slot.guestSignupsCount > 0 && (
                           <span className="admin-evang-ride-badge admin-evang-ride-badge--guests">
                             🎟️ {slot.guestSignupsCount}{' '}
-                            {slot.guestSignupsCount === 1 ? 'guest sign-up' : 'guest sign-ups'} (
+                            {slot.guestSignupsCount === 1 ? 'sign-up' : 'sign-ups'} ·{' '}
                             {slot.guestSeatsCount}{' '}
-                            {slot.guestSeatsCount === 1 ? 'seat' : 'seats'})
+                            {slot.guestSeatsCount === 1 ? 'guest' : 'guests'}
                           </span>
                         )}
                         {!slot.isActive && <span className="admin-evang-hidden-badge">Hidden</span>}
@@ -485,9 +486,10 @@ export function AdminEvangelismPanel({ isAdminUser }: AdminEvangelismPanelProps)
                       <div className="admin-evang-guests-box">
                         <div className="admin-evang-guests-box__head">
                           <strong>
-                            🎟️ Guest Sign-Ups Captured During This Slot ({slot.guestSignupsCount} ·{' '}
+                            🎟️ Guest Sign-Ups Captured During This Slot ({slot.guestSignupsCount}{' '}
+                            {slot.guestSignupsCount === 1 ? 'sign-up' : 'sign-ups'} ·{' '}
                             {slot.guestSeatsCount}{' '}
-                            {slot.guestSeatsCount === 1 ? 'seat' : 'seats'})
+                            {slot.guestSeatsCount === 1 ? 'guest' : 'guests'} added)
                           </strong>
                         </div>
                         <ul className="admin-evang-guest-list">
@@ -502,7 +504,7 @@ export function AdminEvangelismPanel({ isAdminUser }: AdminEvangelismPanelProps)
                                 <strong>{g.name}</strong>
                                 {g.phone && <span className="muted-text">({g.phone})</span>}
                                 <span className="admin-evang-guest-seats">
-                                  {g.seats} {g.seats === 1 ? 'seat' : 'seats'}
+                                  {g.seats} {g.seats === 1 ? 'guest' : 'guests'}
                                 </span>
                                 {g.gamePlayed && (
                                   <span className="muted-text">

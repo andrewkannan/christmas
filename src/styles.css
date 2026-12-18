@@ -15822,7 +15822,12 @@ body:has(.evang-page) {
   max-inline-size: 48rem;
   margin-inline: auto;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.35rem;
+}
+
+.evang-shell > * {
+  min-inline-size: 0;
 }
 
 /* ---- Editorial Royal Emerald & 24k Gold Hero Card ---- */
@@ -16397,10 +16402,12 @@ body:has(.evang-page) {
 
 .evang-impact-chip {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.36rem;
+  max-inline-size: 100%;
   padding: 0.28rem 0.68rem;
-  border-radius: 999px;
+  border-radius: 1rem;
   background: rgba(255, 255, 255, 0.12);
   border: 1px solid rgba(253, 224, 71, 0.34);
   font-size: 0.78rem;
@@ -19405,6 +19412,12 @@ body:has(.evang-page) {
   color: #57534e;
 }
 
+.evang-hero-chip--guests {
+  background: rgba(6, 95, 70, 0.48);
+  border-color: rgba(110, 231, 183, 0.52);
+  color: #d1fae5;
+}
+
 .evang-progress-stat--guests {
   border-color: rgba(110, 231, 183, 0.5);
   background: rgba(6, 78, 59, 0.42);
@@ -19412,6 +19425,19 @@ body:has(.evang-page) {
 
 .evang-progress-stat--guests strong {
   color: #6ee7b7;
+}
+
+.evang-progress-stat__sub {
+  justify-self: center;
+  margin-top: 0.14rem;
+  padding: 0.14rem 0.52rem;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.24);
+  border: 1px solid rgba(110, 231, 183, 0.46);
+  color: #d1fae5;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
 }
 
 .evang-progress-metrics:has(.evang-progress-stat--guests) {

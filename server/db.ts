@@ -5511,10 +5511,10 @@ export class ArcadeDatabase {
     {
       dayDate: '2026-12-16',
       dayLabel: 'Wednesday · 16 Dec',
-      location: 'Tampoi',
+      location: 'Beletime',
       timeLabel: '7:30 PM',
       leaderName: 'Andrew',
-      meetingPoint: 'Kip Mall Parking',
+      meetingPoint: 'Beletime Entrance',
       cardsPlanted: 30,
       sortOrder: 1,
       roster: [
@@ -5827,9 +5827,7 @@ export class ArcadeDatabase {
             slot.leader_name.toLowerCase() === 'jesse')) ||
         (slot.day_date === '2026-12-16' &&
           slot.sort_order === 1 &&
-          slot.location === 'Tampoi' &&
-          (slot.leader_name.toLowerCase().includes('david') ||
-            slot.leader_name.toLowerCase() === 'timothy')) ||
+          slot.location.toLowerCase() === 'tampoi') ||
         (slot.day_date === '2026-12-17' &&
           slot.sort_order === 1 &&
           slot.location === 'Tasek' &&
@@ -5854,13 +5852,21 @@ export class ArcadeDatabase {
 
       // Idempotently populate confirmed meeting point, cards planted & highlight testimony from group reports
       const needCardsSync = Boolean(item.cardsPlanted && item.cardsPlanted > 0 && !(slot.cards_planted && slot.cards_planted > 0));
-      const needMeetSync = Boolean(item.meetingPoint && !(slot.meeting_point || '').trim());
+      const isOldDec16KipMall =
+        slot.day_date === '2026-12-16' &&
+        slot.sort_order === 1 &&
+        (slot.meeting_point || '').trim().toLowerCase() === 'kip mall parking';
+      const needMeetSync = Boolean(
+        item.meetingPoint && (!(slot.meeting_point || '').trim() || isOldDec16KipMall)
+      );
       const needHighlightSync = Boolean(item.highlightNote && !(slot.highlight_note || '').trim());
       if (needCardsSync || needMeetSync || needHighlightSync) {
         this.db
           .prepare(
             `UPDATE evangelism_slots
-             SET meeting_point = CASE WHEN TRIM(meeting_point) = '' THEN ? ELSE meeting_point END,
+             SET meeting_point = CASE
+                   WHEN TRIM(meeting_point) = '' OR (day_date = '2026-12-16' AND sort_order = 1 AND LOWER(TRIM(meeting_point)) = 'kip mall parking')
+                   THEN ? ELSE meeting_point END,
                  cards_planted = CASE WHEN cards_planted = 0 THEN ? ELSE cards_planted END,
                  highlight_note = CASE WHEN TRIM(highlight_note) = '' THEN ? ELSE highlight_note END
              WHERE id = ?`

@@ -1915,9 +1915,11 @@ describe('Christmas Pocket Arcade API & Security', () => {
     const villaKristal = slotsRes.body.slots.find(
       (s: { location: string }) => s.location === 'Villa Kristal'
     );
-    const beletime = slotsRes.body.slots.find((s: { location: string }) => s.location === 'Beletime');
-    const wedTampoi = slotsRes.body.slots.find(
-      (s: { dayDate: string; location: string }) => s.dayDate === '2026-12-16' && s.location === 'Tampoi'
+    const beletime = slotsRes.body.slots.find(
+      (s: { dayDate: string; location: string }) => s.dayDate === '2026-12-15' && s.location === 'Beletime'
+    );
+    const wedBeletime = slotsRes.body.slots.find(
+      (s: { dayDate: string; location: string }) => s.dayDate === '2026-12-16' && s.location === 'Beletime'
     );
     const tasek = slotsRes.body.slots.find(
       (s: { dayDate: string; location: string }) => s.dayDate === '2026-12-17' && s.location === 'Tasek'
@@ -1966,11 +1968,11 @@ describe('Christmas Pocket Arcade API & Security', () => {
       cardsPlanted: 40,
       volunteerCount: 7,
     });
-    expect(wedTampoi).toMatchObject({
+    expect(wedBeletime).toMatchObject({
       dayLabel: 'Wednesday · 16 Dec',
       timeLabel: '7:30 PM',
       leaderName: 'Andrew',
-      meetingPoint: 'Kip Mall Parking',
+      meetingPoint: 'Beletime Entrance',
       cardsPlanted: 30,
       volunteerCount: 9,
     });
@@ -2444,7 +2446,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
     expect(slots).toHaveLength(5);
 
     const wed = slots.find((s) => s.dayDate === '2026-12-16');
-    expect(wed).toMatchObject({ location: 'Tampoi', timeLabel: '7:30 PM', leaderName: 'Andrew', meetingPoint: 'Kip Mall Parking' });
+    expect(wed).toMatchObject({ location: 'Beletime', timeLabel: '7:30 PM', leaderName: 'Andrew', meetingPoint: 'Beletime Entrance' });
     expect(wed?.members.map((m) => m.name)).toEqual(
       expect.arrayContaining(['David Prakash', 'Timothy', 'Rachel Ong'])
     );
