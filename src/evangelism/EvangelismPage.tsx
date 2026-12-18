@@ -47,21 +47,24 @@ const COPY = {
     statSlots: (n: number) => `${n} Outreach Slots`,
     statJoined: (n: number) => `${n} Sign-Ups`,
     statCards: (n: number) => `${n} Cards Planted`,
-    statGuests: (signups: number, guests: number) =>
-      `${signups} ${signups === 1 ? 'Sign-Up' : 'Sign-Ups'} · ${guests} ${guests === 1 ? 'Guest' : 'Guests'}`,
+    statGuests: (guests: number, signups: number) =>
+      `${guests} ${guests === 1 ? 'Guest' : 'Guests'} · ${signups} ${signups === 1 ? 'Sign-Up' : 'Sign-Ups'}`,
     progressEyebrow: 'LIVE OUTREACH PROGRESS',
     progressTitle: 'God Is Moving Across Johor Bahru!',
     progressSub:
       'Every card planted is a seed of hope. Join tonight’s team and help reach even more families this Christmas!',
-    progressCardsLabel: 'Invitation Cards Planted',
-    progressGuestSignupsLabel: 'Guest Sign-Ups',
-    progressGuestsAddedPill: (guests: number) =>
-      guests === 1 ? '1 guest added' : `${guests} guests added`,
-    progressSessionsLabel: 'Outreach Sessions Done',
+    progressGuestsEyebrow: 'CHRISTMAS GUESTS REGISTERED',
+    progressGuestsUnit: (guests: number) => (guests === 1 ? 'Guest Coming' : 'Guests Coming'),
+    progressGuestsFromSignups: (signups: number) =>
+      signups === 1 ? 'From 1 street outreach sign-up' : `From ${signups} street outreach sign-ups`,
+    progressCardsLabel: 'Cards Planted',
+    progressSessionsLabel: 'Nights Done',
     progressTeamLabel: 'Team Sign-Ups',
     cardsPlantedPill: (n: number) => `${n} cards planted`,
-    guestSignupsPill: (signups: number, guests: number) =>
-      `${signups} ${signups === 1 ? 'sign-up' : 'sign-ups'} · ${guests} ${guests === 1 ? 'guest' : 'guests'}`,
+    guestsCountBadge: (guests: number) => (guests === 1 ? '1 guest' : `${guests} guests`),
+    signupsSubLabel: (signups: number) => (signups === 1 ? '1 sign-up' : `${signups} sign-ups`),
+    guestSignupsPill: (guests: number, signups: number) =>
+      `${guests} ${guests === 1 ? 'guest' : 'guests'} · ${signups} ${signups === 1 ? 'sign-up' : 'sign-ups'}`,
     meetingPointLabel: 'Meet:',
     step1Badge: 'STEP 1',
     step1Title: 'Choose Your Outreach Night(s)',
@@ -127,19 +130,22 @@ const COPY = {
     statSlots: (n: number) => `${n} ஊழிய இடங்கள்`,
     statJoined: (n: number) => `${n} பதிவுகள்`,
     statCards: (n: number) => `${n} அழைப்பிதழ்கள் வழங்கப்பட்டன`,
-    statGuests: (signups: number, guests: number) => `${signups} பதிவுகள் · ${guests} விருந்தினர்கள்`,
+    statGuests: (guests: number, signups: number) => `${guests} விருந்தினர்கள் · ${signups} பதிவுகள்`,
     progressEyebrow: 'நேரடி நற்செய்தி முன்னேற்றம்',
     progressTitle: 'ஜொகூர் பாருவில் தேவன் செயல்படுகிறார்!',
     progressSub:
       'வழங்கப்படும் ஒவ்வொரு அழைப்பிதழும் நம்பிக்கையின் விதை. இன்றைய குழுவுடன் இணைந்து மேலும் பல குடும்பங்களைச் சென்றடையுங்கள்!',
-    progressCardsLabel: 'வழங்கப்பட்ட அழைப்பிதழ்கள்',
-    progressGuestSignupsLabel: 'விருந்தினர் பதிவுகள்',
-    progressGuestsAddedPill: (guests: number) => `${guests} விருந்தினர்கள்`,
-    progressSessionsLabel: 'நிறைவடைந்த ஊழியங்கள்',
+    progressGuestsEyebrow: 'கிறிஸ்துமஸ் விருந்தினர்கள் பதிவு',
+    progressGuestsUnit: () => 'விருந்தினர்கள் வருகின்றனர்',
+    progressGuestsFromSignups: (signups: number) => `${signups} நற்செய்தி பதிவுகள் மூலம்`,
+    progressCardsLabel: 'அழைப்பிதழ்கள்',
+    progressSessionsLabel: 'நிறைவடைந்தவை',
     progressTeamLabel: 'குழு பதிவுகள்',
     cardsPlantedPill: (n: number) => `${n} அழைப்பிதழ்கள்`,
-    guestSignupsPill: (signups: number, guests: number) =>
-      `${signups} பதிவுகள் · ${guests} விருந்தினர்கள்`,
+    guestsCountBadge: (guests: number) => `${guests} விருந்தினர்கள்`,
+    signupsSubLabel: (signups: number) => `${signups} பதிவுகள்`,
+    guestSignupsPill: (guests: number, signups: number) =>
+      `${guests} விருந்தினர்கள் · ${signups} பதிவுகள்`,
     meetingPointLabel: 'சந்திப்பு இடம்:',
     step1Badge: 'படி 1',
     step1Title: 'உங்கள் நாட்களைத் தேர்ந்தெடுக்கவும்',
@@ -548,9 +554,9 @@ export function EvangelismPage() {
                 <span aria-hidden="true">🔥</span> {t.statCards(totalCardsPlanted)}
               </span>
             )}
-            {totalGuestSignups > 0 && (
+            {totalGuestSeats > 0 && (
               <span className="evang-hero-chip evang-hero-chip--guests">
-                <span aria-hidden="true">🎟️</span> {t.statGuests(totalGuestSignups, totalGuestSeats)}
+                <span aria-hidden="true">🎟️</span> {t.statGuests(totalGuestSeats, totalGuestSignups)}
               </span>
             )}
             {totalSignupsCount > 0 && (
@@ -570,20 +576,28 @@ export function EvangelismPage() {
               <p className="evang-progress-sub">{t.progressSub}</p>
             </div>
 
+            {totalGuestSeats > 0 && (
+              <div className="evang-guests-spotlight">
+                <span className="evang-guests-spotlight__eyebrow">
+                  ✨ {t.progressGuestsEyebrow}
+                </span>
+                <div className="evang-guests-spotlight__hero">
+                  <strong className="evang-guests-spotlight__num">{totalGuestSeats}</strong>
+                  <span className="evang-guests-spotlight__unit">
+                    {t.progressGuestsUnit(totalGuestSeats)}
+                  </span>
+                </div>
+                <span className="evang-guests-spotlight__sub">
+                  🎟️ {t.progressGuestsFromSignups(totalGuestSignups)}
+                </span>
+              </div>
+            )}
+
             <div className="evang-progress-metrics">
               <div className="evang-progress-stat evang-progress-stat--cards">
                 <strong>{totalCardsPlanted}</strong>
                 <span>{t.progressCardsLabel}</span>
               </div>
-              {totalGuestSignups > 0 && (
-                <div className="evang-progress-stat evang-progress-stat--guests">
-                  <strong>{totalGuestSignups}</strong>
-                  <span>{t.progressGuestSignupsLabel}</span>
-                  <small className="evang-progress-stat__sub">
-                    👥 {t.progressGuestsAddedPill(totalGuestSeats)}
-                  </small>
-                </div>
-              )}
               <div className="evang-progress-stat">
                 <strong>
                   {completedSessionsCount}/{slots.length || 9}
@@ -597,22 +611,32 @@ export function EvangelismPage() {
             </div>
 
             {impactSlots.length > 0 && (
-              <div className="evang-progress-pills">
+              <div className="evang-impact-list">
                 {impactSlots.map((s) => (
-                  <span key={`impact-${s.id}`} className="evang-impact-chip">
-                    <strong>{s.location}</strong>
-                    <span className="evang-impact-chip__date">{splitDayBadge(s.dayLabel).dateText}</span>
-                    {s.cardsPlanted > 0 && (
-                      <span className="evang-impact-chip__count">
-                        🔥 {t.cardsPlantedPill(s.cardsPlanted)}
-                      </span>
+                  <div
+                    key={`impact-${s.id}`}
+                    className={`evang-impact-row${s.guestSeatsCount > 0 ? ' evang-impact-row--has-guests' : ''}`}
+                  >
+                    <div className="evang-impact-row__left">
+                      <div className="evang-impact-row__title">
+                        <strong>{s.location}</strong>
+                        <span className="evang-impact-row__date">
+                          {splitDayBadge(s.dayLabel).dateText}
+                        </span>
+                      </div>
+                      {s.cardsPlanted > 0 && (
+                        <span className="evang-impact-row__cards">
+                          🔥 {t.cardsPlantedPill(s.cardsPlanted)}
+                        </span>
+                      )}
+                    </div>
+                    {s.guestSeatsCount > 0 && (
+                      <div className="evang-impact-row__guests">
+                        <strong>🎟️ {t.guestsCountBadge(s.guestSeatsCount)}</strong>
+                        <span>{t.signupsSubLabel(s.guestSignupsCount)}</span>
+                      </div>
                     )}
-                    {s.guestSignupsCount > 0 && (
-                      <span className="evang-impact-chip__guests">
-                        🎟️ {t.guestSignupsPill(s.guestSignupsCount, s.guestSeatsCount)}
-                      </span>
-                    )}
-                  </span>
+                  </div>
                 ))}
               </div>
             )}
@@ -811,7 +835,7 @@ export function EvangelismPage() {
                                       )}
                                       {slot.guestSignupsCount > 0 && (
                                         <span className="evang-guests-tag">
-                                          🎟️ {t.guestSignupsPill(slot.guestSignupsCount, slot.guestSeatsCount)}
+                                          🎟️ {t.guestSignupsPill(slot.guestSeatsCount, slot.guestSignupsCount)}
                                         </span>
                                       )}
                                       {locTbc && (
@@ -945,7 +969,7 @@ export function EvangelismPage() {
                                         )}
                                         {slot.guestSignupsCount > 0 && (
                                           <span className="evang-guests-tag">
-                                            🎟️ {t.guestSignupsPill(slot.guestSignupsCount, slot.guestSeatsCount)}
+                                            🎟️ {t.guestSignupsPill(slot.guestSeatsCount, slot.guestSignupsCount)}
                                           </span>
                                         )}
                                         <span className="evang-done-tag">✓ {t.completedBadge}</span>

@@ -19413,51 +19413,158 @@ body:has(.evang-page) {
 }
 
 .evang-hero-chip--guests {
-  background: rgba(6, 95, 70, 0.48);
-  border-color: rgba(110, 231, 183, 0.52);
-  color: #d1fae5;
+  background: linear-gradient(135deg, rgba(6, 95, 70, 0.72) 0%, rgba(4, 120, 87, 0.58) 100%);
+  border-color: rgba(110, 231, 183, 0.65);
+  color: #ecfdf5;
 }
 
-.evang-progress-stat--guests {
-  border-color: rgba(110, 231, 183, 0.5);
-  background: rgba(6, 78, 59, 0.42);
+/* Hero Spotlight Card: Total Guests Coming from Street Outreach */
+.evang-guests-spotlight {
+  position: relative;
+  overflow: hidden;
+  padding: 1.05rem 1.15rem 1rem;
+  border-radius: 1.15rem;
+  background:
+    radial-gradient(circle at 88% 18%, rgba(253, 224, 71, 0.24) 0%, transparent 52%),
+    radial-gradient(circle at 12% 88%, rgba(52, 211, 153, 0.26) 0%, transparent 56%),
+    linear-gradient(138deg, #065f46 0%, #047857 52%, #064e3b 100%);
+  border: 1.5px solid rgba(110, 231, 183, 0.72);
+  box-shadow:
+    0 12px 28px rgba(4, 47, 36, 0.42),
+    inset 0 1px 0 rgba(209, 250, 229, 0.34);
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 0.22rem;
 }
 
-.evang-progress-stat--guests strong {
-  color: #6ee7b7;
-}
-
-.evang-progress-stat__sub {
-  justify-self: center;
-  margin-top: 0.14rem;
-  padding: 0.14rem 0.52rem;
-  border-radius: 999px;
-  background: rgba(16, 185, 129, 0.24);
-  border: 1px solid rgba(110, 231, 183, 0.46);
-  color: #d1fae5;
+.evang-guests-spotlight__eyebrow {
   font-size: 0.7rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #fde68a;
+}
+
+.evang-guests-spotlight__hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.45rem;
+  line-height: 1;
+}
+
+.evang-guests-spotlight__num {
+  font-size: clamp(2.55rem, 10vw, 3.25rem);
+  font-weight: 900;
+  line-height: 0.96;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+  text-shadow:
+    0 3px 18px rgba(16, 185, 129, 0.55),
+    0 0 28px rgba(253, 224, 71, 0.3);
+}
+
+.evang-guests-spotlight__unit {
+  font-size: clamp(1rem, 3.6vw, 1.28rem);
   font-weight: 800;
-  letter-spacing: 0.01em;
+  color: #d1fae5;
+  letter-spacing: -0.01em;
 }
 
-.evang-progress-metrics:has(.evang-progress-stat--guests) {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-@media (min-width: 640px) {
-  .evang-progress-metrics:has(.evang-progress-stat--guests) {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-.evang-impact-chip__guests {
-  padding: 0.12rem 0.48rem;
+.evang-guests-spotlight__sub {
+  margin-top: 0.16rem;
+  padding: 0.2rem 0.7rem;
   border-radius: 999px;
-  background: rgba(16, 185, 129, 0.25);
-  border: 1px solid rgba(110, 231, 183, 0.45);
-  color: #a7f3d0;
-  font-size: 0.74rem;
+  background: rgba(2, 44, 34, 0.45);
+  border: 1px solid rgba(167, 243, 208, 0.35);
+  color: #ecfdf5;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+/* Uniform Structured Per-Night Outreach Breakdown Ledger */
+.evang-impact-list {
+  display: grid;
+  gap: 0.48rem;
+}
+
+.evang-impact-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  padding: 0.62rem 0.8rem;
+  border-radius: 0.95rem;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(254, 243, 199, 0.22);
+  min-inline-size: 0;
+}
+
+.evang-impact-row--has-guests {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.09) 0%, rgba(6, 95, 70, 0.28) 100%);
+  border-color: rgba(110, 231, 183, 0.34);
+}
+
+.evang-impact-row__left {
+  display: grid;
+  gap: 0.16rem;
+  min-inline-size: 0;
+}
+
+.evang-impact-row__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem;
+}
+
+.evang-impact-row__title strong {
+  font-size: 0.92rem;
   font-weight: 800;
+  color: #ffffff;
+  line-height: 1.2;
+}
+
+.evang-impact-row__date {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: rgba(254, 243, 199, 0.76);
+}
+
+.evang-impact-row__cards {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #fde68a;
+  line-height: 1.25;
+}
+
+.evang-impact-row__guests {
+  flex-shrink: 0;
+  display: grid;
+  justify-items: end;
+  gap: 0.06rem;
+  padding: 0.34rem 0.68rem;
+  border-radius: 0.8rem;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.34) 0%, rgba(5, 150, 105, 0.42) 100%);
+  border: 1px solid rgba(110, 231, 183, 0.6);
+  text-align: right;
+}
+
+.evang-impact-row__guests strong {
+  font-size: 0.88rem;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.evang-impact-row__guests span {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #a7f3d0;
+  line-height: 1.15;
 }
 
 .evang-guests-tag {
