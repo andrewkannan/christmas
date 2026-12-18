@@ -275,6 +275,9 @@ export function AdminEvangelismPanel({ isAdminUser }: AdminEvangelismPanelProps)
         <div className="admin-evang-slots-list">
           {(data?.slots ?? []).map((slot) => {
             const isEditing = editingId === slot.id;
+            const sameDaySlots = (data?.slots ?? []).filter((s) => s.dayDate === slot.dayDate);
+            const sameDayLocations =
+              sameDaySlots.length > 1 ? sameDaySlots.map((s) => s.location).join(' & ') : '';
             return (
               <div
                 key={slot.id}
@@ -401,6 +404,7 @@ export function AdminEvangelismPanel({ isAdminUser }: AdminEvangelismPanelProps)
                             {slot.guestSignupsCount === 1 ? 'sign-up' : 'sign-ups'} ·{' '}
                             {slot.guestSeatsCount}{' '}
                             {slot.guestSeatsCount === 1 ? 'guest' : 'guests'}
+                            {sameDayLocations ? ` (${sameDayLocations})` : ''}
                           </span>
                         )}
                         {!slot.isActive && <span className="admin-evang-hidden-badge">Hidden</span>}
@@ -486,7 +490,9 @@ export function AdminEvangelismPanel({ isAdminUser }: AdminEvangelismPanelProps)
                       <div className="admin-evang-guests-box">
                         <div className="admin-evang-guests-box__head">
                           <strong>
-                            🎟️ Guest Sign-Ups Captured During This Slot ({slot.guestSignupsCount}{' '}
+                            🎟️ Guest Sign-Ups Captured During{' '}
+                            {sameDayLocations ? `${sameDayLocations} (${slot.dayLabel})` : 'This Slot'} (
+                            {slot.guestSignupsCount}{' '}
                             {slot.guestSignupsCount === 1 ? 'sign-up' : 'sign-ups'} ·{' '}
                             {slot.guestSeatsCount}{' '}
                             {slot.guestSeatsCount === 1 ? 'guest' : 'guests'} added)

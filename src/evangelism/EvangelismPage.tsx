@@ -61,6 +61,7 @@ const COPY = {
     progressSessionsLabel: 'Nights Done',
     progressTeamLabel: 'Team Sign-Ups',
     cardsPlantedPill: (n: number) => `${n} cards planted`,
+    cardsShort: (n: number) => `${n} cards`,
     guestsCountBadge: (guests: number) => (guests === 1 ? '1 guest' : `${guests} guests`),
     signupsSubLabel: (signups: number) => (signups === 1 ? '1 sign-up' : `${signups} sign-ups`),
     guestSignupsPill: (guests: number, signups: number) =>
@@ -142,6 +143,7 @@ const COPY = {
     progressSessionsLabel: 'நிறைவடைந்தவை',
     progressTeamLabel: 'குழு பதிவுகள்',
     cardsPlantedPill: (n: number) => `${n} அழைப்பிதழ்கள்`,
+    cardsShort: (n: number) => `${n} அழைப்பிதழ்கள்`,
     guestsCountBadge: (guests: number) => `${guests} விருந்தினர்கள்`,
     signupsSubLabel: (signups: number) => `${signups} பதிவுகள்`,
     guestSignupsPill: (guests: number, signups: number) =>
@@ -397,10 +399,41 @@ export function EvangelismPage() {
     [completedDayGroups]
   );
 
-  const impactSlots = useMemo(
-    () => slots.filter((s) => (s.cardsPlanted || 0) > 0 || (s.guestSignupsCount || 0) > 0),
-    [slots]
-  );
+  const impactDays = useMemo(() => {
+    const activeImpact = slots.filter(
+      (s) => (s.cardsPlanted || 0) > 0 || (s.guestSignupsCount || 0) > 0
+    );
+    const byDate = new Map<
+      string,
+      {
+        dayDate: string;
+        dayLabel: string;
+        slots: EvangelismSlotPublic[];
+        totalCards: number;
+        totalGuestSignups: number;
+        totalGuestSeats: number;
+      }
+    >();
+    for (const s of activeImpact) {
+      const existing = byDate.get(s.dayDate);
+      if (existing) {
+        existing.slots.push(s);
+        existing.totalCards += s.cardsPlanted || 0;
+        existing.totalGuestSignups += s.guestSignupsCount || 0;
+        existing.totalGuestSeats += s.guestSeatsCount || 0;
+      } else {
+        byDate.set(s.dayDate, {
+          dayDate: s.dayDate,
+          dayLabel: s.dayLabel,
+          slots: [s],
+          totalCards: s.cardsPlanted || 0,
+          totalGuestSignups: s.guestSignupsCount || 0,
+          totalGuestSeats: s.guestSeatsCount || 0,
+        });
+      }
+    }
+    return Array.from(byDate.values()).sort((a, b) => a.dayDate.localeCompare(b.dayDate));
+  }, [slots]);
 
   const toggleSlot = (slotId: number, disabled = false) => {
     if (disabled) return;
@@ -610,34 +643,53 @@ export function EvangelismPage() {
               </div>
             </div>
 
-            {impactSlots.length > 0 && (
+            {impactDays.length > 0 && (
               <div className="evang-impact-list">
-                {impactSlots.map((s) => (
-                  <div
-                    key={`impact-${s.id}`}
-                    className={`evang-impact-row${s.guestSeatsCount > 0 ? ' evang-impact-row--has-guests' : ''}`}
-                  >
-                    <div className="evang-impact-row__left">
-                      <div className="evang-impact-row__title">
-                        <strong>{s.location}</strong>
-                        <span className="evang-impact-row__date">
-                          {splitDayBadge(s.dayLabel).dateText}
-                        </span>
+                {impactDays.map((day) => {
+                  const isMergedNight = day.slots.length > 1;
+                  const titleText = day.slots.map((s) => s.location).join(' & ');
+                  return (
+                    <div
+                      key={`impact-${day.dayDate}`}
+                      className={`evang-impact-row${day.totalGuestSeats > 0 ? ' evang-impact-row--has-guests' : ''}`}
+                    >
+                      <div className="evang-impact-row__left">
+                        <div className="evang-impact-row__title">
+                          <strong>{titleText}</strong>
+                          <span className="evang-impact-row__date">
+                            {splitDayBadge(day.dayLabel).dateText}
+                          </span>
+                        </div>
+                        {isMergedNight ? (
+                          <div className="evang-impact-row__cards-multi">
+                            {day.slots
+                              .filter((s) => s.cardsPlanted > 0)
+                              .map((s) => (
+                                <span
+                                  key={`cards-${s.id}`}
+                                  className="evang-impact-row__card-chip"
+                                >
+                                  🔥 {s.location}: {t.cardsShort(s.cardsPlanted)}
+                                </span>
+                              ))}
+                          </div>
+                        ) : (
+                          day.totalCards > 0 && (
+                            <span className="evang-impact-row__cards">
+                              🔥 {t.cardsPlantedPill(day.totalCards)}
+                            </span>
+                          )
+                        )}
                       </div>
-                      {s.cardsPlanted > 0 && (
-                        <span className="evang-impact-row__cards">
-                          🔥 {t.cardsPlantedPill(s.cardsPlanted)}
-                        </span>
+                      {day.totalGuestSeats > 0 && (
+                        <div className="evang-impact-row__guests">
+                          <strong>🎟️ {t.guestsCountBadge(day.totalGuestSeats)}</strong>
+                          <span>{t.signupsSubLabel(day.totalGuestSignups)}</span>
+                        </div>
                       )}
                     </div>
-                    {s.guestSeatsCount > 0 && (
-                      <div className="evang-impact-row__guests">
-                        <strong>🎟️ {t.guestsCountBadge(s.guestSeatsCount)}</strong>
-                        <span>{t.signupsSubLabel(s.guestSignupsCount)}</span>
-                      </div>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </section>
@@ -902,6 +954,15 @@ export function EvangelismPage() {
 
                       {completedDayGroups.map((group) => {
                         const { weekday, dateText } = splitDayBadge(group.dayLabel);
+                        const isMultiSlotDay = group.slots.length > 1;
+                        const dayGuestSignups = group.slots.reduce(
+                          (sum, s) => sum + (s.guestSignupsCount || 0),
+                          0
+                        );
+                        const dayGuestSeats = group.slots.reduce(
+                          (sum, s) => sum + (s.guestSeatsCount || 0),
+                          0
+                        );
                         return (
                           <div
                             key={group.dayDate}
@@ -913,6 +974,11 @@ export function EvangelismPage() {
                                 {dateText && <span>{weekday}</span>}
                               </span>
                               <span className="evang-completed-pill">✓ {t.completedBadge}</span>
+                              {isMultiSlotDay && dayGuestSignups > 0 && (
+                                <span className="evang-guests-tag">
+                                  🎟️ {t.guestSignupsPill(dayGuestSeats, dayGuestSignups)}
+                                </span>
+                              )}
                               <span className="evang-day-rule" aria-hidden="true" />
                             </div>
 
@@ -967,7 +1033,7 @@ export function EvangelismPage() {
                                             🔥 {t.cardsPlantedPill(slot.cardsPlanted)}
                                           </span>
                                         )}
-                                        {slot.guestSignupsCount > 0 && (
+                                        {!isMultiSlotDay && slot.guestSignupsCount > 0 && (
                                           <span className="evang-guests-tag">
                                             🎟️ {t.guestSignupsPill(slot.guestSeatsCount, slot.guestSignupsCount)}
                                           </span>

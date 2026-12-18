@@ -19540,6 +19540,21 @@ body:has(.evang-page) {
   line-height: 1.25;
 }
 
+.evang-impact-row__cards-multi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.55rem;
+  margin-top: 0.08rem;
+}
+
+.evang-impact-row__card-chip {
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: #fde68a;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
 .evang-impact-row__guests {
   flex-shrink: 0;
   display: grid;
