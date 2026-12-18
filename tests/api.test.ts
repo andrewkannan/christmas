@@ -2059,7 +2059,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
     expect(adminOverview.body).toMatchObject({
       totalSlotSignups: 47, // 44 pre-seeded confirmed roster entries + 3 Esther Tan sign-ups
       totalNeedTransport: 1,
-      totalCardsPlanted: 175, // 51 (Mon Tampoi) + 54 (Villa Kristal) + 40 (Beletime) + 30 (Wed Tampoi)
+      totalCardsPlanted: 215, // 51 (Mon Tampoi) + 54 (Villa Kristal) + 40 (Beletime) + 30 (Wed Tampoi) + 40 (Thu Tasek)
       activeSlotsCount: 9,
     });
 
