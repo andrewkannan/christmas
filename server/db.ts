@@ -5534,6 +5534,7 @@ export class ArcadeDatabase {
       location: 'Tasek',
       timeLabel: '8:00 PM',
       leaderName: 'Andrew',
+      cardsPlanted: 40,
       sortOrder: 1,
       roster: [
         { name: 'Andrew' },
