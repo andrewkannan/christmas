@@ -19314,3 +19314,134 @@ body:has(.evang-page) {
   background:
     radial-gradient(circle at 50% 45%, rgba(23, 117, 70, 0.48), rgba(4, 28, 16, 0.72));
 }
+
+/* ---- Evangelism Per-Slot Outreach Guest Sign-Ups (Admin & Public) ---- */
+.admin-evang-stat-pill--guests {
+  background: #ecfdf5;
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #065f46;
+}
+
+.admin-evang-ride-badge--guests {
+  background: #d1fae5;
+  color: #065f46;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+}
+
+.admin-evang-guests-box {
+  margin-top: 0.65rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 12px;
+  background: #f0fdf4;
+  border: 1px solid rgba(22, 163, 74, 0.28);
+  display: grid;
+  gap: 0.5rem;
+}
+
+.admin-evang-guests-box__head {
+  font-size: 0.82rem;
+  color: #14532d;
+}
+
+.admin-evang-guest-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.admin-evang-guest-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 9px;
+  background: #ffffff;
+  border: 1px solid rgba(22, 163, 74, 0.16);
+}
+
+.admin-evang-guest-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.38rem;
+  font-size: 0.82rem;
+}
+
+.admin-evang-src-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.admin-evang-src-pill--arcade {
+  background: #ede9fe;
+  color: #5b21b6;
+}
+
+.admin-evang-src-pill--register {
+  background: #fce7f3;
+  color: #9d174d;
+}
+
+.admin-evang-guest-seats {
+  display: inline-flex;
+  padding: 0.1rem 0.48rem;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.admin-evang-guest-time {
+  font-size: 0.74rem;
+  color: #57534e;
+}
+
+.evang-progress-stat--guests {
+  border-color: rgba(110, 231, 183, 0.5);
+  background: rgba(6, 78, 59, 0.42);
+}
+
+.evang-progress-stat--guests strong {
+  color: #6ee7b7;
+}
+
+.evang-progress-metrics:has(.evang-progress-stat--guests) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 640px) {
+  .evang-progress-metrics:has(.evang-progress-stat--guests) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.evang-impact-chip__guests {
+  padding: 0.12rem 0.48rem;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.25);
+  border: 1px solid rgba(110, 231, 183, 0.45);
+  color: #a7f3d0;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+.evang-guests-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  background: #d1fae5;
+  color: #065f46;
+  font-size: 0.72rem;
+  font-weight: 800;
+}

@@ -2820,6 +2820,146 @@ describe('Christmas Pocket Arcade API & Security', () => {
     expect(benReverted.personType).toBe('arcade_guest');
     expect(afterRevert.body.stats.arcadeRecordsCount).toBe(1);
   });
+
+  it('attributes JB outreach guest sign-ups (/register & arcade) to each evangelism slot by date & volunteer without leaking PII publicly', async () => {
+    // 1. Seed a JB direct /register guest (3 seats) and a JB arcade guest (1 seat)
+    await request(app)
+      .post('/api/public/guest-signup')
+      .send({
+        guestName: 'Ramesh Kumar',
+        guestPhone: '012-777 1122',
+        seats: 3,
+        needsTransport: true,
+        pickupArea: 'Tasek Central',
+        clientRequestId: 'evang-slot-guest-1',
+      })
+      .expect(201);
+
+    await request(app)
+      .post('/api/leads')
+      .send({
+        name: 'Mei Ling',
+        phone: '017-888 2233',
+        countryCode: '60',
+        gamePlayed: 'present-drop',
+        score: 185,
+        targetScore: 100,
+        volunteerName: 'Direct Arcade Scan',
+        clientRequestId: 'evang-slot-lead-1',
+        visitorId: 'vis-evang-slot-1',
+      })
+      .expect(201);
+
+    // 2. Seed a Beletime-attributed arcade lead (Hannah G) + a church member playing arcade (must be excluded!)
+    await request(app)
+      .post('/api/leads')
+      .send({
+        name: 'Farah Nadia',
+        phone: '016-555 4466',
+        countryCode: '60',
+        gamePlayed: 'santa-dash',
+        score: 64,
+        targetScore: 18,
+        volunteerName: 'Hannah G',
+        clientRequestId: 'evang-slot-lead-beletime',
+        visitorId: 'vis-evang-slot-2',
+      })
+      .expect(201);
+
+    await request(app)
+      .post('/api/public/member-reserve')
+      .send({
+        memberName: 'Andrew Member',
+        memberPhone: '012-999 0011',
+        countryCode: '60',
+        memberSeats: 2,
+        souls: [],
+        clientRequestId: 'evang-slot-member-1',
+      })
+      .expect(201);
+
+    await request(app)
+      .post('/api/leads')
+      .send({
+        name: 'Andrew Member',
+        phone: '012-999 0011',
+        countryCode: '60',
+        gamePlayed: 'present-drop',
+        score: 210,
+        targetScore: 100,
+        volunteerName: 'Direct Arcade Scan',
+        clientRequestId: 'evang-slot-member-arcade',
+        visitorId: 'vis-evang-slot-3',
+      })
+      .expect(201);
+
+    // Set created_at timestamps to Thu 17 Dec 2026 (20:30 MYT = 12:30 UTC) and Tue 15 Dec 2026 (19:30 MYT = 11:30 UTC)
+    const rawDb = (db as unknown as { db: { prepare: (s: string) => { run: (...a: unknown[]) => void } } }).db;
+    rawDb
+      .prepare("UPDATE soul_registrations SET created_at = '2026-12-17T12:30:00.000Z' WHERE soul_name = 'Ramesh Kumar'")
+      .run();
+    rawDb
+      .prepare("UPDATE leads SET created_at = '2026-12-17T12:45:00.000Z' WHERE name IN ('Mei Ling', 'Andrew Member')")
+      .run();
+    rawDb
+      .prepare("UPDATE leads SET created_at = '2026-12-15T11:30:00.000Z' WHERE name = 'Farah Nadia'")
+      .run();
+
+    // Public endpoint: counts only, ZERO guest names or phone numbers!
+    const pubRes = await request(app).get('/api/public/evangelism/slots').expect(200);
+    const pubText = JSON.stringify(pubRes.body);
+    expect(pubText).not.toContain('Ramesh Kumar');
+    expect(pubText).not.toContain('012-777 1122');
+    expect(pubText).not.toContain('Mei Ling');
+    expect(pubText).not.toContain('Farah Nadia');
+
+    const pubTasek = pubRes.body.slots.find(
+      (s: { dayDate: string; location: string }) => s.dayDate === '2026-12-17' && s.location === 'Tasek'
+    );
+    expect(pubTasek).toMatchObject({ guestSignupsCount: 2, guestSeatsCount: 4 });
+
+    const pubBeletime = pubRes.body.slots.find(
+      (s: { dayDate: string; location: string }) => s.dayDate === '2026-12-15' && s.location === 'Beletime'
+    );
+    expect(pubBeletime).toMatchObject({ guestSignupsCount: 1, guestSeatsCount: 1 });
+
+    // Admin endpoint: full guest details & totals
+    const adminAgent = request.agent(app);
+    await adminAgent
+      .post('/api/team/login')
+      .set('X-Forwarded-For', '203.0.113.219')
+      .send({ pin: '7788' })
+      .expect(200);
+
+    const adminRes = await adminAgent.get('/api/team/evangelism').expect(200);
+    expect(adminRes.body).toMatchObject({
+      totalOutreachGuestSignups: 3,
+      totalOutreachGuestSeats: 5,
+    });
+
+    const adminTasek = adminRes.body.slots.find(
+      (s: { dayDate: string; location: string }) => s.dayDate === '2026-12-17' && s.location === 'Tasek'
+    );
+    expect(adminTasek.guestSignups).toHaveLength(2);
+    expect(adminTasek.guestSignups.map((g: { name: string }) => g.name).sort()).toEqual([
+      'Mei Ling',
+      'Ramesh Kumar',
+    ]);
+    // Church member Andrew Member must NOT be listed as an outreach guest
+    expect(
+      adminTasek.guestSignups.some((g: { name: string }) => g.name === 'Andrew Member')
+    ).toBe(false);
+
+    const adminBeletime = adminRes.body.slots.find(
+      (s: { dayDate: string; location: string }) => s.dayDate === '2026-12-15' && s.location === 'Beletime'
+    );
+    expect(adminBeletime.guestSignups).toHaveLength(1);
+    expect(adminBeletime.guestSignups[0]).toMatchObject({
+      name: 'Farah Nadia',
+      source: 'arcade',
+      seats: 1,
+    });
+  });
 });
 
 

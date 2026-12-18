@@ -29,6 +29,7 @@ import {
   type DeletedRecordBackup,
   type EvangelismAdminResponse,
   type EvangelismMemberBadge,
+  type EvangelismOutreachGuestRecord,
   type EvangelismSignupInput,
   type EvangelismSignupRecord,
   type EvangelismSignupResult,
@@ -5922,6 +5923,164 @@ export class ArcadeDatabase {
     return { changed, deletedSlotIds, deletedSignupIds };
   }
 
+  private toMalaysiaDateIso(isoTimestamp: string): string {
+    const ms = Date.parse(isoTimestamp || '');
+    if (!Number.isFinite(ms)) return '';
+    const myt = new Date(ms + 8 * 60 * 60 * 1000);
+    return myt.toISOString().slice(0, 10);
+  }
+
+  /**
+   * Maps Johor Bahru street-outreach guest sign-ups (direct /register guests + non-church-member
+   * JB Street Arcade leads, deduplicated by phone) to the matching evangelism slot on their
+   * Malaysia Time (GMT+8) outreach date. When a day has multiple slots, volunteer/leader name
+   * hints attribute sign-ups to the exact team; unmatched sign-ups go to the primary slot on that date.
+   */
+  private computeEvangelismGuestSignupsBySlot(
+    slotRows: PersistedEvangelismSlotRow[],
+    memberNamesBySlot: Map<number, string[]>,
+    publicBaseUrl = ''
+  ): Map<number, EvangelismOutreachGuestRecord[]> {
+    const bySlot = new Map<number, EvangelismOutreachGuestRecord[]>();
+    if (slotRows.length === 0) return bySlot;
+
+    const slotsByDate = new Map<string, PersistedEvangelismSlotRow[]>();
+    for (const s of slotRows) {
+      const list = slotsByDate.get(s.day_date) ?? [];
+      list.push(s);
+      slotsByDate.set(s.day_date, list);
+    }
+
+    const pickSlotIdForDate = (dayDate: string, volunteerHint: string): number | null => {
+      const candidates = slotsByDate.get(dayDate);
+      if (!candidates || candidates.length === 0) return null;
+      if (candidates.length === 1) return candidates[0].id;
+
+      const hint = (volunteerHint || '').trim().toLowerCase();
+      if (
+        hint &&
+        hint !== 'direct arcade scan' &&
+        hint !== GUEST_SIGNUP_DEFAULT_INVITER.toLowerCase()
+      ) {
+        const hintFirst = hint.split(/\s+/)[0];
+        for (const cand of candidates) {
+          const leaderLower = (cand.leader_name || '').trim().toLowerCase();
+          if (
+            leaderLower &&
+            (leaderLower.includes(hint) ||
+              hint.includes(leaderLower) ||
+              (hintFirst.length >= 3 && leaderLower.split(/\s+/)[0] === hintFirst))
+          ) {
+            return cand.id;
+          }
+          const rosterNames = memberNamesBySlot.get(cand.id) ?? [];
+          for (const rn of rosterNames) {
+            const rnLower = rn.trim().toLowerCase();
+            if (
+              rnLower &&
+              (rnLower.includes(hint) ||
+                hint.includes(rnLower) ||
+                (hintFirst.length >= 3 && rnLower.split(/\s+/)[0] === hintFirst))
+            ) {
+              return cand.id;
+            }
+          }
+        }
+      }
+      return candidates[0].id;
+    };
+
+    const settings = this.getSettings();
+    const soulRows = this.db
+      .prepare('SELECT * FROM soul_registrations ORDER BY id DESC')
+      .all() as unknown as PersistedSoulRegistrationRow[];
+    const leadRows = this.db
+      .prepare('SELECT * FROM leads ORDER BY id DESC')
+      .all() as unknown as RawLeadRow[];
+
+    const existingSoulPhones = new Set<string>();
+    for (const sr of soulRows) {
+      const p1 = (sr.soul_normalized_phone || '').trim();
+      if (p1.length >= 8) existingSoulPhones.add(p1);
+      if (this.resolveSoulPersonType(sr) === 'church_member') {
+        const p2 = (sr.member_normalized_phone || '').trim();
+        if (p2.length >= 8) existingSoulPhones.add(p2);
+      }
+    }
+
+    // 1. Direct /register JB guests signed up on outreach dates
+    for (const sr of soulRows) {
+      const isSgSoul =
+        sr.church_zone === SG_GUEST_SIGNUP_ZONE || /^SG-/i.test(sr.confirmation_code || '');
+      if (isSgSoul) continue;
+      const personType = this.resolveSoulPersonType(sr);
+      if (personType !== 'direct_guest') continue;
+
+      const dayDate = this.toMalaysiaDateIso(sr.created_at);
+      const slotId = pickSlotIdForDate(dayDate, sr.member_name);
+      if (slotId === null) continue;
+
+      const rec = this.toSoulRegistrationRecord(sr, settings, publicBaseUrl);
+      const list = bySlot.get(slotId) ?? [];
+      list.push({
+        uid: `register-${rec.id}`,
+        source: 'register',
+        name: rec.soulName,
+        phone: rec.soulPhone,
+        seats: rec.memberCount,
+        needsTransport: rec.needsTransport,
+        pickupArea: rec.pickupArea,
+        createdAt: rec.createdAt,
+        whatsappUrl: rec.soulWhatsappUrl,
+      });
+      bySlot.set(slotId, list);
+    }
+
+    // 2. Non-church-member JB Street Arcade guests (excluding phones already in soul_registrations)
+    for (const l of leadRows) {
+      if (l.is_church_member) continue;
+      const isSgLead = /^singapore\b/i.test((l.volunteer_name || '').trim());
+      if (isSgLead) continue;
+      const cleanPhone = (l.normalized_phone || '').trim();
+      if (cleanPhone.length >= 8 && existingSoulPhones.has(cleanPhone)) continue;
+
+      const dayDate = this.toMalaysiaDateIso(l.created_at);
+      const slotId = pickSlotIdForDate(dayDate, l.volunteer_name);
+      if (slotId === null) continue;
+
+      const waUrl = buildPersonalWhatsAppUrl({
+        normalizedPhone: l.normalized_phone,
+        guestName: l.name,
+        volunteerName: l.volunteer_name,
+        claimToken: l.claim_token,
+        settings,
+        publicBaseUrl,
+      });
+
+      const list = bySlot.get(slotId) ?? [];
+      list.push({
+        uid: `arcade-${l.id}`,
+        source: 'arcade',
+        name: l.name,
+        phone: l.raw_phone,
+        seats: 1,
+        gamePlayed: l.game_played,
+        score: l.score,
+        needsTransport: Boolean(l.needs_transport),
+        pickupArea: l.pickup_area || '',
+        createdAt: l.created_at,
+        whatsappUrl: waUrl,
+      });
+      bySlot.set(slotId, list);
+    }
+
+    for (const list of bySlot.values()) {
+      list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    }
+
+    return bySlot;
+  }
+
   listPublicEvangelismSlots(): EvangelismSlotPublic[] {
     const slotRows = this.db
       .prepare(
@@ -5940,6 +6099,7 @@ export class ArcadeDatabase {
       .all() as Array<{ slot_id: number; volunteer_name: string; notes: string }>;
 
     const membersBySlot = new Map<number, EvangelismMemberBadge[]>();
+    const memberNamesBySlot = new Map<number, string[]>();
     for (const r of signupRows) {
       const cleanName = (r.volunteer_name || '').trim();
       if (!cleanName) continue;
@@ -5950,10 +6110,18 @@ export class ArcadeDatabase {
       const list = membersBySlot.get(r.slot_id) ?? [];
       list.push(badge);
       membersBySlot.set(r.slot_id, list);
+
+      const names = memberNamesBySlot.get(r.slot_id) ?? [];
+      names.push(cleanName);
+      memberNamesBySlot.set(r.slot_id, names);
     }
+
+    const guestSignupsBySlot = this.computeEvangelismGuestSignupsBySlot(slotRows, memberNamesBySlot);
 
     return slotRows.map((r) => {
       const members = membersBySlot.get(r.id) ?? [];
+      const guestSignups = guestSignupsBySlot.get(r.id) ?? [];
+      const guestSeatsCount = guestSignups.reduce((sum, g) => sum + g.seats, 0);
       return {
         id: r.id,
         dayDate: r.day_date,
@@ -5968,6 +6136,8 @@ export class ArcadeDatabase {
         isActive: Boolean(r.is_active),
         volunteerCount: members.length,
         members,
+        guestSignupsCount: guestSignups.length,
+        guestSeatsCount,
       };
     });
   }
@@ -6123,7 +6293,7 @@ export class ArcadeDatabase {
     };
   }
 
-  getEvangelismAdminOverview(): EvangelismAdminResponse {
+  getEvangelismAdminOverview(publicBaseUrl = ''): EvangelismAdminResponse {
     const slotRows = this.db
       .prepare('SELECT * FROM evangelism_slots ORDER BY day_date ASC, sort_order ASC, id ASC')
       .all() as unknown as PersistedEvangelismSlotRow[];
@@ -6132,6 +6302,7 @@ export class ArcadeDatabase {
       .all() as unknown as PersistedEvangelismSignupRow[];
 
     const bySlot = new Map<number, EvangelismSignupRecord[]>();
+    const memberNamesBySlot = new Map<number, string[]>();
     const uniqueVolunteers = new Set<string>();
     const transportVolunteers = new Set<string>();
     const slotLookup = new Map<number, PersistedEvangelismSlotRow>();
@@ -6183,13 +6354,25 @@ export class ArcadeDatabase {
       const arr = bySlot.get(sg.slot_id) ?? [];
       arr.push(rec);
       bySlot.set(sg.slot_id, arr);
+
+      const names = memberNamesBySlot.get(sg.slot_id) ?? [];
+      names.push(sg.volunteer_name);
+      memberNamesBySlot.set(sg.slot_id, names);
     }
+
+    const guestSignupsBySlot = this.computeEvangelismGuestSignupsBySlot(
+      slotRows,
+      memberNamesBySlot,
+      publicBaseUrl
+    );
 
     const slots: EvangelismSlotAdmin[] = slotRows.map((r) => {
       const volunteers = bySlot.get(r.id) ?? [];
       const members: EvangelismMemberBadge[] = volunteers.map((v) =>
         v.notes ? { name: v.volunteerName, note: v.notes } : { name: v.volunteerName }
       );
+      const guestSignups = guestSignupsBySlot.get(r.id) ?? [];
+      const guestSeatsCount = guestSignups.reduce((sum, g) => sum + g.seats, 0);
       return {
         id: r.id,
         dayDate: r.day_date,
@@ -6205,16 +6388,23 @@ export class ArcadeDatabase {
         volunteerCount: volunteers.length,
         members,
         volunteers,
+        guestSignupsCount: guestSignups.length,
+        guestSeatsCount,
+        guestSignups,
       };
     });
 
     const totalCardsPlanted = slots.reduce((sum, s) => sum + (s.cardsPlanted || 0), 0);
+    const totalOutreachGuestSignups = slots.reduce((sum, s) => sum + s.guestSignupsCount, 0);
+    const totalOutreachGuestSeats = slots.reduce((sum, s) => sum + s.guestSeatsCount, 0);
 
     return {
       totalUniqueVolunteers: uniqueVolunteers.size,
       totalSlotSignups: signupRows.length,
       totalNeedTransport: transportVolunteers.size,
       totalCardsPlanted,
+      totalOutreachGuestSignups,
+      totalOutreachGuestSeats,
       activeSlotsCount: slots.filter((s) => s.isActive).length,
       slots,
     };
@@ -6274,6 +6464,9 @@ export class ArcadeDatabase {
       volunteerCount: 0,
       members: [],
       volunteers: [],
+      guestSignupsCount: 0,
+      guestSeatsCount: 0,
+      guestSignups: [],
     };
   }
 

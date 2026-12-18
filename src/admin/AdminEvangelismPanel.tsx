@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { EvangelismAdminResponse, EvangelismSlotAdmin } from '../types.ts';
+import {
+  GAME_LABELS_MAP,
+  type EvangelismAdminResponse,
+  type EvangelismSlotAdmin,
+} from '../types.ts';
 import {
   createEvangelismSlot,
   deleteEvangelismSignup,
@@ -174,6 +178,10 @@ export function AdminEvangelismPanel({ isAdminUser }: AdminEvangelismPanelProps)
         <div className="admin-evang-stats">
           <span className="admin-evang-stat-pill admin-evang-stat-pill--transport">
             <strong>🔥 {data.totalCardsPlanted}</strong> Cards Planted
+          </span>
+          <span className="admin-evang-stat-pill admin-evang-stat-pill--guests">
+            <strong>🎟️ {data.totalOutreachGuestSignups}</strong> Guest Sign-Ups ({data.totalOutreachGuestSeats}{' '}
+            {data.totalOutreachGuestSeats === 1 ? 'seat' : 'seats'})
           </span>
           <span className="admin-evang-stat-pill">
             <strong>{data.totalUniqueVolunteers}</strong> Unique Volunteers
@@ -386,6 +394,14 @@ export function AdminEvangelismPanel({ isAdminUser }: AdminEvangelismPanelProps)
                             🔥 {slot.cardsPlanted} cards planted
                           </span>
                         )}
+                        {slot.guestSignupsCount > 0 && (
+                          <span className="admin-evang-ride-badge admin-evang-ride-badge--guests">
+                            🎟️ {slot.guestSignupsCount}{' '}
+                            {slot.guestSignupsCount === 1 ? 'guest sign-up' : 'guest sign-ups'} (
+                            {slot.guestSeatsCount}{' '}
+                            {slot.guestSeatsCount === 1 ? 'seat' : 'seats'})
+                          </span>
+                        )}
                         {!slot.isActive && <span className="admin-evang-hidden-badge">Hidden</span>}
                       </div>
 
@@ -463,6 +479,64 @@ export function AdminEvangelismPanel({ isAdminUser }: AdminEvangelismPanelProps)
                           </li>
                         ))}
                       </ul>
+                    )}
+
+                    {slot.guestSignups && slot.guestSignups.length > 0 && (
+                      <div className="admin-evang-guests-box">
+                        <div className="admin-evang-guests-box__head">
+                          <strong>
+                            🎟️ Guest Sign-Ups Captured During This Slot ({slot.guestSignupsCount} ·{' '}
+                            {slot.guestSeatsCount}{' '}
+                            {slot.guestSeatsCount === 1 ? 'seat' : 'seats'})
+                          </strong>
+                        </div>
+                        <ul className="admin-evang-guest-list">
+                          {slot.guestSignups.map((g) => (
+                            <li key={g.uid} className="admin-evang-guest-row">
+                              <div className="admin-evang-guest-info">
+                                <span
+                                  className={`admin-evang-src-pill admin-evang-src-pill--${g.source}`}
+                                >
+                                  {g.source === 'arcade' ? '🕹️ Arcade' : '🎟️ /register'}
+                                </span>
+                                <strong>{g.name}</strong>
+                                {g.phone && <span className="muted-text">({g.phone})</span>}
+                                <span className="admin-evang-guest-seats">
+                                  {g.seats} {g.seats === 1 ? 'seat' : 'seats'}
+                                </span>
+                                {g.gamePlayed && (
+                                  <span className="muted-text">
+                                    · {GAME_LABELS_MAP[g.gamePlayed] || g.gamePlayed} ({g.score} pts)
+                                  </span>
+                                )}
+                                {g.needsTransport && (
+                                  <span className="admin-evang-ride-badge admin-evang-ride-badge--need">
+                                    🚐 Transport{g.pickupArea ? ` · ${g.pickupArea}` : ''}
+                                  </span>
+                                )}
+                                <span className="admin-evang-guest-time">
+                                  🕒{' '}
+                                  {new Date(g.createdAt).toLocaleTimeString('en-MY', {
+                                    timeZone: 'Asia/Kuala_Lumpur',
+                                    hour: 'numeric',
+                                    minute: '2-digit',
+                                  })}
+                                </span>
+                              </div>
+                              {g.whatsappUrl && (
+                                <a
+                                  href={g.whatsappUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="btn btn--whatsapp btn--sm"
+                                >
+                                  WhatsApp
+                                </a>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
                     )}
                   </>
                 )}

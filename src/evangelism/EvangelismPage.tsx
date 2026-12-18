@@ -52,9 +52,11 @@ const COPY = {
     progressSub:
       'Every card planted is a seed of hope. Join tonight’s team and help reach even more families this Christmas!',
     progressCardsLabel: 'Invitation Cards Planted',
+    progressGuestSignupsLabel: 'Guest Sign-Ups',
     progressSessionsLabel: 'Outreach Sessions Done',
     progressTeamLabel: 'Team Sign-Ups',
     cardsPlantedPill: (n: number) => `${n} cards planted`,
+    guestSignupsPill: (n: number) => (n === 1 ? '1 sign-up' : `${n} sign-ups`),
     meetingPointLabel: 'Meet:',
     step1Badge: 'STEP 1',
     step1Title: 'Choose Your Outreach Night(s)',
@@ -125,9 +127,11 @@ const COPY = {
     progressSub:
       'வழங்கப்படும் ஒவ்வொரு அழைப்பிதழும் நம்பிக்கையின் விதை. இன்றைய குழுவுடன் இணைந்து மேலும் பல குடும்பங்களைச் சென்றடையுங்கள்!',
     progressCardsLabel: 'வழங்கப்பட்ட அழைப்பிதழ்கள்',
+    progressGuestSignupsLabel: 'விருந்தினர் பதிவுகள்',
     progressSessionsLabel: 'நிறைவடைந்த ஊழியங்கள்',
     progressTeamLabel: 'குழு பதிவுகள்',
     cardsPlantedPill: (n: number) => `${n} அழைப்பிதழ்கள்`,
+    guestSignupsPill: (n: number) => `${n} பதிவுகள்`,
     meetingPointLabel: 'சந்திப்பு இடம்:',
     step1Badge: 'படி 1',
     step1Title: 'உங்கள் நாட்களைத் தேர்ந்தெடுக்கவும்',
@@ -364,13 +368,18 @@ export function EvangelismPage() {
     [slots]
   );
 
+  const totalGuestSignups = useMemo(
+    () => slots.reduce((sum, s) => sum + (s.guestSignupsCount || 0), 0),
+    [slots]
+  );
+
   const completedSessionsCount = useMemo(
     () => completedDayGroups.reduce((sum, g) => sum + g.slots.length, 0),
     [completedDayGroups]
   );
 
   const impactSlots = useMemo(
-    () => slots.filter((s) => (s.cardsPlanted || 0) > 0),
+    () => slots.filter((s) => (s.cardsPlanted || 0) > 0 || (s.guestSignupsCount || 0) > 0),
     [slots]
   );
 
@@ -548,6 +557,12 @@ export function EvangelismPage() {
                 <strong>{totalCardsPlanted}</strong>
                 <span>{t.progressCardsLabel}</span>
               </div>
+              {totalGuestSignups > 0 && (
+                <div className="evang-progress-stat evang-progress-stat--guests">
+                  <strong>{totalGuestSignups}</strong>
+                  <span>{t.progressGuestSignupsLabel}</span>
+                </div>
+              )}
               <div className="evang-progress-stat">
                 <strong>
                   {completedSessionsCount}/{slots.length || 9}
@@ -566,9 +581,16 @@ export function EvangelismPage() {
                   <span key={`impact-${s.id}`} className="evang-impact-chip">
                     <strong>{s.location}</strong>
                     <span className="evang-impact-chip__date">{splitDayBadge(s.dayLabel).dateText}</span>
-                    <span className="evang-impact-chip__count">
-                      🔥 {t.cardsPlantedPill(s.cardsPlanted)}
-                    </span>
+                    {s.cardsPlanted > 0 && (
+                      <span className="evang-impact-chip__count">
+                        🔥 {t.cardsPlantedPill(s.cardsPlanted)}
+                      </span>
+                    )}
+                    {s.guestSignupsCount > 0 && (
+                      <span className="evang-impact-chip__guests">
+                        🎟️ {t.guestSignupsPill(s.guestSignupsCount)}
+                      </span>
+                    )}
                   </span>
                 ))}
               </div>
@@ -893,6 +915,11 @@ export function EvangelismPage() {
                                         {slot.cardsPlanted > 0 && (
                                           <span className="evang-cards-tag">
                                             🔥 {t.cardsPlantedPill(slot.cardsPlanted)}
+                                          </span>
+                                        )}
+                                        {slot.guestSignupsCount > 0 && (
+                                          <span className="evang-guests-tag">
+                                            🎟️ {t.guestSignupsPill(slot.guestSignupsCount)}
                                           </span>
                                         )}
                                         <span className="evang-done-tag">✓ {t.completedBadge}</span>

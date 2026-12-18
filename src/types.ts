@@ -1062,6 +1062,20 @@ export interface EvangelismMemberBadge {
   note?: string;
 }
 
+export interface EvangelismOutreachGuestRecord {
+  uid: string;
+  source: 'arcade' | 'register';
+  name: string;
+  phone: string;
+  seats: number;
+  gamePlayed?: string;
+  score?: number;
+  needsTransport?: boolean;
+  pickupArea?: string;
+  createdAt: string;
+  whatsappUrl: string;
+}
+
 export interface EvangelismSlotPublic {
   id: number;
   dayDate: string;
@@ -1076,6 +1090,8 @@ export interface EvangelismSlotPublic {
   isActive: boolean;
   volunteerCount: number;
   members: EvangelismMemberBadge[];
+  guestSignupsCount: number;
+  guestSeatsCount: number;
 }
 
 export type EvangelismTransportMode = 'own' | 'need_ride' | 'can_drive';
@@ -1096,6 +1112,7 @@ export interface EvangelismSignupRecord {
 
 export interface EvangelismSlotAdmin extends EvangelismSlotPublic {
   volunteers: EvangelismSignupRecord[];
+  guestSignups: EvangelismOutreachGuestRecord[];
 }
 
 export interface EvangelismAdminResponse {
@@ -1103,6 +1120,8 @@ export interface EvangelismAdminResponse {
   totalSlotSignups: number;
   totalNeedTransport: number;
   totalCardsPlanted: number;
+  totalOutreachGuestSignups: number;
+  totalOutreachGuestSeats: number;
   activeSlotsCount: number;
   slots: EvangelismSlotAdmin[];
 }

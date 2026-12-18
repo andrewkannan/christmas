@@ -1759,9 +1759,9 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
     })
   );
 
-  router.get('/team/evangelism', requireActiveTeamAuth, (_req, res) => {
+  router.get('/team/evangelism', requireActiveTeamAuth, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json(db.getEvangelismAdminOverview());
+    res.json(db.getEvangelismAdminOverview(getPublicBaseUrl(req)));
   });
 
   router.post(
@@ -1778,7 +1778,7 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
 
       const slot = db.createEvangelismSlot(parsed.data);
       await db.flushPersistence();
-      res.status(201).json({ slot, overview: db.getEvangelismAdminOverview() });
+      res.status(201).json({ slot, overview: db.getEvangelismAdminOverview(getPublicBaseUrl(req)) });
     })
   );
 
@@ -1807,7 +1807,7 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
       }
 
       await db.flushPersistence();
-      res.json({ slot, overview: db.getEvangelismAdminOverview() });
+      res.json({ slot, overview: db.getEvangelismAdminOverview(getPublicBaseUrl(req)) });
     })
   );
 
@@ -1828,7 +1828,7 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
       }
 
       await db.flushPersistence();
-      res.json({ deleted: true, overview: db.getEvangelismAdminOverview() });
+      res.json({ deleted: true, overview: db.getEvangelismAdminOverview(getPublicBaseUrl(req)) });
     })
   );
 
@@ -1849,7 +1849,7 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
       }
 
       await db.flushPersistence();
-      res.json({ deleted: true, overview: db.getEvangelismAdminOverview() });
+      res.json({ deleted: true, overview: db.getEvangelismAdminOverview(getPublicBaseUrl(req)) });
     })
   );
 
