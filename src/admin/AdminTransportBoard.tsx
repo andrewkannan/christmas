@@ -285,6 +285,23 @@ export function AdminTransportBoard({
     }
   };
 
+  const handleUpdateSeats = async (rec: AdminUnifiedRecord, nextSeats: number) => {
+    const clamped = Math.min(50, Math.max(1, Math.round(nextSeats)));
+    if (clamped === rec.memberCount) return;
+    setBusyUid(rec.uid);
+    setError('');
+    setToast('');
+    try {
+      await patchFollowupRecord(rec.source, rec.recordId, { seats: clamped });
+      await onUpdated();
+      setToast(`🎟️ Updated ${rec.soulName} to ${clamped} ${clamped === 1 ? 'seat' : 'seats'}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update seat count.');
+    } finally {
+      setBusyUid(null);
+    }
+  };
+
   const handleTrackPickupWa = async (rec: AdminUnifiedRecord, draft: TransportDraft) => {
     try {
       await recordFollowupAction({
@@ -530,9 +547,29 @@ export function AdminTransportBoard({
                   <div>
                     <div className="adm-tr-card__title-row">
                       <strong>{rec.soulName}</strong>
-                      <span className="admin-pax-pill admin-pax-pill--guest">
-                        {rec.memberCount} {rec.memberCount === 1 ? 'Seat' : 'Seats'}
-                      </span>
+                      <div className="fu-seat-stepper" role="group" aria-label={`Seats for ${rec.soulName}`}>
+                        <button
+                          type="button"
+                          className="fu-seat-stepper__btn"
+                          aria-label={`Decrease seats for ${rec.soulName}`}
+                          disabled={isBusy || rec.memberCount <= 1}
+                          onClick={() => void handleUpdateSeats(rec, Math.max(1, rec.memberCount - 1))}
+                        >
+                          −
+                        </button>
+                        <span className="fu-seat-stepper__val">
+                          {rec.memberCount} {rec.memberCount === 1 ? 'Seat' : 'Seats'}
+                        </span>
+                        <button
+                          type="button"
+                          className="fu-seat-stepper__btn fu-seat-stepper__btn--plus"
+                          aria-label={`Add seat for ${rec.soulName}`}
+                          disabled={isBusy || rec.memberCount >= 50}
+                          onClick={() => void handleUpdateSeats(rec, Math.min(50, rec.memberCount + 1))}
+                        >
+                          +
+                        </button>
+                      </div>
                       <span className={`adm-tr-status-badge ${statusMeta.className}`}>
                         {statusMeta.label}
                       </span>

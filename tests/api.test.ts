@@ -3865,6 +3865,140 @@ describe('Christmas Pocket Arcade API & Security', () => {
       )
     ).toBe(false);
   });
+
+  it('allows Follow-Up Team to add/adjust seats on assigned register & arcade guests with full sync and 403 isolation', async () => {
+    // 1. Create a /register guest (2 seats) and an Arcade lead (1 seat default)
+    await request(app)
+      .post('/api/public/guest-signup')
+      .send({
+        guestName: 'Seat Adjust Register Guest',
+        guestPhone: '012-345 9901',
+        seats: 2,
+        clientRequestId: 'seat-adj-reg-1',
+      })
+      .expect(201);
+
+    const arcadeRes = await request(app)
+      .post('/api/leads')
+      .send({
+        name: 'Seat Adjust Arcade Guest',
+        phone: '016-345 9902',
+        countryCode: '60',
+        gamePlayed: 'gift-rush',
+        score: 25,
+        targetScore: 18,
+        volunteerName: 'Andrew',
+        clientRequestId: 'seat-adj-arcade-1',
+      })
+      .expect(201);
+    const arcadeCode = arcadeRes.body.claim.redemptionCode as string;
+
+    const adminAgent = request.agent(app);
+    await adminAgent
+      .post('/api/team/login')
+      .set('X-Forwarded-For', '203.0.113.231')
+      .send({ pin: '7788' })
+      .expect(200);
+
+    const ov1 = await adminAgent.get('/api/team/admin-overview').expect(200);
+    const paulina = ov1.body.followupTeam.find((m: { name: string }) => m.name === 'Paulina');
+    const roshan = ov1.body.followupTeam.find((m: { name: string }) => m.name === 'Roshan');
+    const regRec = ov1.body.records.find(
+      (r: { soulName: string }) => r.soulName === 'Seat Adjust Register Guest'
+    );
+    const arcadeRec = ov1.body.records.find(
+      (r: { soulName: string }) => r.soulName === 'Seat Adjust Arcade Guest'
+    );
+    expect(regRec.memberCount).toBe(2);
+    expect(arcadeRec.memberCount).toBe(1);
+
+    // Assign register guest to Paulina, arcade guest to Roshan
+    await adminAgent
+      .post('/api/team/followup-assign')
+      .send({
+        records: [{ source: 'register', recordId: regRec.recordId }],
+        assigneeId: paulina.id,
+      })
+      .expect(200);
+    await adminAgent
+      .post('/api/team/followup-assign')
+      .send({
+        records: [{ source: 'arcade', recordId: arcadeRec.recordId }],
+        assigneeId: roshan.id,
+      })
+      .expect(200);
+
+    const paulinaAgent = request.agent(app);
+    await paulinaAgent
+      .post('/api/team/login')
+      .set('X-Forwarded-For', '203.0.113.232')
+      .send({ pin: 'PL2612' })
+      .expect(200);
+
+    const roshanAgent = request.agent(app);
+    await roshanAgent
+      .post('/api/team/login')
+      .set('X-Forwarded-For', '203.0.113.233')
+      .send({ pin: 'RS2612' })
+      .expect(200);
+
+    // Validation bounds: 0 and 51 rejected
+    await paulinaAgent
+      .patch(`/api/team/followup-record/register/${regRec.recordId}`)
+      .send({ seats: 0 })
+      .expect(400);
+    await paulinaAgent
+      .patch(`/api/team/followup-record/register/${regRec.recordId}`)
+      .send({ seats: 51 })
+      .expect(400);
+
+    // 2. Paulina adds seats (2 -> 5) on her assigned /register guest
+    await paulinaAgent
+      .patch(`/api/team/followup-record/register/${regRec.recordId}`)
+      .send({ seats: 5 })
+      .expect(200);
+
+    // 3. Roshan adds seats (1 -> 4) on his assigned Arcade guest
+    await roshanAgent
+      .patch(`/api/team/followup-record/arcade/${arcadeRec.recordId}`)
+      .send({ seats: 4 })
+      .expect(200);
+
+    // 4. Isolation: Paulina cannot edit Roshan's arcade guest; Roshan cannot edit Paulina's non-transport guest
+    await paulinaAgent
+      .patch(`/api/team/followup-record/arcade/${arcadeRec.recordId}`)
+      .send({ seats: 8 })
+      .expect(403);
+    await roshanAgent
+      .patch(`/api/team/followup-record/register/${regRec.recordId}`)
+      .send({ seats: 8 })
+      .expect(403);
+
+    // 5. Verify updated seat counts propagate to admin-overview, stats, monitor, /invite/:code, and activity log
+    const ov2 = await adminAgent.get('/api/team/admin-overview').expect(200);
+    const updatedReg = ov2.body.records.find(
+      (r: { soulName: string }) => r.soulName === 'Seat Adjust Register Guest'
+    );
+    const updatedArcade = ov2.body.records.find(
+      (r: { soulName: string }) => r.soulName === 'Seat Adjust Arcade Guest'
+    );
+    expect(updatedReg.memberCount).toBe(5);
+    expect(updatedArcade.memberCount).toBe(4);
+    expect(ov2.body.stats.newGuestsTotalHeadcount).toBeGreaterThanOrEqual(9);
+    expect(ov2.body.stats.jbGuestHeadcount).toBeGreaterThanOrEqual(9);
+
+    const inviteReg = await request(app).get(`/api/public/invite/${regRec.code}`).expect(200);
+    expect(inviteReg.body.invite.seats).toBe(5);
+    const inviteArcade = await request(app).get(`/api/public/invite/${arcadeCode}`).expect(200);
+    expect(inviteArcade.body.invite.seats).toBe(4);
+
+    const seatLogs = ov2.body.followupMonitor.recentActions.filter(
+      (a: { actionType: string }) => a.actionType === 'seats_updated'
+    );
+    expect(seatLogs.length).toBeGreaterThanOrEqual(2);
+    expect(seatLogs.some((a: { detail: string; actorName: string }) => a.actorName === 'Paulina' && a.detail === '2 → 5 seats')).toBe(true);
+    expect(seatLogs.some((a: { detail: string; actorName: string }) => a.actorName === 'Roshan' && a.detail === '1 → 4 seats')).toBe(true);
+  });
 });
 
 

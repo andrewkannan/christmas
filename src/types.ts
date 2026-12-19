@@ -977,6 +977,7 @@ export type FollowupActionType =
   | 'note_saved'
   | 'outcome_changed'
   | 'transport_updated'
+  | 'seats_updated'
   | 'assigned';
 
 export interface FollowupAssigneeOption {

@@ -735,6 +735,7 @@ export async function patchFollowupRecord(
   patch: {
     notes?: string;
     followupOutcome?: GuestFollowupOutcome;
+    seats?: number;
     needsTransport?: boolean;
     pickupArea?: string;
     transportPickupTime?: string;

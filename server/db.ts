@@ -224,6 +224,7 @@ interface RawLeadRow {
   transport_pickup_time?: string;
   transport_driver?: string;
   transport_status?: string;
+  member_count?: number;
 }
 
 interface LeadEventAggRow {
@@ -392,8 +393,8 @@ export class ArcadeDatabase {
             assigned_to_member_id, assigned_to_name, followup_outcome,
             card_wa_clicks, card_wa_last_at, card_wa_last_by,
             wa_text_clicks, wa_text_last_at, wa_text_last_by, notes_updated_by,
-            transport_pickup_time, transport_driver, transport_status
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            transport_pickup_time, transport_driver, transport_status, member_count
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
         for (const l of snap.leads) {
           insertLead.run(
@@ -434,7 +435,8 @@ export class ArcadeDatabase {
             l.notes_updated_by || '',
             l.transport_pickup_time || '',
             l.transport_driver || '',
-            l.transport_status || 'pending'
+            l.transport_status || 'pending',
+            Math.max(1, Number(l.member_count ?? 1))
           );
         }
 
@@ -1360,6 +1362,9 @@ export class ArcadeDatabase {
     }
     if (!leadCols.some((c) => c.name === 'transport_status')) {
       this.db.exec("ALTER TABLE leads ADD COLUMN transport_status TEXT NOT NULL DEFAULT 'pending'");
+    }
+    if (!leadCols.some((c) => c.name === 'member_count')) {
+      this.db.exec('ALTER TABLE leads ADD COLUMN member_count INTEGER NOT NULL DEFAULT 1');
     }
 
     const evangSlotCols = this.db.prepare('PRAGMA table_info(evangelism_slots)').all() as Array<{
@@ -3525,6 +3530,7 @@ export class ArcadeDatabase {
     patch: {
       notes?: string;
       followupOutcome?: GuestFollowupOutcome;
+      seats?: number;
       needsTransport?: boolean;
       pickupArea?: string;
       transportPickupTime?: string;
@@ -3552,6 +3558,13 @@ export class ArcadeDatabase {
       const prevNotes = sr.notes || '';
       const nextNotes = patch.notes !== undefined ? patch.notes.trim().slice(0, 500) : prevNotes;
       const notesChanged = patch.notes !== undefined && nextNotes !== prevNotes;
+
+      const prevSeats = Math.max(1, Number(sr.member_count) || 1);
+      const nextSeats =
+        patch.seats !== undefined
+          ? Math.min(50, Math.max(1, Math.round(patch.seats)))
+          : prevSeats;
+      const seatsChanged = patch.seats !== undefined && nextSeats !== prevSeats;
 
       const prevOutcome = this.normalizeFollowupOutcome(sr.followup_outcome);
       const nextOutcome =
@@ -3639,6 +3652,7 @@ export class ArcadeDatabase {
                followup_outcome = ?,
                rsvp_status = ?,
                rsvp_confirmed_at = ?,
+               member_count = ?,
                needs_transport = ?,
                pickup_area = ?,
                transport_pickup_time = ?,
@@ -3655,6 +3669,7 @@ export class ArcadeDatabase {
           nextOutcome,
           nextRsvp,
           nextRsvpAt,
+          nextSeats,
           nextTransport ? 1 : 0,
           nextTransport ? nextPickup : '',
           nextTransport ? nextPickupTime : '',
@@ -3665,6 +3680,17 @@ export class ArcadeDatabase {
           sr.id
         );
       this.syncSoulRegistrationById(sr.id);
+
+      if (seatsChanged) {
+        this.insertFollowupActionLog({
+          actor,
+          recordSource: 'register',
+          recordId: sr.id,
+          guestName: sr.soul_name,
+          actionType: 'seats_updated',
+          detail: `${prevSeats} → ${nextSeats} seats`,
+        });
+      }
 
       if (autoAssignedRoshan && roshan) {
         this.insertFollowupActionLog({
@@ -3730,6 +3756,13 @@ export class ArcadeDatabase {
     const prevNotes = lead.notes || '';
     const nextNotes = patch.notes !== undefined ? patch.notes.trim().slice(0, 500) : prevNotes;
     const notesChanged = patch.notes !== undefined && nextNotes !== prevNotes;
+
+    const prevSeats = Math.max(1, Number(lead.member_count) || 1);
+    const nextSeats =
+      patch.seats !== undefined
+        ? Math.min(50, Math.max(1, Math.round(patch.seats)))
+        : prevSeats;
+    const seatsChanged = patch.seats !== undefined && nextSeats !== prevSeats;
 
     const prevOutcome = this.normalizeFollowupOutcome(lead.followup_outcome);
     const nextOutcome =
@@ -3816,6 +3849,7 @@ export class ArcadeDatabase {
              followup_outcome = ?,
              rsvp_status = ?,
              rsvp_confirmed_at = ?,
+             member_count = ?,
              needs_transport = ?,
              pickup_area = ?,
              transport_pickup_time = ?,
@@ -3832,6 +3866,7 @@ export class ArcadeDatabase {
         nextOutcome,
         nextRsvp,
         nextRsvpAt,
+        nextSeats,
         nextTransport ? 1 : 0,
         nextTransport ? nextPickup : '',
         nextTransport ? nextPickupTime : '',
@@ -3842,6 +3877,17 @@ export class ArcadeDatabase {
         lead.id
       );
     this.syncLeadById(lead.id);
+
+    if (seatsChanged) {
+      this.insertFollowupActionLog({
+        actor,
+        recordSource: 'arcade',
+        recordId: lead.id,
+        guestName: lead.name,
+        actionType: 'seats_updated',
+        detail: `${prevSeats} → ${nextSeats} seats`,
+      });
+    }
 
     if (autoAssignedRoshan && roshan) {
       this.insertFollowupActionLog({
@@ -5670,8 +5716,8 @@ export class ArcadeDatabase {
     const leadAgg = this.db
       .prepare(
         `SELECT
-           COUNT(*) AS leads_cnt,
-           COALESCE(SUM(CASE WHEN attended = 1 THEN 1 ELSE 0 END), 0) AS attended_leads
+           COALESCE(SUM(CASE WHEN member_count > 0 THEN member_count ELSE 1 END), 0) AS leads_cnt,
+           COALESCE(SUM(CASE WHEN attended = 1 THEN (CASE WHEN member_count > 0 THEN member_count ELSE 1 END) ELSE 0 END), 0) AS attended_leads
          FROM leads l
          WHERE NOT EXISTS (
            SELECT 1
@@ -5770,7 +5816,7 @@ export class ArcadeDatabase {
           memberName: l.volunteer_name || 'Street Arcade',
           churchZone: 'Christmas Arcade',
           soulName: l.name,
-          memberCount: 1,
+          memberCount: Math.max(1, Number(l.member_count) || 1),
           createdAt: l.created_at,
         });
       }
@@ -6034,7 +6080,7 @@ export class ArcadeDatabase {
       return {
         code: lead.redemption_code,
         guestName: lead.name,
-        seats: 1,
+        seats: Math.max(1, Number(lead.member_count) || 1),
         campus: isSg ? 'sg' : 'jb',
         source: 'arcade',
         rsvpStatus: this.normalizeRsvpStatus(lead.rsvp_status),
@@ -6090,15 +6136,24 @@ export class ArcadeDatabase {
       .prepare('SELECT * FROM leads WHERE UPPER(redemption_code) = ? LIMIT 1')
       .get(clean) as unknown as RawLeadRow | undefined;
     if (lead) {
+      const nextLeadSeats =
+        input.status === 'confirmed' &&
+        typeof input.seats === 'number' &&
+        Number.isInteger(input.seats) &&
+        input.seats >= 1 &&
+        input.seats <= KING_OF_GLORY_INVITE.maxSeatsPerRegistration
+          ? input.seats
+          : Math.max(1, Number(lead.member_count) || 1);
       this.db
         .prepare(
           `UPDATE leads
            SET rsvp_status = ?,
                rsvp_confirmed_at = ?,
+               member_count = ?,
                followup_outcome = CASE WHEN ? = 'confirmed' THEN 'will_come' WHEN ? = 'declined' THEN 'declined' ELSE followup_outcome END
            WHERE id = ?`
         )
-        .run(input.status, nowIso, input.status, input.status, lead.id);
+        .run(input.status, nowIso, nextLeadSeats, input.status, input.status, lead.id);
       this.syncLeadById(lead.id);
       return this.getPersonalInviteByCode(lead.redemption_code);
     }
@@ -6310,7 +6365,7 @@ export class ArcadeDatabase {
         soulName: l.name,
         soulPhone: l.raw_phone,
         soulNormalizedPhone: l.normalized_phone,
-        memberCount: 1,
+        memberCount: Math.max(1, Number(l.member_count) || 1),
         address: '',
         needsTransport: Boolean(l.needs_transport),
         pickupArea: l.pickup_area || '',
@@ -6394,6 +6449,7 @@ export class ArcadeDatabase {
     let directGuestRecordsCount = 0;
     let directGuestHeadcount = 0;
     let arcadeRecordsCount = 0;
+    let arcadeHeadcount = 0;
     let attendedRecordsCount = 0;
     let attendedHeadcount = 0;
     let rsvpConfirmedRecordsCount = 0;
@@ -6431,6 +6487,7 @@ export class ArcadeDatabase {
         directGuestHeadcount += r.memberCount;
       } else {
         arcadeRecordsCount += 1;
+        arcadeHeadcount += r.memberCount;
       }
 
       if (r.attended) {
@@ -6471,7 +6528,7 @@ export class ArcadeDatabase {
     const newGuestsTotalRecordsCount =
       invitedGuestRecordsCount + directGuestRecordsCount + arcadeRecordsCount;
     const newGuestsTotalHeadcount =
-      invitedGuestHeadcount + directGuestHeadcount + arcadeRecordsCount;
+      invitedGuestHeadcount + directGuestHeadcount + arcadeHeadcount;
 
     const fullPageVisits = isFollowupWorker
       ? { totalVisits: 0, publicTotalVisits: 0, uniqueVisitors: 0, visitsToday: 0, pages: [] }

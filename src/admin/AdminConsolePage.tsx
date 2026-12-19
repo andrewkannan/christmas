@@ -296,6 +296,8 @@ function formatFollowupActionLabel(type: FollowupActionType, detail: string): st
       return `📝 Note: “${detail}”`;
     case 'transport_updated':
       return `🚐 Transport: ${detail}`;
+    case 'seats_updated':
+      return `🎟️ Seats: ${detail}`;
     case 'assigned':
       return `👤 ${detail || 'Updated assignment'}`;
     default:
@@ -613,6 +615,27 @@ export function AdminConsolePage({
       setActionToast(`Updated ${rec.soulName} → ${labelMap[nextOutcome]}.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update follow-up status.');
+    } finally {
+      setBusyUid(null);
+    }
+  };
+
+  const handleUpdateSeats = async (rec: AdminUnifiedRecord, nextSeats: number) => {
+    const clamped = Math.min(50, Math.max(1, Math.round(nextSeats)));
+    if (clamped === rec.memberCount) return;
+    setBusyUid(rec.uid);
+    setError('');
+    setActionToast('');
+    try {
+      await patchFollowupRecord(rec.source, rec.recordId, {
+        seats: clamped,
+      });
+      await loadOverview();
+      setActionToast(
+        `🎟️ Updated ${rec.soulName} to ${clamped} ${clamped === 1 ? 'seat' : 'seats'}.`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update seat count.');
     } finally {
       setBusyUid(null);
     }
@@ -953,6 +976,7 @@ export function AdminConsolePage({
     let direct = 0;
     let directPax = 0;
     let arcade = 0;
+    let arcadePax = 0;
     let transport = 0;
     let transportPax = 0;
     let allPax = 0;
@@ -970,6 +994,7 @@ export function AdminConsolePage({
         directPax += r.memberCount;
       } else {
         arcade += 1;
+        arcadePax += r.memberCount;
       }
       if (r.needsTransport) {
         transport += 1;
@@ -987,7 +1012,7 @@ export function AdminConsolePage({
       direct,
       directPax,
       newGuests: invited + direct + arcade,
-      newGuestsPax: invitedPax + directPax + arcade,
+      newGuestsPax: invitedPax + directPax + arcadePax,
       arcade,
       transport,
       transportPax,
@@ -1644,20 +1669,63 @@ export function AdminConsolePage({
                   </th>
 
                   <td className="admin-cell-count">
-                    <span
-                      className={`admin-pax-pill ${
-                        isChurchMember ? 'admin-pax-pill--member' : 'admin-pax-pill--guest'
-                      }`}
-                    >
-                      {rec.memberCount}{' '}
-                      {isChurchMember
-                        ? rec.memberCount === 1
-                          ? 'Seat'
-                          : 'Seats'
-                        : rec.memberCount === 1
-                          ? 'Guest'
-                          : 'Guests'}
-                    </span>
+                    {!isSgAdmin ? (
+                      <div
+                        className={`fu-seat-stepper${
+                          isChurchMember ? ' fu-seat-stepper--member' : ''
+                        }`}
+                        role="group"
+                        aria-label={`Seats for ${rec.soulName}`}
+                      >
+                        <button
+                          type="button"
+                          className="fu-seat-stepper__btn"
+                          aria-label={`Decrease seats for ${rec.soulName}`}
+                          disabled={isBusy || rec.memberCount <= 1}
+                          onClick={() =>
+                            void handleUpdateSeats(rec, Math.max(1, rec.memberCount - 1))
+                          }
+                        >
+                          −
+                        </button>
+                        <span className="fu-seat-stepper__val">
+                          {rec.memberCount}{' '}
+                          {isChurchMember
+                            ? rec.memberCount === 1
+                              ? 'Seat'
+                              : 'Seats'
+                            : rec.memberCount === 1
+                              ? 'Guest'
+                              : 'Guests'}
+                        </span>
+                        <button
+                          type="button"
+                          className="fu-seat-stepper__btn fu-seat-stepper__btn--plus"
+                          aria-label={`Add seat for ${rec.soulName}`}
+                          disabled={isBusy || rec.memberCount >= 50}
+                          onClick={() =>
+                            void handleUpdateSeats(rec, Math.min(50, rec.memberCount + 1))
+                          }
+                        >
+                          +
+                        </button>
+                      </div>
+                    ) : (
+                      <span
+                        className={`admin-pax-pill ${
+                          isChurchMember ? 'admin-pax-pill--member' : 'admin-pax-pill--guest'
+                        }`}
+                      >
+                        {rec.memberCount}{' '}
+                        {isChurchMember
+                          ? rec.memberCount === 1
+                            ? 'Seat'
+                            : 'Seats'
+                          : rec.memberCount === 1
+                            ? 'Guest'
+                            : 'Guests'}
+                      </span>
+                    )}
                   </td>
 
                   <td className="admin-cell-member">
@@ -2921,6 +2989,7 @@ export function AdminConsolePage({
             handleTrackWhatsappClick(rec, 'wa_text_click', followUpStage)
           }
           onUpdateOutcome={handleUpdateOutcome}
+          onUpdateSeats={handleUpdateSeats}
           onSaveNote={handleSaveNoteText}
           onSaveTransport={handleSaveTransport}
         />

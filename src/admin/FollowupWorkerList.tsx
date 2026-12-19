@@ -27,6 +27,7 @@ interface FollowupWorkerListProps {
   onBuildWaUrl: (rec: AdminUnifiedRecord) => string;
   onTrackWaTextClick: (rec: AdminUnifiedRecord) => Promise<void>;
   onUpdateOutcome: (rec: AdminUnifiedRecord, next: GuestFollowupOutcome) => Promise<void>;
+  onUpdateSeats: (rec: AdminUnifiedRecord, nextSeats: number) => Promise<void>;
   onSaveNote: (rec: AdminUnifiedRecord, noteText: string) => Promise<void>;
   onSaveTransport: (
     rec: AdminUnifiedRecord,
@@ -58,6 +59,7 @@ export function FollowupWorkerList({
   onBuildWaUrl,
   onTrackWaTextClick,
   onUpdateOutcome,
+  onUpdateSeats,
   onSaveNote,
   onSaveTransport,
 }: FollowupWorkerListProps) {
@@ -282,9 +284,29 @@ export function FollowupWorkerList({
                     </div>
                   </div>
                   <div className="fu-card__badges">
-                    <span className="fu-seats-pill">
-                      {rec.memberCount} {rec.memberCount === 1 ? 'seat' : 'seats'}
-                    </span>
+                    <div className="fu-seat-stepper" role="group" aria-label={`Seats for ${rec.soulName}`}>
+                      <button
+                        type="button"
+                        className="fu-seat-stepper__btn"
+                        aria-label={`Decrease seats for ${rec.soulName}`}
+                        disabled={isBusy || rec.memberCount <= 1}
+                        onClick={() => void onUpdateSeats(rec, Math.max(1, rec.memberCount - 1))}
+                      >
+                        −
+                      </button>
+                      <span className="fu-seat-stepper__val">
+                        {rec.memberCount} {rec.memberCount === 1 ? 'seat' : 'seats'}
+                      </span>
+                      <button
+                        type="button"
+                        className="fu-seat-stepper__btn fu-seat-stepper__btn--plus"
+                        aria-label={`Add seat for ${rec.soulName}`}
+                        disabled={isBusy || rec.memberCount >= 50}
+                        onClick={() => void onUpdateSeats(rec, Math.min(50, rec.memberCount + 1))}
+                      >
+                        +
+                      </button>
+                    </div>
                     {isContacted && <span className="fu-sent-pill">Sent ✓</span>}
                   </div>
                 </div>

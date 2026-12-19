@@ -21727,6 +21727,68 @@ body:has(.evang-page) {
   font-weight: 800;
 }
 
+.fu-seat-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.12rem;
+  padding: 0.12rem;
+  border-radius: 999px;
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+  white-space: nowrap;
+}
+
+.fu-seat-stepper--member {
+  background: #f5f5f4;
+  border-color: #d6d3d1;
+  color: #44403c;
+}
+
+.fu-seat-stepper__val {
+  padding: 0 0.34rem;
+  font-size: 0.74rem;
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.fu-seat-stepper__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(255, 255, 255, 0.85);
+  color: #78350f;
+  font-size: 0.95rem;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 120ms ease, background 120ms ease;
+}
+
+.fu-seat-stepper__btn--plus {
+  background: #b45309;
+  color: #ffffff;
+}
+
+.fu-seat-stepper--member .fu-seat-stepper__btn--plus {
+  background: #44403c;
+  color: #ffffff;
+}
+
+.fu-seat-stepper__btn:hover:not(:disabled) {
+  transform: scale(1.06);
+}
+
+.fu-seat-stepper__btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
 .fu-sent-pill {
   padding: 0.14rem 0.48rem;
   border-radius: 999px;

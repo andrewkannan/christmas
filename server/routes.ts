@@ -1471,6 +1471,7 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
     followupOutcome: z
       .enum(['pending', 'sent_no_reply', 'will_come', 'needs_transport', 'declined'])
       .optional(),
+    seats: z.number().int().min(1).max(50).optional(),
     needsTransport: z.boolean().optional(),
     pickupArea: z.string().max(120).optional(),
     transportPickupTime: z.string().max(60).optional(),
