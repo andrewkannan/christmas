@@ -20171,58 +20171,59 @@ body:has(.evang-page) {
   margin-top: 0.15rem;
 }
 
-/* ---- /presentmember Final Week Fellowship TV Slideshow (16:9 Cinema Full-Bleed, Zero QR / Zero Totals) ---- */
-.pms-screen {
+/* ---- /presentmember Cinematic LED Wall Experience (Film-Grade Motion, God-Rays, Canvas Embers) ---- */
+.cine-screen {
   position: relative;
   min-block-size: 100dvh;
   block-size: 100dvh;
   overflow: hidden;
-  padding: clamp(0.65rem, 1.5vh, 1.4rem) clamp(1rem, 2.2vw, 2.4rem);
   color: #fffbeb;
   display: grid;
-  transition: background 700ms ease;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: clamp(1rem, 2.6vh, 2.2rem) clamp(1.25rem, 3.2vw, 3.2rem) clamp(0.75rem, 1.8vh, 1.4rem);
+  transition: background 1100ms ease;
   background:
-    radial-gradient(circle at 18% 18%, rgba(251, 191, 36, 0.24) 0%, transparent 45%),
-    radial-gradient(circle at 86% 82%, rgba(220, 38, 38, 0.28) 0%, transparent 48%),
-    linear-gradient(145deg, #3b0407 0%, #6b0b12 48%, #1e080c 100%);
+    radial-gradient(ellipse at 50% 42%, rgba(190, 24, 34, 0.45) 0%, transparent 62%),
+    radial-gradient(ellipse at 50% 0%, rgba(251, 191, 36, 0.25) 0%, transparent 52%),
+    linear-gradient(160deg, #1b0305 0%, #3d050a 48%, #0d0204 100%);
 }
 
-.pms-theme--gold {
+.cine-theme--pray {
   background:
-    radial-gradient(circle at 20% 20%, rgba(253, 224, 71, 0.28) 0%, transparent 46%),
-    radial-gradient(circle at 82% 80%, rgba(180, 83, 9, 0.34) 0%, transparent 50%),
-    linear-gradient(145deg, #2d1204 0%, #5c1a0a 50%, #240c06 100%);
+    radial-gradient(ellipse at 50% 30%, rgba(253, 224, 71, 0.22) 0%, transparent 54%),
+    radial-gradient(ellipse at 50% 100%, rgba(16, 185, 129, 0.24) 0%, transparent 60%),
+    linear-gradient(165deg, #040917 0%, #0d1b38 50%, #041918 100%);
 }
 
-.pms-theme--prayer {
+.cine-theme--invite {
   background:
-    radial-gradient(circle at 50% 15%, rgba(253, 224, 71, 0.22) 0%, transparent 48%),
-    radial-gradient(circle at 84% 84%, rgba(16, 185, 129, 0.26) 0%, transparent 50%),
-    linear-gradient(148deg, #0b132b 0%, #162447 46%, #072a24 100%);
+    radial-gradient(ellipse at 50% 45%, rgba(245, 158, 11, 0.34) 0%, transparent 58%),
+    radial-gradient(ellipse at 18% 85%, rgba(185, 28, 28, 0.36) 0%, transparent 54%),
+    linear-gradient(155deg, #1f0803 0%, #4a1207 48%, #160504 100%);
 }
 
-.pms-theme--emerald {
+.cine-theme--bring {
   background:
-    radial-gradient(circle at 16% 20%, rgba(52, 211, 153, 0.24) 0%, transparent 46%),
-    radial-gradient(circle at 86% 78%, rgba(245, 158, 11, 0.24) 0%, transparent 48%),
-    linear-gradient(145deg, #04251c 0%, #074734 48%, #3c0a0e 100%);
+    radial-gradient(ellipse at 50% 40%, rgba(16, 185, 129, 0.32) 0%, transparent 58%),
+    radial-gradient(ellipse at 80% 15%, rgba(251, 191, 36, 0.24) 0%, transparent 52%),
+    linear-gradient(160deg, #031912 0%, #073d2c 48%, #170609 100%);
 }
 
-.pms-theme--mission {
+.cine-theme--promise {
   background:
-    radial-gradient(circle at 15% 18%, rgba(251, 191, 36, 0.22) 0%, transparent 46%),
-    radial-gradient(circle at 85% 84%, rgba(16, 185, 129, 0.22) 0%, transparent 48%),
-    linear-gradient(145deg, #2e0712 0%, #5b0d19 48%, #0d2b22 100%);
+    radial-gradient(ellipse at 50% 45%, rgba(220, 38, 38, 0.34) 0%, transparent 58%),
+    radial-gradient(ellipse at 50% 0%, rgba(253, 224, 71, 0.28) 0%, transparent 48%),
+    linear-gradient(160deg, #1d0407 0%, #4d0811 46%, #140507 100%);
 }
 
-.pms-theme--finale {
+.cine-theme--mantra {
   background:
-    radial-gradient(circle at 50% 35%, rgba(253, 224, 71, 0.32) 0%, transparent 52%),
-    radial-gradient(circle at 14% 85%, rgba(220, 38, 38, 0.3) 0%, transparent 48%),
-    linear-gradient(145deg, #42060a 0%, #7c1118 44%, #3d1c05 100%);
+    radial-gradient(ellipse at 50% 45%, rgba(245, 158, 11, 0.38) 0%, transparent 58%),
+    radial-gradient(ellipse at 50% 100%, rgba(153, 27, 27, 0.48) 0%, transparent 60%),
+    linear-gradient(160deg, #240507 0%, #5e0b13 46%, #1f0d03 100%);
 }
 
-.pms-atmosphere {
+.cine-backdrop {
   position: fixed;
   inset: 0;
   pointer-events: none;
@@ -20230,718 +20231,521 @@ body:has(.evang-page) {
   overflow: hidden;
 }
 
-.pms-halo {
+/* Slow rotating volumetric golden light rays (Star of Bethlehem cinema aura) */
+.cine-rays {
   position: absolute;
-  inline-size: 46vw;
-  block-size: 46vw;
-  border-radius: 999px;
-  filter: blur(80px);
-  opacity: 0.26;
+  top: 50%;
+  left: 50%;
+  inline-size: 170vmax;
+  block-size: 170vmax;
+  margin-left: -85vmax;
+  margin-top: -85vmax;
+  opacity: 0.2;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(253, 224, 71, 0.36) 0deg 6deg,
+    transparent 6deg 24deg
+  );
+  mask-image: radial-gradient(circle at center, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.2) 45%, transparent 72%);
+  -webkit-mask-image: radial-gradient(circle at center, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.2) 45%, transparent 72%);
+  @media (prefers-reduced-motion: no-preference) {
+    animation: cineRaysSpin 72s linear infinite;
+  }
 }
 
-.pms-halo--left {
-  top: -18vw;
-  left: -12vw;
-  background: #f59e0b;
-}
-
-.pms-halo--right {
-  bottom: -18vw;
-  right: -12vw;
-  background: #10b981;
-}
-
-.pms-star {
+.cine-star-flare {
   position: absolute;
-  color: #fde68a;
+  top: 12%;
+  left: 50%;
+  transform: translateX(-50%);
+  inline-size: min(76vw, 960px);
+  block-size: 2px;
+  background: linear-gradient(90deg, transparent 0%, rgba(254, 240, 138, 0.55) 50%, transparent 100%);
+  filter: blur(1px);
   opacity: 0.55;
   @media (prefers-reduced-motion: no-preference) {
-    animation: pmsTwinkle 4.2s ease-in-out infinite;
+    animation: cineFlarePulse 6s ease-in-out infinite;
   }
 }
 
-.pms-snow {
+.cine-star-flare::after {
+  content: '';
   position: absolute;
-  top: -8%;
-  color: rgba(255, 251, 235, 0.42);
-  @media (prefers-reduced-motion: no-preference) {
-    animation: pmsFall linear infinite;
+  top: -70px;
+  left: 50%;
+  transform: translateX(-50%);
+  inline-size: 2px;
+  block-size: 140px;
+  background: linear-gradient(180deg, transparent 0%, rgba(254, 240, 138, 0.55) 50%, transparent 100%);
+}
+
+.cine-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 48%, rgba(0, 0, 0, 0.62) 100%);
+}
+
+@keyframes cineRaysSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
   }
 }
 
-@keyframes pmsTwinkle {
+@keyframes cineFlarePulse {
   0%, 100% {
-    opacity: 0.25;
-    transform: scale(0.85);
+    opacity: 0.32;
+    transform: translateX(-50%) scaleX(0.88);
   }
   50% {
-    opacity: 0.9;
-    transform: scale(1.18);
+    opacity: 0.78;
+    transform: translateX(-50%) scaleX(1.08);
   }
 }
 
-@keyframes pmsFall {
-  0% {
-    transform: translate3d(0, -10vh, 0);
-    opacity: 0;
-  }
-  12% {
-    opacity: 0.48;
-  }
-  88% {
-    opacity: 0.48;
-  }
-  100% {
-    transform: translate3d(18px, 112vh, 0);
-    opacity: 0;
-  }
-}
-
-.pms-shell {
-  position: relative;
+.cine-canvas {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
   z-index: 2;
-  inline-size: 100%;
-  max-inline-size: 1760px;
-  margin-inline: auto;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: clamp(0.55rem, 1.2vh, 1.15rem);
-  min-block-size: 0;
 }
 
-.pms-topbar {
+.cine-frame {
+  position: fixed;
+  inset: clamp(0.6rem, 1.5vh, 1.25rem);
+  border-radius: 1.25rem;
+  border: 1px solid rgba(253, 224, 71, 0.18);
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* Minimal Corner Cinema HUD */
+.cine-hud {
+  position: relative;
+  z-index: 5;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  padding: clamp(0.45rem, 1vh, 0.7rem) 1.05rem;
-  border-radius: 1.05rem;
-  background: rgba(12, 5, 8, 0.46);
-  border: 1.5px solid rgba(253, 224, 71, 0.36);
-  backdrop-filter: blur(12px);
+  gap: 1rem;
+  padding-inline: 0.35rem;
 }
 
-.pms-brand {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-}
-
-.pms-logo-ring {
-  inline-size: 48px;
-  block-size: 48px;
-  border-radius: 999px;
-  background: rgba(127, 14, 19, 0.8);
-  border: 1.5px solid rgba(253, 224, 71, 0.72);
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-}
-
-.pms-brand__eyebrow {
-  display: block;
-  font-size: 0.72rem;
-  font-weight: 900;
-  letter-spacing: 0.16em;
-  color: #fde68a;
-}
-
-.pms-brand__title {
-  display: block;
-  margin-top: 0.1rem;
-  font-size: clamp(0.92rem, 1.35vw, 1.18rem);
-  font-weight: 800;
-  color: #ffffff;
-}
-
-.pms-mini-cd {
+.cine-watermark {
   display: inline-flex;
   align-items: center;
-  gap: 0.7rem;
+  gap: 0.65rem;
+  opacity: 0.85;
+}
+
+.cine-watermark__logo {
+  border-radius: 999px;
+  border: 1px solid rgba(253, 224, 71, 0.55);
+  background: rgba(127, 14, 19, 0.65);
+  padding: 3px;
+}
+
+.cine-watermark span {
+  font-size: clamp(0.72rem, 1vw, 0.88rem);
+  font-weight: 900;
+  letter-spacing: 0.24em;
+  color: rgba(254, 243, 199, 0.86);
+}
+
+.cine-corner-cd {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
   padding: 0.36rem 0.95rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.09);
-  border: 1px solid rgba(253, 224, 71, 0.45);
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(253, 224, 71, 0.32);
+  backdrop-filter: blur(10px);
 }
 
-.pms-mini-cd__tag {
-  font-size: 0.66rem;
-  font-weight: 900;
+.cine-corner-cd__dot {
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 999px;
+  background: #fde047;
+  box-shadow: 0 0 10px #fde047;
+}
+
+.cine-corner-cd strong {
+  font-size: clamp(0.76rem, 1.05vw, 0.96rem);
+  font-weight: 800;
   letter-spacing: 0.14em;
   color: #fde68a;
-}
-
-.pms-mini-cd__grid {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.34rem;
-}
-
-.pms-mini-cd__grid > i {
-  font-style: normal;
-  font-weight: 900;
-  color: rgba(253, 224, 71, 0.7);
-  margin-top: -0.55rem;
-}
-
-.pms-mini-cd__unit {
-  display: grid;
-  justify-items: center;
-  min-inline-size: 2.15rem;
-}
-
-.pms-mini-cd__unit strong {
-  font-size: clamp(1.05rem, 1.6vw, 1.4rem);
-  font-weight: 900;
-  line-height: 1;
-  color: #ffffff;
   font-variant-numeric: tabular-nums;
 }
 
-.pms-mini-cd__unit span {
-  font-size: 0.56rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  color: #fde68a;
-}
-
-.pms-mini-cd__live {
-  font-size: 0.95rem;
-  color: #fde68a;
-}
-
-.pms-stage {
+/* Theatrical Center Stage */
+.cine-stage {
+  position: relative;
+  z-index: 5;
   display: grid;
   place-items: center;
   min-block-size: 0;
-  overflow: hidden;
-  padding: clamp(0.2rem, 0.8vh, 0.75rem) 0;
 }
 
-.pms-slide {
+.cine-scene {
   inline-size: 100%;
   max-inline-size: 1500px;
   display: grid;
   justify-items: center;
   text-align: center;
-  gap: clamp(0.55rem, 1.5vh, 1.35rem);
+  gap: clamp(0.85rem, 2.2vh, 1.85rem);
   @media (prefers-reduced-motion: no-preference) {
-    animation: pmsSlideEnter 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: cineKenBurns 8.5s ease-out both;
   }
 }
 
-@keyframes pmsSlideEnter {
+@keyframes cineKenBurns {
+  from {
+    transform: scale(1.035);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.cine-anim-1,
+.cine-anim-2,
+.cine-anim-3,
+.cine-anim-4,
+.cine-anim-5 {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: cineReveal 780ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+.cine-anim-1 { animation-delay: 80ms; }
+.cine-anim-2 { animation-delay: 220ms; }
+.cine-anim-3 { animation-delay: 420ms; }
+.cine-anim-4 { animation-delay: 620ms; }
+.cine-anim-5 { animation-delay: 820ms; }
+
+@keyframes cineReveal {
   from {
     opacity: 0;
-    transform: translate3d(0, 18px, 0) scale(0.985);
+    transform: translate3d(0, 26px, 0);
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
 }
 
-.pms-pill-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.42rem 1.25rem;
-  border-radius: 999px;
-  background: rgba(253, 224, 71, 0.16);
-  border: 1.5px solid rgba(253, 224, 71, 0.62);
-  color: #fde68a;
-  font-size: clamp(0.76rem, 1.1vw, 0.96rem);
-  font-weight: 900;
-  letter-spacing: 0.14em;
+.cine-eyebrow {
+  font-size: clamp(0.76rem, min(1.15vw, 1.9vh), 1.06rem);
+  font-weight: 800;
+  letter-spacing: 0.34em;
+  color: rgba(253, 230, 138, 0.88);
   text-transform: uppercase;
 }
 
-.pms-pill-badge--prayer {
-  background: rgba(110, 231, 183, 0.16);
-  border-color: rgba(110, 231, 183, 0.65);
-  color: #a7f3d0;
+/* Shimmering 24k Gold Foil Text */
+.cine-headline--gold {
+  background: linear-gradient(
+    115deg,
+    #fef9c3 0%,
+    #f59e0b 26%,
+    #ffffff 48%,
+    #fde047 68%,
+    #d97706 100%
+  );
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 12px 34px rgba(0, 0, 0, 0.48));
+  @media (prefers-reduced-motion: no-preference) {
+    animation: cineGoldShimmer 6s ease-in-out infinite;
+  }
 }
 
-.pms-display-title {
+@keyframes cineGoldShimmer {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+.cine-headline {
   margin: 0;
-  max-inline-size: 28ch;
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: clamp(1.8rem, min(3.7vw, 5.8vh), 4.1rem);
+  font-size: clamp(2.6rem, min(6.6vw, 10.5vh), 6.8rem);
   font-weight: 800;
-  line-height: 1.1;
+  letter-spacing: 0.06em;
+  line-height: 1.02;
+}
+
+/* Giant Movie-Poster Single Word (PRAY. / INVITE. / BRING ALONG.) */
+.cine-titan {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(3.6rem, min(11vw, 17.5vh), 11.2rem);
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  line-height: 0.96;
+}
+
+.cine-divider {
+  inline-size: clamp(90px, 14vw, 200px);
+  block-size: 2px;
+  background: linear-gradient(90deg, transparent 0%, #fde047 50%, transparent 100%);
+  box-shadow: 0 0 18px rgba(253, 224, 71, 0.65);
+}
+
+.cine-sub {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.35rem, min(2.8vw, 4.4vh), 2.85rem);
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  color: rgba(255, 251, 235, 0.95);
+  text-shadow: 0 6px 26px rgba(0, 0, 0, 0.45);
+}
+
+.cine-tamil {
+  margin: -0.25rem 0 0;
+  font-size: clamp(0.95rem, min(1.5vw, 2.5vh), 1.55rem);
+  font-weight: 600;
+  color: rgba(254, 243, 199, 0.78);
+  letter-spacing: 0.02em;
+}
+
+/* Scene 1 Luminous Minimal Countdown */
+.cine-clock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.6rem, 1.8vw, 1.8rem);
+  padding: clamp(0.85rem, 2.2vh, 1.8rem) clamp(1.4rem, 3.6vw, 3.4rem);
+  border-radius: 1.6rem;
+  background: rgba(12, 3, 5, 0.42);
+  border: 1.5px solid rgba(253, 224, 71, 0.42);
+  box-shadow:
+    0 28px 70px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(14px);
+}
+
+.cine-clock__unit {
+  min-inline-size: clamp(68px, min(9.5vw, 15vh), 155px);
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+}
+
+.cine-clock__unit strong {
+  font-size: clamp(2.5rem, min(6.2vw, 10vh), 6.2rem);
+  font-weight: 900;
+  line-height: 0.92;
   color: #ffffff;
-  text-shadow: 0 8px 30px rgba(0, 0, 0, 0.42);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 28px rgba(253, 224, 71, 0.35);
 }
 
-.pms-display-title--xl {
-  font-size: clamp(2.1rem, min(4.5vw, 6.8vh), 4.85rem);
-  max-inline-size: 22ch;
+.cine-clock__unit--glow strong {
+  color: #fde047;
+  text-shadow: 0 0 34px rgba(253, 224, 71, 0.65);
 }
 
-.pms-gold-text {
-  background: linear-gradient(135deg, #fef08a 0%, #f59e0b 55%, #fde68a 100%);
+.cine-clock__unit span {
+  font-size: clamp(0.65rem, 0.95vw, 0.88rem);
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  color: rgba(253, 230, 138, 0.85);
+}
+
+.cine-clock__sep {
+  font-size: clamp(1.8rem, min(4.2vw, 6.8vh), 4.2rem);
+  font-weight: 300;
+  color: rgba(253, 224, 71, 0.55);
+  margin-top: -1rem;
+}
+
+.cine-clock__live {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.8rem, 4vw, 3.8rem);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #fde047;
+}
+
+.cine-venue {
+  font-size: clamp(0.76rem, min(1.1vw, 1.85vh), 1.04rem);
+  font-weight: 800;
+  letter-spacing: 0.28em;
+  color: rgba(255, 251, 235, 0.78);
+}
+
+/* Scene 5 Dramatic Scripture */
+.cine-quote {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-size: clamp(2.6rem, min(6.4vw, 10.5vh), 6.6rem);
+  font-weight: 700;
+  line-height: 1.08;
+  color: #ffffff;
+  text-shadow: 0 12px 38px rgba(0, 0, 0, 0.45);
+}
+
+.cine-marquee-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.5rem, 1.2vw, 1.1rem);
+  font-size: clamp(0.84rem, min(1.3vw, 2.2vh), 1.28rem);
+  font-weight: 900;
+  letter-spacing: 0.2em;
+  color: #fde68a;
+}
+
+.cine-marquee-tags i {
+  font-style: normal;
+  opacity: 0.65;
+}
+
+/* Scene 6 Staggered 4-Beat Mantra Finale */
+.cine-crest {
+  inline-size: clamp(72px, 10vh, 104px);
+  block-size: clamp(72px, 10vh, 104px);
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle, rgba(180, 20, 28, 0.9) 0%, rgba(74, 7, 10, 0.85) 100%);
+  border: 2px solid rgba(253, 224, 71, 0.85);
+  box-shadow: 0 0 48px rgba(253, 224, 71, 0.45);
+}
+
+.cine-mantra {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: clamp(1rem, 2.8vw, 2.8rem);
+  row-gap: clamp(0.25rem, 1vh, 0.7rem);
+  max-inline-size: 1320px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(2.5rem, min(6vw, 10vh), 6.2rem);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.04;
+}
+
+.cine-mantra__word {
+  color: #ffffff;
+  text-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+.cine-mantra__word--gold {
+  background: linear-gradient(135deg, #fef9c3 0%, #f59e0b 55%, #fde68a 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
-.pms-tamil-lead {
-  margin: -0.25rem 0 0;
-  max-inline-size: 62ch;
-  font-size: clamp(0.92rem, min(1.4vw, 2.2vh), 1.42rem);
-  font-weight: 700;
-  color: #fef3c7;
-  line-height: 1.35;
-}
-
-/* Slide 1 Giant Cinema Countdown */
-.pms-big-cd {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(0.45rem, 1.2vw, 1.2rem);
-  margin-top: 0.15rem;
-}
-
-.pms-big-cd__box {
-  min-inline-size: clamp(86px, min(11vw, 17vh), 178px);
-  padding: clamp(0.7rem, 1.8vh, 1.45rem) clamp(0.75rem, 1.5vw, 1.35rem);
-  border-radius: 1.3rem;
-  background: linear-gradient(165deg, rgba(255, 255, 255, 0.14) 0%, rgba(15, 5, 8, 0.52) 100%);
-  border: 2px solid rgba(253, 224, 71, 0.52);
-  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.38);
-  display: grid;
-  justify-items: center;
-  gap: 0.22rem;
-  backdrop-filter: blur(12px);
-}
-
-.pms-big-cd__box--sec {
-  border-color: #fde047;
-  background: linear-gradient(165deg, rgba(245, 158, 11, 0.34) 0%, rgba(127, 14, 19, 0.64) 100%);
-}
-
-.pms-big-cd__box strong {
-  font-size: clamp(2.2rem, min(5.2vw, 8.2vh), 5.1rem);
-  font-weight: 900;
-  line-height: 0.95;
-  color: #ffffff;
-  font-variant-numeric: tabular-nums;
-  text-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
-}
-
-.pms-big-cd__box span {
-  font-size: clamp(0.68rem, 1vw, 0.92rem);
-  font-weight: 900;
-  letter-spacing: 0.16em;
-  color: #fde68a;
-}
-
-.pms-big-cd__colon {
-  font-size: clamp(2rem, 4.5vw, 4rem);
-  font-weight: 900;
-  color: rgba(253, 224, 71, 0.72);
-  margin-top: -1.1rem;
-}
-
-.pms-big-cd__celebrate {
-  padding: 1.25rem 2.2rem;
-  border-radius: 1.4rem;
-  background: linear-gradient(135deg, #fde68a 0%, #f59e0b 100%);
-  color: #450a0a;
-  font-size: clamp(1.4rem, 2.8vw, 2.5rem);
-  font-weight: 900;
-}
-
-.pms-event-ribbon {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  padding: 0.7rem 1.5rem;
-  border-radius: 999px;
-  background: rgba(12, 5, 8, 0.5);
-  border: 1px solid rgba(254, 243, 199, 0.32);
-  font-size: clamp(0.9rem, 1.35vw, 1.2rem);
-  font-weight: 800;
-  color: #fffbeb;
-}
-
-/* 3-Card & 4-Card Showcase Grids */
-.pms-cards-3 {
-  inline-size: 100%;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(0.85rem, 1.6vw, 1.45rem);
-  margin-top: 0.25rem;
-}
-
-.pms-card {
-  padding: clamp(0.9rem, min(1.8vw, 2.4vh), 1.7rem);
-  border-radius: 1.3rem;
-  background: rgba(15, 7, 10, 0.5);
-  border: 1.5px solid rgba(253, 224, 71, 0.34);
-  backdrop-filter: blur(12px);
-  display: grid;
-  gap: clamp(0.35rem, 0.9vh, 0.55rem);
-  text-align: left;
-  align-content: start;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
-}
-
-.pms-card--highlight {
-  background: linear-gradient(155deg, rgba(180, 83, 9, 0.42) 0%, rgba(88, 12, 16, 0.58) 100%);
-  border-color: rgba(253, 224, 71, 0.72);
-}
-
-.pms-card--prayer {
-  background: rgba(10, 22, 46, 0.58);
-  border-color: rgba(110, 231, 183, 0.42);
-}
-
-.pms-card__icon {
-  font-size: clamp(1.5rem, min(2.6vw, 3.8vh), 2.5rem);
-  line-height: 1;
-}
-
-.pms-card h2 {
-  margin: 0;
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: clamp(1.05rem, min(1.65vw, 2.5vh), 1.58rem);
-  color: #fde68a;
-  line-height: 1.18;
-}
-
-.pms-card p {
-  margin: 0;
-  font-size: clamp(0.86rem, min(1.18vw, 1.85vh), 1.12rem);
-  color: rgba(255, 251, 235, 0.94);
-  line-height: 1.4;
-}
-
-.pms-card__ta {
-  margin-top: auto;
-  padding-top: 0.4rem;
-  border-top: 1px dashed rgba(253, 224, 71, 0.28);
-  font-size: clamp(0.74rem, min(0.95vw, 1.45vh), 0.9rem);
-  font-weight: 700;
-  color: #fde68a;
-  line-height: 1.32;
-}
-
-.pms-verse-bar {
-  margin: 0.2rem 0 0;
-  padding: 0.75rem 1.6rem;
-  border-radius: 999px;
-  background: rgba(110, 231, 183, 0.14);
-  border: 1px solid rgba(110, 231, 183, 0.45);
-  font-family: Georgia, 'Times New Roman', serif;
-  font-style: italic;
-  font-size: clamp(0.95rem, 1.4vw, 1.28rem);
-  color: #ecfdf5;
-}
-
-.pms-verse-bar cite {
-  font-style: normal;
-  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-  font-weight: 900;
-  color: #fde68a;
-  margin-left: 0.65rem;
-}
-
-.pms-cards-4 {
-  inline-size: 100%;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: clamp(0.75rem, 1.4vw, 1.25rem);
-  margin-top: 0.25rem;
-}
-
-.pms-feature-tile {
-  padding: clamp(1.1rem, 2vw, 1.7rem) clamp(0.9rem, 1.4vw, 1.25rem);
-  border-radius: 1.35rem;
-  background: rgba(8, 28, 22, 0.58);
-  border: 1.5px solid rgba(110, 231, 183, 0.36);
-  display: grid;
-  justify-items: center;
-  gap: 0.5rem;
-  text-align: center;
-  backdrop-filter: blur(10px);
-}
-
-.pms-feature-tile--gold {
-  background: linear-gradient(155deg, rgba(180, 83, 9, 0.46) 0%, rgba(127, 14, 19, 0.55) 100%);
-  border-color: rgba(253, 224, 71, 0.72);
-}
-
-.pms-feature-tile__icon {
-  font-size: clamp(2.1rem, 3.4vw, 3rem);
-  line-height: 1;
-}
-
-.pms-feature-tile h2 {
-  margin: 0;
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: clamp(1.1rem, 1.65vw, 1.5rem);
-  color: #fde68a;
-}
-
-.pms-feature-tile p {
-  margin: 0;
-  font-size: clamp(0.86rem, 1.18vw, 1.06rem);
-  color: rgba(255, 251, 235, 0.92);
-  line-height: 1.4;
-}
-
-.pms-free-banner {
-  padding: 0.72rem 1.8rem;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #fde68a 0%, #f59e0b 100%);
-  color: #450a0a;
-  font-size: clamp(0.88rem, 1.35vw, 1.18rem);
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  box-shadow: 0 12px 32px rgba(245, 158, 11, 0.32);
-}
-
-/* Slide 5 Final Week Mission Timeline */
-.pms-timeline {
-  inline-size: 100%;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(0.85rem, 1.6vw, 1.45rem);
-  margin-top: 0.3rem;
-}
-
-.pms-step-card {
-  padding: clamp(1.15rem, 2.2vw, 1.85rem);
-  border-radius: 1.4rem;
-  background: rgba(15, 7, 10, 0.54);
-  border: 1.5px solid rgba(253, 224, 71, 0.4);
-  display: grid;
-  gap: 0.65rem;
-  text-align: left;
-  align-content: start;
-}
-
-.pms-step-card--mid {
-  border-color: rgba(110, 231, 183, 0.56);
-  background: rgba(6, 40, 32, 0.56);
-}
-
-.pms-step-card--final {
-  border-color: #fde047;
-  background: linear-gradient(155deg, rgba(180, 83, 9, 0.45) 0%, rgba(127, 14, 19, 0.62) 100%);
-}
-
-.pms-step-card__day {
-  display: inline-block;
-  justify-self: start;
-  padding: 0.28rem 0.85rem;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #fde68a 0%, #f59e0b 100%);
-  color: #450a0a;
-  font-size: clamp(0.72rem, 0.98vw, 0.86rem);
-  font-weight: 900;
-  letter-spacing: 0.1em;
-}
-
-.pms-step-card h2 {
-  margin: 0;
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: clamp(1.2rem, 1.85vw, 1.65rem);
-  color: #ffffff;
-}
-
-.pms-step-card p {
-  margin: 0;
-  font-size: clamp(0.92rem, 1.3vw, 1.15rem);
-  color: rgba(255, 251, 235, 0.94);
-  line-height: 1.46;
-}
-
-/* Slide 6 Scripture Finale */
-.pms-scripture-hero {
-  max-inline-size: 1120px;
-  padding: clamp(1.3rem, 2.8vw, 2.3rem) clamp(1.5rem, 3.2vw, 3rem);
-  border-radius: 1.75rem;
-  background: rgba(15, 5, 8, 0.48);
-  border: 2px solid rgba(253, 224, 71, 0.65);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.36);
-  backdrop-filter: blur(14px);
-}
-
-.pms-scripture-hero p {
-  margin: 0;
-  font-family: Georgia, 'Times New Roman', serif;
-  font-style: italic;
-  font-size: clamp(1.35rem, 2.65vw, 2.45rem);
-  line-height: 1.32;
-  color: #ffffff;
-}
-
-.pms-scripture-hero p span {
-  color: #fde68a;
-  font-weight: 800;
-}
-
-.pms-scripture-hero cite {
-  display: block;
-  margin-top: 0.85rem;
-  font-style: normal;
-  font-size: clamp(0.92rem, 1.35vw, 1.2rem);
-  font-weight: 900;
-  letter-spacing: 0.18em;
-  color: #fde68a;
-}
-
-.pms-finale-pillars {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.7rem;
-}
-
-.pms-finale-pillars span {
-  padding: 0.55rem 1.25rem;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.11);
-  border: 1.5px solid rgba(253, 224, 71, 0.48);
-  font-size: clamp(0.84rem, 1.2vw, 1.05rem);
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  color: #fffbeb;
-}
-
-/* Bottom Progress Bar & Subtle TV Controls */
-.pms-footer {
+/* Ultra-Minimal Bottom Hairline Progress + Auto-Hiding Ghost Controls */
+.cine-footer {
   position: relative;
-  z-index: 4;
+  z-index: 6;
   display: grid;
-  gap: 0.45rem;
+  gap: 0.55rem;
 }
 
-.pms-progress-track {
-  inline-size: 100%;
-  block-size: 4px;
+.cine-dock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  opacity: 0.24;
+  transition: opacity 320ms ease;
+}
+
+.cine-footer.is-visible .cine-dock,
+.cine-footer:hover .cine-dock,
+.cine-footer:focus-within .cine-dock {
+  opacity: 1;
+}
+
+.cine-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.cine-dot {
+  inline-size: 8px;
+  block-size: 8px;
+  padding: 0;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
+  border: none;
+  background: rgba(254, 243, 199, 0.36);
+  cursor: pointer;
+  transition: inline-size 260ms ease, background 260ms ease, box-shadow 260ms ease;
+}
+
+.cine-dot.is-active {
+  inline-size: 28px;
+  background: #fde047;
+  box-shadow: 0 0 12px rgba(253, 224, 71, 0.8);
+}
+
+.cine-ghost-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.cine-ghost-btn {
+  padding: 0.28rem 0.72rem;
+  border-radius: 999px;
+  border: 1px solid rgba(254, 243, 199, 0.25);
+  background: rgba(0, 0, 0, 0.36);
+  color: #fef3c7;
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+
+.cine-progress {
+  inline-size: 100%;
+  block-size: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
   overflow: hidden;
 }
 
-.pms-progress-fill {
+.cine-progress__fill {
   block-size: 100%;
   inline-size: 100%;
   transform-origin: left center;
-  background: linear-gradient(90deg, #fde68a 0%, #f59e0b 60%, #6ee7b7 100%);
+  background: linear-gradient(90deg, rgba(253, 224, 71, 0.5) 0%, #fde047 65%, #ffffff 100%);
+  box-shadow: 0 0 12px rgba(253, 224, 71, 0.75);
   @media (prefers-reduced-motion: no-preference) {
-    animation: pmsProgressGrow linear forwards;
+    animation: cineBarGrow linear forwards;
   }
 }
 
-.pms-progress-fill.is-paused {
+.cine-progress__fill.is-paused {
   animation-play-state: paused;
 }
 
-@keyframes pmsProgressGrow {
+@keyframes cineBarGrow {
   from {
     transform: scaleX(0);
   }
   to {
     transform: scaleX(1);
-  }
-}
-
-.pms-controls {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.pms-dots {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 0.28rem;
-  overflow: hidden;
-}
-
-.pms-dot {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.26rem 0.6rem;
-  border-radius: 999px;
-  border: 1px solid rgba(254, 243, 199, 0.24);
-  background: rgba(12, 5, 8, 0.44);
-  color: rgba(254, 243, 199, 0.78);
-  font-size: 0.7rem;
-  font-weight: 800;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 180ms ease, color 180ms ease, border-color 180ms ease;
-}
-
-.pms-dot.is-active {
-  background: linear-gradient(135deg, #fde68a 0%, #f59e0b 100%);
-  border-color: #fde68a;
-  color: #450a0a;
-}
-
-.pms-dot__num {
-  inline-size: 1.2rem;
-  block-size: 1.2rem;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.18);
-  display: grid;
-  place-items: center;
-  font-size: 0.68rem;
-  font-weight: 900;
-}
-
-.pms-nav-btns {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.32rem;
-  flex-shrink: 0;
-}
-
-.pms-ctrl-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.28rem 0.68rem;
-  border-radius: 999px;
-  border: 1px solid rgba(254, 243, 199, 0.28);
-  background: rgba(12, 5, 8, 0.46);
-  color: #fef3c7;
-  font-size: 0.72rem;
-  font-weight: 800;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.pms-ctrl-btn--primary {
-  background: rgba(253, 224, 71, 0.2);
-  border-color: rgba(253, 224, 71, 0.62);
-  color: #fde68a;
-}
-
-@media (max-width: 1024px) {
-  .pms-screen {
-    block-size: auto;
-    overflow: auto;
-  }
-  .pms-cards-3,
-  .pms-cards-4,
-  .pms-timeline {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .pms-dot__label {
-    display: none;
   }
 }
 
