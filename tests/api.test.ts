@@ -3818,6 +3818,52 @@ describe('Christmas Pocket Arcade API & Security', () => {
       .patch(`/api/team/followup-record/register/${rider1.recordId}`)
       .send({ transportPickupTime: '7:00 PM' })
       .expect(403);
+
+    // Singapore records NEVER leak to Roshan, Paulina, Jesse, or regular 'member' users
+    await request(app)
+      .post('/api/public/guest-signup')
+      .send({
+        guestName: 'Secret SG Guest',
+        guestPhone: '9888 7766',
+        countryCode: '65',
+        campus: 'sg',
+        seats: 2,
+        clientRequestId: 'sg-no-leak-1',
+      })
+      .expect(201);
+
+    const roshanCheck = await roshanAgent.get('/api/team/admin-overview').expect(200);
+    expect(
+      roshanCheck.body.records.some((r: { campus: string }) => r.campus === 'sg')
+    ).toBe(false);
+    const roshanVcfCheck = await roshanAgent.get('/api/team/admin-export.vcf').expect(200);
+    expect(roshanVcfCheck.text).not.toContain('Secret SG Guest');
+    expect(roshanVcfCheck.text).toContain('FN:Transport Rider One - G\r\n');
+
+    // Unassigned non-transport JB guest is NOT visible to Roshan or Paulina before assignment!
+    await request(app)
+      .post('/api/public/guest-signup')
+      .send({
+        guestName: 'Unassigned Regular Guest',
+        guestPhone: '012-777 6655',
+        seats: 2,
+        needsTransport: false,
+        clientRequestId: 'unassigned-jb-1',
+      })
+      .expect(201);
+
+    const roshanAfterUnassigned = await roshanAgent.get('/api/team/admin-overview').expect(200);
+    expect(
+      roshanAfterUnassigned.body.records.some(
+        (r: { soulName: string }) => r.soulName === 'Unassigned Regular Guest'
+      )
+    ).toBe(false);
+    const paulinaAfterUnassigned = await paulinaAgent.get('/api/team/admin-overview').expect(200);
+    expect(
+      paulinaAfterUnassigned.body.records.some(
+        (r: { soulName: string }) => r.soulName === 'Unassigned Regular Guest'
+      )
+    ).toBe(false);
   });
 });
 

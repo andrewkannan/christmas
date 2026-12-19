@@ -3020,7 +3020,8 @@ export class ArcadeDatabase {
 
   /**
    * Idempotently ensures the 3 configured Follow-Up Team accounts (Roshan, Paulina, Jesse)
-   * exist with salted scrypt hashes. Never overwrites existing accounts or admin-edited passcodes.
+   * exist with role='followup' and their configured passcodes (RS2612, PL2612, JS2612).
+   * If a legacy 'member' row with the same name already exists in Postgres, upgrades it to 'followup'.
    */
   ensureDefaultFollowupAccounts(): PersistedTeamUserRow[] {
     const defaults: ReadonlyArray<{ name: string; passcode: string }> = [
@@ -3028,18 +3029,11 @@ export class ArcadeDatabase {
       { name: 'Paulina', passcode: process.env.FOLLOWUP_PIN_PAULINA || 'PL2612' },
       { name: 'Jesse', passcode: process.env.FOLLOWUP_PIN_JESSE || 'JS2612' },
     ];
-    const inserted: PersistedTeamUserRow[] = [];
+    const touched: PersistedTeamUserRow[] = [];
     const nowIso = new Date(this.now()).toISOString();
 
     for (const def of defaults) {
       const digest = computePasscodeDigest(def.passcode);
-      const exists = this.db
-        .prepare(
-          'SELECT id FROM team_users WHERE LOWER(name) = LOWER(?) OR passcode_digest = ? LIMIT 1'
-        )
-        .get(def.name, digest) as { id: number } | undefined;
-      if (exists) continue;
-
       const hash =
         DEFAULT_FOLLOWUP_HASH_CACHE.get(digest) ??
         (() => {
@@ -3047,6 +3041,50 @@ export class ArcadeDatabase {
           DEFAULT_FOLLOWUP_HASH_CACHE.set(digest, computed);
           return computed;
         })();
+
+      const existingByDigest = this.db
+        .prepare('SELECT * FROM team_users WHERE passcode_digest = ? LIMIT 1')
+        .get(digest) as unknown as PersistedTeamUserRow | undefined;
+
+      if (existingByDigest) {
+        if (
+          existingByDigest.role !== 'followup' ||
+          !existingByDigest.active ||
+          existingByDigest.name.trim().toLowerCase() !== def.name.toLowerCase()
+        ) {
+          this.db
+            .prepare("UPDATE team_users SET name = ?, role = 'followup', active = 1 WHERE id = ?")
+            .run(def.name, existingByDigest.id);
+          const updated = this.db
+            .prepare('SELECT * FROM team_users WHERE id = ?')
+            .get(existingByDigest.id) as unknown as PersistedTeamUserRow | undefined;
+          if (updated) touched.push(updated);
+        }
+        continue;
+      }
+
+      const existingByName = this.db
+        .prepare('SELECT * FROM team_users WHERE LOWER(TRIM(name)) = LOWER(?) LIMIT 1')
+        .get(def.name) as unknown as PersistedTeamUserRow | undefined;
+
+      if (existingByName) {
+        // Legacy account with same name (e.g. role='member') -> upgrade to followup + configured passcode
+        if (existingByName.role !== 'followup') {
+          this.db
+            .prepare(
+              `UPDATE team_users
+               SET name = ?, role = 'followup', passcode_digest = ?, passcode_hash = ?, active = 1
+               WHERE id = ?`
+            )
+            .run(def.name, digest, hash, existingByName.id);
+          const updated = this.db
+            .prepare('SELECT * FROM team_users WHERE id = ?')
+            .get(existingByName.id) as unknown as PersistedTeamUserRow | undefined;
+          if (updated) touched.push(updated);
+        }
+        continue;
+      }
+
       const info = this.db
         .prepare(
           `INSERT INTO team_users (name, role, passcode_digest, passcode_hash, active, created_at, last_login_at)
@@ -3057,10 +3095,10 @@ export class ArcadeDatabase {
         .prepare('SELECT * FROM team_users WHERE id = ?')
         .get(Number(info.lastInsertRowid)) as unknown as PersistedTeamUserRow | undefined;
       if (row) {
-        inserted.push(row);
+        touched.push(row);
       }
     }
-    return inserted;
+    return touched;
   }
 
   listFollowupTeam(): FollowupAssigneeOption[] {
@@ -6320,20 +6358,26 @@ export class ArcadeDatabase {
 
     unified.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-    // Strictly isolate records when caller is scoped to Singapore only or a specific follow-up worker.
-    // Roshan (Transport Coordinator) automatically sees all JB transport-needed guests + his assigned list.
+    // Strictly isolate records:
+    // - Follow-up workers ONLY see JB guests assigned to them (+ JB needsTransport for Roshan). Zero Singapore data!
+    // - Regular 'member' users NEVER see Singapore data (Singapore is strictly Admin & sg_admin only).
+    // - sg_admin ONLY sees Singapore records.
     const isRoshanCoordinator = this.isTransportCoordinator(actor);
+    const canSeeSingapore = !actor || actor.role === 'admin' || actor.role === 'sg_admin';
     const scopedRecords = isFollowupWorker
       ? unified.filter(
           (r) =>
-            (actor?.id !== null &&
+            r.campus === 'jb' &&
+            ((actor?.id !== null &&
               actor?.id !== undefined &&
               r.assignedToMemberId === actor.id) ||
-            (isRoshanCoordinator && r.campus === 'jb' && Boolean(r.needsTransport))
+              (isRoshanCoordinator && Boolean(r.needsTransport)))
         )
       : campusScope === 'sg'
         ? unified.filter((r) => r.campus === 'sg')
-        : unified;
+        : canSeeSingapore
+          ? unified
+          : unified.filter((r) => r.campus !== 'sg');
     const effectiveMergedArcadeLeadsCount = isFollowupWorker
       ? 0
       : campusScope === 'sg'

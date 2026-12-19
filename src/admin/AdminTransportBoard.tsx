@@ -5,12 +5,15 @@ import type {
   TransportArrangementStatus,
 } from '../types.ts';
 import { patchFollowupRecord, recordFollowupAction } from '../lib/api.ts';
-import { CheckCircleIcon, CopyIcon, WhatsAppIcon } from '../components/Icons.tsx';
+import { CheckCircleIcon, CopyIcon, DownloadIcon, WhatsAppIcon } from '../components/Icons.tsx';
 
 interface AdminTransportBoardProps {
   records: ReadonlyArray<AdminUnifiedRecord>;
   actorName: string;
   onUpdated: () => Promise<void>;
+  onExportContacts?: () => void;
+  exportContactsCount?: number;
+  exportBusy?: boolean;
 }
 
 interface TransportDraft {
@@ -88,6 +91,9 @@ export function AdminTransportBoard({
   records,
   actorName,
   onUpdated,
+  onExportContacts,
+  exportContactsCount,
+  exportBusy,
 }: AdminTransportBoardProps) {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -358,14 +364,31 @@ export function AdminTransportBoard({
           </p>
         </div>
 
-        <button
-          type="button"
-          className="btn btn--primary btn--sm"
-          onClick={() => void handleCopyDispatchSheet()}
-        >
-          <CopyIcon size={14} />
-          <span>Copy Driver Dispatch Sheet</span>
-        </button>
+        <div className="adm-fu-monitor__actions">
+          {onExportContacts && (
+            <button
+              type="button"
+              className="btn btn--subtle btn--sm"
+              disabled={exportBusy}
+              onClick={onExportContacts}
+            >
+              <DownloadIcon size={14} />
+              <span>
+                {exportBusy
+                  ? 'Exporting…'
+                  : `Download My Contacts (${exportContactsCount ?? counts.totalCount})`}
+              </span>
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn btn--primary btn--sm"
+            onClick={() => void handleCopyDispatchSheet()}
+          >
+            <CopyIcon size={14} />
+            <span>Copy Driver Dispatch Sheet</span>
+          </button>
+        </div>
       </div>
 
       {/* Transport Progress Summary Pills */}

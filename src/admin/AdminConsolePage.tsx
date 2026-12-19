@@ -371,6 +371,7 @@ export function AdminConsolePage({
   const isAdminUser = currentUser?.role === 'admin';
   const isSgAdmin = currentUser?.role === 'sg_admin';
   const isFollowupUser = currentUser?.role === 'followup';
+  const canSeeSingapore = isAdminUser || isSgAdmin;
   const isTransportCoordinator =
     isFollowupUser && (currentUser?.name || '').trim().toLowerCase() === 'roshan';
   const [roshanTab, setRoshanTab] = useState<'transport' | 'followup'>('transport');
@@ -385,7 +386,7 @@ export function AdminConsolePage({
         : activeTab;
   const effectiveCampusFilter: CampusFilter = isSgAdmin
     ? 'sg'
-    : isFollowupUser
+    : !canSeeSingapore
       ? 'jb'
       : campusFilter;
   const [showAutofillPanel, setShowAutofillPanel] = useState(false);
@@ -2241,63 +2242,133 @@ export function AdminConsolePage({
                 <a href="/poster" target="_blank" rel="noopener noreferrer">/poster</a>
               </>
             )}
-            <a href="/sgregister" target="_blank" rel="noopener noreferrer">🇸🇬 /sgregister</a>
-            <a href="/sggame" target="_blank" rel="noopener noreferrer">🇸🇬 /sggame</a>
-            <a href="/sgregister/poster" target="_blank" rel="noopener noreferrer">🇸🇬 RSVP Poster</a>
-            <a href="/sggame/poster" target="_blank" rel="noopener noreferrer">🇸🇬 Game Poster</a>
+            {canSeeSingapore && (
+              <>
+                <a href="/sgregister" target="_blank" rel="noopener noreferrer">🇸🇬 /sgregister</a>
+                <a href="/sggame" target="_blank" rel="noopener noreferrer">🇸🇬 /sggame</a>
+                <a href="/sgregister/poster" target="_blank" rel="noopener noreferrer">🇸🇬 RSVP Poster</a>
+                <a href="/sggame/poster" target="_blank" rel="noopener noreferrer">🇸🇬 Game Poster</a>
+              </>
+            )}
             {!isSgAdmin && (
               <a href="/homechurchselesajaya" target="_blank" rel="noopener noreferrer">/homechurchselesajaya</a>
             )}
           </div>
           )}
 
-          {/* Follow-Up Worker Personal Progress Cards */}
-          {isFollowupUser ? (
-            <div className="adm-fu-worker-kpis" aria-label="Your follow-up progress">
-              <div className="adm-fu-kpi">
-                <span>Assigned to Me</span>
-                <strong>{(data?.records ?? []).length}</strong>
-                <small>
-                  {(data?.records ?? []).reduce((s, r) => s + r.memberCount, 0)} seats total
-                </small>
+          {/* Follow-Up Worker Personal Progress Cards + Visual Progress Bars */}
+          {isFollowupUser ? (() => {
+            const myRecords = data?.records ?? [];
+            const myTotal = myRecords.length;
+            const myTotalSeats = myRecords.reduce((s, r) => s + r.memberCount, 0);
+            const myContacted = myRecords.filter(
+              (r) => (r.cardWaClicks ?? 0) > 0 || (r.waTextClicks ?? 0) > 0 || r.whatsappSent
+            ).length;
+            const myComingList = myRecords.filter(
+              (r) => r.followupOutcome === 'will_come' || r.rsvpStatus === 'confirmed'
+            );
+            const myComingSeats = myComingList.reduce((s, r) => s + r.memberCount, 0);
+            const myTransportList = myRecords.filter((r) => r.needsTransport);
+            const myTransportArranged = myTransportList.filter(
+              (r) => r.transportStatus && r.transportStatus !== 'pending'
+            ).length;
+
+            const contactedPct = myTotal > 0 ? Math.round((myContacted / myTotal) * 100) : 0;
+            const comingPct = myTotal > 0 ? Math.round((myComingList.length / myTotal) * 100) : 0;
+            const transportPct =
+              myTransportList.length > 0
+                ? Math.round((myTransportArranged / myTransportList.length) * 100)
+                : 0;
+
+            return (
+              <div className="adm-fu-hero-wrap">
+                <div className="adm-fu-worker-kpis" aria-label="Your follow-up progress">
+                  <div className="adm-fu-kpi">
+                    <span>Assigned to Me</span>
+                    <strong>{myTotal}</strong>
+                    <small>{myTotalSeats} seats total</small>
+                  </div>
+                  <div className="adm-fu-kpi adm-fu-kpi--amber">
+                    <span>Card + WA Contacted</span>
+                    <strong>{myContacted}</strong>
+                    <small>of {myTotal} assigned ({contactedPct}%)</small>
+                  </div>
+                  <div className="adm-fu-kpi adm-fu-kpi--green">
+                    <span>Will Be Coming ✓</span>
+                    <strong>{myComingList.length}</strong>
+                    <small>{myComingSeats} seats confirmed</small>
+                  </div>
+                  <div className="adm-fu-kpi">
+                    <span>Needs Transport</span>
+                    <strong>{myTransportList.length}</strong>
+                    <small>
+                      {isTransportCoordinator
+                        ? `${myTransportArranged} arranged`
+                        : 'tap 🚐 Transport if needed'}
+                    </small>
+                  </div>
+                </div>
+
+                <div className="adm-fu-hero-bars" aria-label="Follow-up completion progress bars">
+                  <div className="adm-fu-hero-bar-item">
+                    <div className="adm-fu-hero-bar-head">
+                      <span>📲 Follow-Up Contacted</span>
+                      <strong>
+                        {myContacted} / {myTotal} ({contactedPct}%)
+                      </strong>
+                    </div>
+                    <div className="adm-fu-hero-bar-track">
+                      <div
+                        className="adm-fu-hero-bar-fill adm-fu-hero-bar-fill--gold"
+                        style={{ width: `${contactedPct}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="adm-fu-hero-bar-item">
+                    <div className="adm-fu-hero-bar-head">
+                      <span>✅ Confirmed Will Be Coming</span>
+                      <strong>
+                        {myComingList.length} / {myTotal} ({comingPct}%) · {myComingSeats} seats
+                      </strong>
+                    </div>
+                    <div className="adm-fu-hero-bar-track">
+                      <div
+                        className="adm-fu-hero-bar-fill adm-fu-hero-bar-fill--green"
+                        style={{ width: `${comingPct}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  {isTransportCoordinator && (
+                    <div className="adm-fu-hero-bar-item">
+                      <div className="adm-fu-hero-bar-head">
+                        <span>🚐 Transport Pickups Arranged</span>
+                        <strong>
+                          {myTransportArranged} / {myTransportList.length} ({transportPct}%)
+                        </strong>
+                      </div>
+                      <div className="adm-fu-hero-bar-track">
+                        <div
+                          className="adm-fu-hero-bar-fill adm-fu-hero-bar-fill--blue"
+                          style={{ width: `${transportPct}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
-              <div className="adm-fu-kpi adm-fu-kpi--amber">
-                <span>Card + WA Clicked</span>
-                <strong>
-                  {(data?.records ?? []).filter((r) => (r.cardWaClicks ?? 0) > 0 || r.whatsappSent).length}
-                </strong>
-                <small>of {(data?.records ?? []).length} assigned</small>
-              </div>
-              <div className="adm-fu-kpi adm-fu-kpi--green">
-                <span>Will Be Coming ✓</span>
-                <strong>
-                  {
-                    (data?.records ?? []).filter(
-                      (r) => r.followupOutcome === 'will_come' || r.rsvpStatus === 'confirmed'
-                    ).length
-                  }
-                </strong>
-                <small>
-                  {(data?.records ?? [])
-                    .filter((r) => r.followupOutcome === 'will_come' || r.rsvpStatus === 'confirmed')
-                    .reduce((s, r) => s + r.memberCount, 0)}{' '}
-                  seats confirmed
-                </small>
-              </div>
-              <div className="adm-fu-kpi">
-                <span>Needs Transport</span>
-                <strong>{(data?.records ?? []).filter((r) => r.needsTransport).length}</strong>
-                <small>tap 🚐 Transport on any row</small>
-              </div>
-            </div>
-          ) : (
-          /* Split Top Reserved Seat Counters: Johor Bahru vs Singapore (SG-only for Singapore Admin) */
+            );
+          })() : (
+          /* Split Top Reserved Seat Counters: Johor Bahru vs Singapore (Singapore strictly Admin / SG Admin only!) */
           <div
-            className={`adm-campus-kpis${isSgAdmin ? ' adm-campus-kpis--single' : ''}`}
+            className={`adm-campus-kpis${isSgAdmin || !canSeeSingapore ? ' adm-campus-kpis--single' : ''}`}
             aria-label={
               isSgAdmin
                 ? 'Singapore reserved seats summary'
-                : 'Reserved seats split by Johor Bahru and Singapore'
+                : canSeeSingapore
+                  ? 'Reserved seats split by Johor Bahru and Singapore'
+                  : 'Johor Bahru reserved seats summary'
             }
           >
             {!isSgAdmin && (
@@ -2327,6 +2398,7 @@ export function AdminConsolePage({
               </button>
             )}
 
+            {canSeeSingapore && (
             <button
               type="button"
               className="adm-campus-kpi adm-campus-kpi--sg"
@@ -2351,6 +2423,7 @@ export function AdminConsolePage({
                 )}
               </div>
             </button>
+            )}
           </div>
           )}
 
@@ -2492,6 +2565,11 @@ export function AdminConsolePage({
           records={data?.records ?? []}
           actorName={currentUser?.name || 'Roshan'}
           onUpdated={loadOverview}
+          onExportContacts={() =>
+            void handleVcfExport(vcfExportMeta.allUrl, 'my-assigned-contacts.vcf')
+          }
+          exportContactsCount={vcfExportMeta.allCount}
+          exportBusy={vcfExportBusy}
         />
       )}
 
@@ -2869,6 +2947,62 @@ export function AdminConsolePage({
               </div>
             </div>
 
+            {/* Overall Follow-Up Team Progress Bar */}
+            {(() => {
+              const totalAssigned = data.followupMonitor.workers.reduce(
+                (s, w) => s + w.assignedCount,
+                0
+              );
+              const totalContacted = data.followupMonitor.workers.reduce(
+                (s, w) => s + w.contactedCount,
+                0
+              );
+              const totalComing = data.followupMonitor.workers.reduce(
+                (s, w) => s + w.willComeCount,
+                0
+              );
+              const totalComingSeats = data.followupMonitor.workers.reduce(
+                (s, w) => s + w.willComeSeats,
+                0
+              );
+              const overallContactPct =
+                totalAssigned > 0 ? Math.round((totalContacted / totalAssigned) * 100) : 0;
+              const overallComingPct =
+                totalAssigned > 0 ? Math.round((totalComing / totalAssigned) * 100) : 0;
+              return (
+                <div className="adm-fu-overall-progress">
+                  <div className="adm-fu-overall-item">
+                    <div className="adm-fu-progress-row">
+                      <span>
+                        📊 Overall Team Contacted: <b>{totalContacted}/{totalAssigned}</b>
+                      </span>
+                      <strong>{overallContactPct}%</strong>
+                    </div>
+                    <div className="adm-fu-bar-track">
+                      <div
+                        className="adm-fu-bar-fill"
+                        style={{ width: `${overallContactPct}%` }}
+                      />
+                    </div>
+                  </div>
+                  <div className="adm-fu-overall-item">
+                    <div className="adm-fu-progress-row">
+                      <span>
+                        ✅ Team Confirmed Coming: <b>{totalComing}/{totalAssigned}</b> ({totalComingSeats} seats)
+                      </span>
+                      <strong>{overallComingPct}%</strong>
+                    </div>
+                    <div className="adm-fu-bar-track">
+                      <div
+                        className="adm-fu-bar-fill adm-fu-bar-fill--gold"
+                        style={{ width: `${overallComingPct}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
             <div className="adm-fu-worker-grid">
               {data.followupMonitor.workers.map((worker) => {
                 const isActiveFilter = assigneeFilter === String(worker.memberId);
@@ -2967,8 +3101,8 @@ export function AdminConsolePage({
                   {filteredRecords.reduce((s, r) => s + r.memberCount, 0).toLocaleString()} seats
                 </span>
               </h2>
-              {/* Campus Panel Switcher: Both Panels / JB Only / SG Only */}
-              {!isSgAdmin && !isFollowupUser && (
+              {/* Campus Panel Switcher: Both Panels / JB Only / SG Only (Admin only) */}
+              {isAdminUser && (
                 <div className="adm-campus-pills" role="group" aria-label="Show campus panels">
                   <button
                     type="button"
@@ -3260,7 +3394,7 @@ export function AdminConsolePage({
               >
                 <span>
                   {isFollowupUser
-                    ? `Export My List (${vcfExportMeta.allCount})`
+                    ? `Download My Assigned Contacts (${vcfExportMeta.allCount})`
                     : isSgAdmin
                       ? `Export All SG (${vcfExportMeta.allCount})`
                       : `Export All (${vcfExportMeta.allCount})`}
@@ -3354,7 +3488,7 @@ export function AdminConsolePage({
             </section>
           )}
 
-          {(effectiveCampusFilter === 'all' || effectiveCampusFilter === 'sg') && (
+          {canSeeSingapore && (effectiveCampusFilter === 'all' || effectiveCampusFilter === 'sg') && (
             <section
               ref={sgPanelRef}
               className="card-panel admin-directory-panel adm-campus-panel adm-campus-panel--sg"
