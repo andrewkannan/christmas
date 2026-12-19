@@ -1473,6 +1473,9 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
       .optional(),
     needsTransport: z.boolean().optional(),
     pickupArea: z.string().max(120).optional(),
+    transportPickupTime: z.string().max(60).optional(),
+    transportDriver: z.string().max(100).optional(),
+    transportStatus: z.enum(['pending', 'arranged', 'confirmed', 'picked_up']).optional(),
   });
 
   router.post(

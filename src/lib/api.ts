@@ -46,6 +46,7 @@ import type {
   TeamMemberRecord,
   TeamSessionUser,
   TeamUserRole,
+  TransportArrangementStatus,
   TeamUsersResponse,
 } from '../types.ts';
 import type { RoundEndReason } from '../games/rules.ts';
@@ -736,6 +737,9 @@ export async function patchFollowupRecord(
     followupOutcome?: GuestFollowupOutcome;
     needsTransport?: boolean;
     pickupArea?: string;
+    transportPickupTime?: string;
+    transportDriver?: string;
+    transportStatus?: TransportArrangementStatus;
   }
 ): Promise<{ ok: true }> {
   const res = await fetch(`/api/team/followup-record/${source}/${recordId}`, {

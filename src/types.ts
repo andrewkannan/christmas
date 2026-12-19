@@ -226,6 +226,9 @@ export interface LeadPatchInput {
   attended?: boolean;
   needsTransport?: boolean;
   pickupArea?: string;
+  transportPickupTime?: string;
+  transportDriver?: string;
+  transportStatus?: TransportArrangementStatus;
   isChurchMember?: boolean;
 }
 
@@ -804,6 +807,9 @@ export interface GuestSignupInput {
   invitedBy?: string;
   needsTransport?: boolean;
   pickupArea?: string;
+  transportPickupTime?: string;
+  transportDriver?: string;
+  transportStatus?: TransportArrangementStatus;
   countryCode?: string;
   campus?: 'jb' | 'sg';
   clientRequestId?: string;
@@ -833,6 +839,9 @@ export interface SoulRegistrationPatchInput {
   personType?: SoulPersonType;
   needsTransport?: boolean;
   pickupArea?: string;
+  transportPickupTime?: string;
+  transportDriver?: string;
+  transportStatus?: TransportArrangementStatus;
 }
 
 export interface SoulRegistrationRecord {
@@ -956,6 +965,12 @@ export type GuestFollowupOutcome =
   | 'needs_transport'
   | 'declined';
 
+export type TransportArrangementStatus =
+  | 'pending'
+  | 'arranged'
+  | 'confirmed'
+  | 'picked_up';
+
 export type FollowupActionType =
   | 'card_wa_click'
   | 'wa_text_click'
@@ -1036,6 +1051,9 @@ export interface AdminUnifiedRecord {
   address: string;
   needsTransport?: boolean;
   pickupArea?: string;
+  transportPickupTime?: string;
+  transportDriver?: string;
+  transportStatus?: TransportArrangementStatus;
   memberName: string;
   memberPhone: string;
   memberNormalizedPhone: string;
@@ -1175,6 +1193,9 @@ export interface EvangelismOutreachGuestRecord {
   score?: number;
   needsTransport?: boolean;
   pickupArea?: string;
+  transportPickupTime?: string;
+  transportDriver?: string;
+  transportStatus?: TransportArrangementStatus;
   createdAt: string;
   whatsappUrl: string;
 }

@@ -36,6 +36,7 @@ import {
 import { ChristmasCrownArt } from '../crown/ChristmasCrownArt.tsx';
 import { AdminEvangelismPanel } from './AdminEvangelismPanel.tsx';
 import { AdminHomeChurchPanel } from './AdminHomeChurchPanel.tsx';
+import { AdminTransportBoard } from './AdminTransportBoard.tsx';
 import {
   buildBilingualFollowUpMessage,
   buildChurchMemberReminderMessage,
@@ -64,7 +65,7 @@ interface AdminConsolePageProps {
   onLoggedOut: () => void;
 }
 
-type AdminTab = 'registrations' | 'evangelism' | 'homechurch' | 'visits' | 'settings';
+type AdminTab = 'registrations' | 'transport' | 'evangelism' | 'homechurch' | 'visits' | 'settings';
 type CampusFilter = 'all' | 'jb' | 'sg';
 type RoleFilter =
   | 'all'
@@ -370,7 +371,18 @@ export function AdminConsolePage({
   const isAdminUser = currentUser?.role === 'admin';
   const isSgAdmin = currentUser?.role === 'sg_admin';
   const isFollowupUser = currentUser?.role === 'followup';
-  const effectiveTab: AdminTab = isSgAdmin || isFollowupUser ? 'registrations' : activeTab;
+  const isTransportCoordinator =
+    isFollowupUser && (currentUser?.name || '').trim().toLowerCase() === 'roshan';
+  const [roshanTab, setRoshanTab] = useState<'transport' | 'followup'>('transport');
+  const effectiveTab: AdminTab = isSgAdmin
+    ? 'registrations'
+    : isTransportCoordinator
+      ? roshanTab === 'transport'
+        ? 'transport'
+        : 'registrations'
+      : isFollowupUser
+        ? 'registrations'
+        : activeTab;
   const effectiveCampusFilter: CampusFilter = isSgAdmin
     ? 'sg'
     : isFollowupUser
@@ -1577,7 +1589,13 @@ export function AdminConsolePage({
                       )}
                       {rec.needsTransport && (
                         <div className="admin-transport-badge">
-                          🚐 Needs Transport{rec.pickupArea ? ` · ${rec.pickupArea}` : ''}
+                          🚐 Needs Transport
+                          {rec.pickupArea ? ` · ${rec.pickupArea}` : ''}
+                          {rec.transportPickupTime ? ` · ⏰ ${rec.transportPickupTime}` : ''}
+                          {rec.transportDriver ? ` · 🚗 ${rec.transportDriver}` : ''}
+                          {rec.transportStatus && rec.transportStatus !== 'pending'
+                            ? ` [${rec.transportStatus.replace('_', ' ')}]`
+                            : ''}
                         </div>
                       )}
                       {rec.address && rec.address !== rec.pickupArea && (
@@ -2096,22 +2114,26 @@ export function AdminConsolePage({
               </span>
               <div>
                 <span className="evang-hero__church">
-                  {isFollowupUser
-                    ? 'CCCJB BILINGUAL · FOLLOW-UP TEAM WORKSPACE'
-                    : isSgAdmin
-                      ? '🇸🇬 CCC SG BILINGUAL · SINGAPORE CHRISTMAS 2026'
-                      : 'CCC JB & SG BILINGUAL · CHRISTMAS 2026'}
+                  {isTransportCoordinator
+                    ? 'CCCJB BILINGUAL · TRANSPORT COORDINATOR & FOLLOW-UP'
+                    : isFollowupUser
+                      ? 'CCCJB BILINGUAL · FOLLOW-UP TEAM WORKSPACE'
+                      : isSgAdmin
+                        ? '🇸🇬 CCC SG BILINGUAL · SINGAPORE CHRISTMAS 2026'
+                        : 'CCC JB & SG BILINGUAL · CHRISTMAS 2026'}
                 </span>
                 {currentUser && (
                   <div className="adm-evang-hero__user">
                     Signed in as {currentUser.name}
-                    {isFollowupUser
-                      ? ' (Follow-Up Team)'
-                      : isSgAdmin
-                        ? currentUser.name === 'Singapore Admin'
-                          ? ' · SG Only'
-                          : ' (Singapore Admin)'
-                        : ` (${currentUser.role})`}
+                    {isTransportCoordinator
+                      ? ' (Transport Coordinator & Follow-Up)'
+                      : isFollowupUser
+                        ? ' (Follow-Up Team)'
+                        : isSgAdmin
+                          ? currentUser.name === 'Singapore Admin'
+                            ? ' · SG Only'
+                            : ' (Singapore Admin)'
+                          : ` (${currentUser.role})`}
                   </div>
                 )}
               </div>
@@ -2196,11 +2218,13 @@ export function AdminConsolePage({
                   : 'King of Glory 2026'}
             </span>
             <h1 className="evang-hero__title">
-              {isFollowupUser
-                ? 'My Follow-Up List'
-                : isSgAdmin
-                  ? 'Singapore Admin Console'
-                  : 'Christmas Command Center'}
+              {isTransportCoordinator
+                ? 'Transport & Follow-Up Hub'
+                : isFollowupUser
+                  ? 'My Follow-Up List'
+                  : isSgAdmin
+                    ? 'Singapore Admin Console'
+                    : 'Christmas Command Center'}
             </h1>
           </div>
 
@@ -2361,7 +2385,35 @@ export function AdminConsolePage({
           )}
         </header>
 
-      {/* Floating Glass & 24k Gold 5-Tab Workspace Navigation (full campaign staff only) */}
+      {/* Roshan Transport Coordinator 2-Tab Navigation */}
+      {isTransportCoordinator && (
+        <nav className="adm-tabs adm-evang-tabs" aria-label="Roshan workspace tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={roshanTab === 'transport'}
+            className={`adm-tab${roshanTab === 'transport' ? ' is-active' : ''}`}
+            onClick={() => setRoshanTab('transport')}
+          >
+            <span>🚐 Transport Board</span>
+            <span className="adm-tab__count">
+              {(data?.records ?? []).filter((r) => r.campus === 'jb' && r.needsTransport).length}
+            </span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={roshanTab === 'followup'}
+            className={`adm-tab${roshanTab === 'followup' ? ' is-active' : ''}`}
+            onClick={() => setRoshanTab('followup')}
+          >
+            <span>📋 Follow-Up List</span>
+            <span className="adm-tab__count">{(data?.records ?? []).length}</span>
+          </button>
+        </nav>
+      )}
+
+      {/* Floating Glass & 24k Gold Workspace Navigation (full campaign staff only) */}
       {!isSgAdmin && !isFollowupUser && (
       <nav className="adm-tabs adm-evang-tabs" aria-label="Admin workspace sections" role="tablist">
         <button
@@ -2373,6 +2425,19 @@ export function AdminConsolePage({
         >
           <span>📋 Registrations</span>
           <span className="adm-tab__count">{stats?.totalUnifiedRecords ?? 0}</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'transport'}
+          className={`adm-tab${activeTab === 'transport' ? ' is-active' : ''}`}
+          onClick={() => setActiveTab('transport')}
+        >
+          <span>🚐 Transport</span>
+          <span className="adm-tab__count">
+            {(data?.records ?? []).filter((r) => r.campus === 'jb' && r.needsTransport).length}
+          </span>
         </button>
 
         <button
@@ -2419,6 +2484,15 @@ export function AdminConsolePage({
           )}
         </button>
       </nav>
+      )}
+
+      {/* TAB: Transport Arrangement Board (Roshan & Admin) */}
+      {effectiveTab === 'transport' && (
+        <AdminTransportBoard
+          records={data?.records ?? []}
+          actorName={currentUser?.name || 'Roshan'}
+          onUpdated={loadOverview}
+        />
       )}
 
       {/* TAB: Page Visits & Analytics */}

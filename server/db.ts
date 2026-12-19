@@ -86,6 +86,7 @@ import {
   type TvRedMemberCard,
   type TrackedPagePath,
   type TrackEventInput,
+  type TransportArrangementStatus,
   type VolunteerAnalyticsRow,
   TRACKED_PAGES,
   GUEST_SIGNUP_DEFAULT_INVITER,
@@ -220,6 +221,9 @@ interface RawLeadRow {
   wa_text_last_at?: string;
   wa_text_last_by?: string;
   notes_updated_by?: string;
+  transport_pickup_time?: string;
+  transport_driver?: string;
+  transport_status?: string;
 }
 
 interface LeadEventAggRow {
@@ -387,8 +391,9 @@ export class ArcadeDatabase {
             needs_transport, pickup_area, is_church_member, rsvp_status, rsvp_confirmed_at,
             assigned_to_member_id, assigned_to_name, followup_outcome,
             card_wa_clicks, card_wa_last_at, card_wa_last_by,
-            wa_text_clicks, wa_text_last_at, wa_text_last_by, notes_updated_by
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            wa_text_clicks, wa_text_last_at, wa_text_last_by, notes_updated_by,
+            transport_pickup_time, transport_driver, transport_status
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
         for (const l of snap.leads) {
           insertLead.run(
@@ -426,7 +431,10 @@ export class ArcadeDatabase {
             l.wa_text_clicks ?? 0,
             l.wa_text_last_at || '',
             l.wa_text_last_by || '',
-            l.notes_updated_by || ''
+            l.notes_updated_by || '',
+            l.transport_pickup_time || '',
+            l.transport_driver || '',
+            l.transport_status || 'pending'
           );
         }
 
@@ -530,8 +538,9 @@ export class ArcadeDatabase {
             assigned_to_member_id, assigned_to_name, followup_outcome,
             card_wa_clicks, card_wa_last_at, card_wa_last_by,
             wa_text_clicks, wa_text_last_at, wa_text_last_by,
-            notes_updated_at, notes_updated_by
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            notes_updated_at, notes_updated_by,
+            transport_pickup_time, transport_driver, transport_status
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
         for (const sr of snapSoulRegistrations) {
           insertSoulReg.run(
@@ -567,7 +576,10 @@ export class ArcadeDatabase {
             sr.wa_text_last_at || '',
             sr.wa_text_last_by || '',
             sr.notes_updated_at || '',
-            sr.notes_updated_by || ''
+            sr.notes_updated_by || '',
+            sr.transport_pickup_time || '',
+            sr.transport_driver || '',
+            sr.transport_status || 'pending'
           );
         }
 
@@ -756,6 +768,25 @@ export class ArcadeDatabase {
       if (typeof adapter.upsertTeamUser === 'function') {
         for (const fu of newlySeededFollowups) {
           await adapter.upsertTeamUser(fu);
+        }
+      }
+
+      // Auto-assign all existing JB transport-needed guests to Roshan (Transport Coordinator)
+      const reassignedTransport = this.autoAssignTransportGuestsToRoshan();
+      if (reassignedTransport.soulIds.length > 0 && adapter.upsertSoulRegistration) {
+        for (const id of reassignedTransport.soulIds) {
+          const row = this.db
+            .prepare('SELECT * FROM soul_registrations WHERE id = ?')
+            .get(id) as unknown as PersistedSoulRegistrationRow | undefined;
+          if (row) await adapter.upsertSoulRegistration(row);
+        }
+      }
+      if (reassignedTransport.leadIds.length > 0 && typeof adapter.upsertLead === 'function') {
+        for (const id of reassignedTransport.leadIds) {
+          const row = this.db
+            .prepare('SELECT * FROM leads WHERE id = ?')
+            .get(id) as unknown as PersistedLeadRow | undefined;
+          if (row) await adapter.upsertLead(row);
         }
       }
     } else {
@@ -1321,6 +1352,15 @@ export class ArcadeDatabase {
     if (!leadCols.some((c) => c.name === 'notes_updated_by')) {
       this.db.exec("ALTER TABLE leads ADD COLUMN notes_updated_by TEXT NOT NULL DEFAULT ''");
     }
+    if (!leadCols.some((c) => c.name === 'transport_pickup_time')) {
+      this.db.exec("ALTER TABLE leads ADD COLUMN transport_pickup_time TEXT NOT NULL DEFAULT ''");
+    }
+    if (!leadCols.some((c) => c.name === 'transport_driver')) {
+      this.db.exec("ALTER TABLE leads ADD COLUMN transport_driver TEXT NOT NULL DEFAULT ''");
+    }
+    if (!leadCols.some((c) => c.name === 'transport_status')) {
+      this.db.exec("ALTER TABLE leads ADD COLUMN transport_status TEXT NOT NULL DEFAULT 'pending'");
+    }
 
     const evangSlotCols = this.db.prepare('PRAGMA table_info(evangelism_slots)').all() as Array<{
       name: string;
@@ -1401,8 +1441,18 @@ export class ArcadeDatabase {
     if (!soulCols.some((c) => c.name === 'notes_updated_by')) {
       this.db.exec("ALTER TABLE soul_registrations ADD COLUMN notes_updated_by TEXT NOT NULL DEFAULT ''");
     }
+    if (!soulCols.some((c) => c.name === 'transport_pickup_time')) {
+      this.db.exec("ALTER TABLE soul_registrations ADD COLUMN transport_pickup_time TEXT NOT NULL DEFAULT ''");
+    }
+    if (!soulCols.some((c) => c.name === 'transport_driver')) {
+      this.db.exec("ALTER TABLE soul_registrations ADD COLUMN transport_driver TEXT NOT NULL DEFAULT ''");
+    }
+    if (!soulCols.some((c) => c.name === 'transport_status')) {
+      this.db.exec("ALTER TABLE soul_registrations ADD COLUMN transport_status TEXT NOT NULL DEFAULT 'pending'");
+    }
 
     this.ensureDefaultFollowupAccounts();
+    this.autoAssignTransportGuestsToRoshan();
 
     const dirCols = this.db.prepare('PRAGMA table_info(member_directory)').all() as Array<{ name: string }>;
     if (!dirCols.some((c) => c.name === 'default_seats')) {
@@ -2012,6 +2062,9 @@ export class ArcadeDatabase {
         nextIsChurchMember,
         id
       );
+    if (nextNeedsTransport === 1) {
+      this.autoAssignTransportGuestsToRoshan();
+    }
     this.syncLeadById(id);
 
     // Log gift handoff when newly marked claimed from /team
@@ -3039,6 +3092,78 @@ export class ArcadeDatabase {
     return 'pending';
   }
 
+  private normalizeTransportStatus(raw: string | undefined): TransportArrangementStatus {
+    if (raw === 'arranged' || raw === 'confirmed' || raw === 'picked_up') {
+      return raw;
+    }
+    return 'pending';
+  }
+
+  /** Finds Roshan (the Transport Coordinator follow-up account). */
+  getTransportCoordinator(): { id: number; name: string } | null {
+    const row = this.db
+      .prepare(
+        `SELECT id, name FROM team_users
+         WHERE role = 'followup' AND active = 1 AND LOWER(TRIM(name)) = 'roshan'
+         ORDER BY id ASC LIMIT 1`
+      )
+      .get() as { id: number; name: string } | undefined;
+    return row ? { id: row.id, name: row.name } : null;
+  }
+
+  isTransportCoordinator(actor: TeamSessionUser | undefined): boolean {
+    if (!actor || actor.role !== 'followup') return false;
+    return actor.name.trim().toLowerCase() === 'roshan';
+  }
+
+  /**
+   * Automatically assigns all JB transport-needed guests (both /register & arcade) to Roshan.
+   * Idempotent and runs on startup/hydration so Roshan never misses any transport guest.
+   */
+  autoAssignTransportGuestsToRoshan(): { soulIds: number[]; leadIds: number[] } {
+    const roshan = this.getTransportCoordinator();
+    if (!roshan) return { soulIds: [], leadIds: [] };
+
+    const soulRows = this.db
+      .prepare(
+        `SELECT id FROM soul_registrations
+         WHERE needs_transport = 1
+           AND church_zone != ?
+           AND UPPER(confirmation_code) NOT LIKE 'SG-%'
+           AND (assigned_to_member_id IS NULL OR assigned_to_member_id != ?)`
+      )
+      .all(SG_GUEST_SIGNUP_ZONE, roshan.id) as Array<{ id: number }>;
+
+    const soulIds: number[] = [];
+    for (const r of soulRows) {
+      this.db
+        .prepare(
+          'UPDATE soul_registrations SET assigned_to_member_id = ?, assigned_to_name = ? WHERE id = ?'
+        )
+        .run(roshan.id, roshan.name, r.id);
+      soulIds.push(r.id);
+    }
+
+    const leadRows = this.db
+      .prepare(
+        `SELECT id, volunteer_name FROM leads
+         WHERE needs_transport = 1
+           AND (assigned_to_member_id IS NULL OR assigned_to_member_id != ?)`
+      )
+      .all(roshan.id) as Array<{ id: number; volunteer_name: string }>;
+
+    const leadIds: number[] = [];
+    for (const r of leadRows) {
+      if (/^singapore\b/i.test((r.volunteer_name || '').trim())) continue;
+      this.db
+        .prepare('UPDATE leads SET assigned_to_member_id = ?, assigned_to_name = ? WHERE id = ?')
+        .run(roshan.id, roshan.name, r.id);
+      leadIds.push(r.id);
+    }
+
+    return { soulIds, leadIds };
+  }
+
   private syncFollowupActionLogById(id: number): void {
     if (!this.remote?.upsertFollowupActionLog) return;
     const row = this.db
@@ -3249,7 +3374,12 @@ export class ArcadeDatabase {
         .prepare('SELECT * FROM soul_registrations WHERE id = ?')
         .get(recordId) as unknown as PersistedSoulRegistrationRow | undefined;
       if (!sr) return { ok: false, status: 404, error: 'Registration not found.' };
-      if (actor.role === 'followup' && sr.assigned_to_member_id !== actor.id) {
+      const isRoshanTransport =
+        this.isTransportCoordinator(actor) &&
+        Boolean(sr.needs_transport) &&
+        sr.church_zone !== SG_GUEST_SIGNUP_ZONE &&
+        !/^SG-/i.test(sr.confirmation_code || '');
+      if (actor.role === 'followup' && sr.assigned_to_member_id !== actor.id && !isRoshanTransport) {
         return { ok: false, status: 403, error: 'You can only update guests assigned to you.' };
       }
 
@@ -3299,7 +3429,11 @@ export class ArcadeDatabase {
       .prepare('SELECT * FROM leads WHERE id = ?')
       .get(recordId) as unknown as RawLeadRow | undefined;
     if (!lead) return { ok: false, status: 404, error: 'Arcade lead not found.' };
-    if (actor.role === 'followup' && lead.assigned_to_member_id !== actor.id) {
+    const isRoshanLeadTransport =
+      this.isTransportCoordinator(actor) &&
+      Boolean(lead.needs_transport) &&
+      !/^singapore\b/i.test((lead.volunteer_name || '').trim());
+    if (actor.role === 'followup' && lead.assigned_to_member_id !== actor.id && !isRoshanLeadTransport) {
       return { ok: false, status: 403, error: 'You can only update guests assigned to you.' };
     }
 
@@ -3355,17 +3489,25 @@ export class ArcadeDatabase {
       followupOutcome?: GuestFollowupOutcome;
       needsTransport?: boolean;
       pickupArea?: string;
+      transportPickupTime?: string;
+      transportDriver?: string;
+      transportStatus?: TransportArrangementStatus;
     },
     actor: TeamSessionUser
   ): { ok: true } | { ok: false; status: number; error: string } {
     const nowIso = new Date(this.now()).toISOString();
+    const roshan = this.getTransportCoordinator();
 
     if (source === 'register') {
       const sr = this.db
         .prepare('SELECT * FROM soul_registrations WHERE id = ?')
         .get(recordId) as unknown as PersistedSoulRegistrationRow | undefined;
       if (!sr) return { ok: false, status: 404, error: 'Registration not found.' };
-      if (actor.role === 'followup' && sr.assigned_to_member_id !== actor.id) {
+      const isSgSoul =
+        sr.church_zone === SG_GUEST_SIGNUP_ZONE || /^SG-/i.test(sr.confirmation_code || '');
+      const isRoshanTransport =
+        this.isTransportCoordinator(actor) && Boolean(sr.needs_transport) && !isSgSoul;
+      if (actor.role === 'followup' && sr.assigned_to_member_id !== actor.id && !isRoshanTransport) {
         return { ok: false, status: 403, error: 'You can only update guests assigned to you.' };
       }
 
@@ -3394,19 +3536,61 @@ export class ArcadeDatabase {
       }
 
       const prevTransport = Boolean(sr.needs_transport);
+      const hasLogisticsInput =
+        patch.transportPickupTime !== undefined ||
+        patch.transportDriver !== undefined ||
+        patch.transportStatus !== undefined;
       const nextTransport =
         patch.needsTransport !== undefined
           ? patch.needsTransport
-          : nextOutcome === 'needs_transport'
+          : nextOutcome === 'needs_transport' || hasLogisticsInput
             ? true
             : prevTransport;
       const nextPickup =
         patch.pickupArea !== undefined
           ? patch.pickupArea.trim().slice(0, 120)
           : sr.pickup_area || '';
+      const nextPickupTime =
+        patch.transportPickupTime !== undefined
+          ? patch.transportPickupTime.trim().slice(0, 60)
+          : sr.transport_pickup_time || '';
+      const nextDriver =
+        patch.transportDriver !== undefined
+          ? patch.transportDriver.trim().slice(0, 100)
+          : sr.transport_driver || '';
+      const prevTStatus = this.normalizeTransportStatus(sr.transport_status);
+      let nextTStatus =
+        patch.transportStatus !== undefined
+          ? this.normalizeTransportStatus(patch.transportStatus)
+          : prevTStatus;
+      if (
+        patch.transportStatus === undefined &&
+        nextTransport &&
+        nextTStatus === 'pending' &&
+        (nextPickupTime || nextDriver)
+      ) {
+        nextTStatus = 'arranged';
+      }
+      if (!nextTransport) {
+        nextTStatus = 'pending';
+      }
+
       const transportChanged =
         (patch.needsTransport !== undefined && nextTransport !== prevTransport) ||
-        (patch.pickupArea !== undefined && nextPickup !== (sr.pickup_area || ''));
+        (patch.pickupArea !== undefined && nextPickup !== (sr.pickup_area || '')) ||
+        (patch.transportPickupTime !== undefined && nextPickupTime !== (sr.transport_pickup_time || '')) ||
+        (patch.transportDriver !== undefined && nextDriver !== (sr.transport_driver || '')) ||
+        nextTStatus !== prevTStatus;
+
+      // Auto-assign to Roshan whenever JB transport is active
+      let nextAssigneeId = sr.assigned_to_member_id ?? null;
+      let nextAssigneeName = sr.assigned_to_name || '';
+      let autoAssignedRoshan = false;
+      if (!isSgSoul && nextTransport && roshan && nextAssigneeId !== roshan.id) {
+        nextAssigneeId = roshan.id;
+        nextAssigneeName = roshan.name;
+        autoAssignedRoshan = true;
+      }
 
       this.db
         .prepare(
@@ -3418,7 +3602,12 @@ export class ArcadeDatabase {
                rsvp_status = ?,
                rsvp_confirmed_at = ?,
                needs_transport = ?,
-               pickup_area = ?
+               pickup_area = ?,
+               transport_pickup_time = ?,
+               transport_driver = ?,
+               transport_status = ?,
+               assigned_to_member_id = ?,
+               assigned_to_name = ?
            WHERE id = ?`
         )
         .run(
@@ -3430,10 +3619,25 @@ export class ArcadeDatabase {
           nextRsvpAt,
           nextTransport ? 1 : 0,
           nextTransport ? nextPickup : '',
+          nextTransport ? nextPickupTime : '',
+          nextTransport ? nextDriver : '',
+          nextTStatus,
+          nextAssigneeId,
+          nextAssigneeName,
           sr.id
         );
       this.syncSoulRegistrationById(sr.id);
 
+      if (autoAssignedRoshan && roshan) {
+        this.insertFollowupActionLog({
+          actor,
+          recordSource: 'register',
+          recordId: sr.id,
+          guestName: sr.soul_name,
+          actionType: 'assigned',
+          detail: `Auto-assigned to ${roshan.name} (Transport)`,
+        });
+      }
       if (outcomeChanged) {
         this.insertFollowupActionLog({
           actor,
@@ -3455,13 +3659,20 @@ export class ArcadeDatabase {
         });
       }
       if (transportChanged) {
+        const parts: string[] = [];
+        if (nextTransport) {
+          if (nextPickup) parts.push(`Pickup: ${nextPickup}`);
+          if (nextPickupTime) parts.push(`Time: ${nextPickupTime}`);
+          if (nextDriver) parts.push(`Driver: ${nextDriver}`);
+          parts.push(`Status: ${nextTStatus}`);
+        }
         this.insertFollowupActionLog({
           actor,
           recordSource: 'register',
           recordId: sr.id,
           guestName: sr.soul_name,
           actionType: 'transport_updated',
-          detail: nextTransport ? (nextPickup ? `Pickup: ${nextPickup}` : 'Needs transport') : 'Removed transport',
+          detail: nextTransport ? parts.join(' · ') : 'Removed transport',
         });
       }
       return { ok: true };
@@ -3471,7 +3682,10 @@ export class ArcadeDatabase {
       .prepare('SELECT * FROM leads WHERE id = ?')
       .get(recordId) as unknown as RawLeadRow | undefined;
     if (!lead) return { ok: false, status: 404, error: 'Arcade lead not found.' };
-    if (actor.role === 'followup' && lead.assigned_to_member_id !== actor.id) {
+    const isSgLead = /^singapore\b/i.test((lead.volunteer_name || '').trim());
+    const isRoshanLeadTransport =
+      this.isTransportCoordinator(actor) && Boolean(lead.needs_transport) && !isSgLead;
+    if (actor.role === 'followup' && lead.assigned_to_member_id !== actor.id && !isRoshanLeadTransport) {
       return { ok: false, status: 403, error: 'You can only update guests assigned to you.' };
     }
 
@@ -3500,19 +3714,60 @@ export class ArcadeDatabase {
     }
 
     const prevTransport = Boolean(lead.needs_transport);
+    const hasLogisticsInput =
+      patch.transportPickupTime !== undefined ||
+      patch.transportDriver !== undefined ||
+      patch.transportStatus !== undefined;
     const nextTransport =
       patch.needsTransport !== undefined
         ? patch.needsTransport
-        : nextOutcome === 'needs_transport'
+        : nextOutcome === 'needs_transport' || hasLogisticsInput
           ? true
           : prevTransport;
     const nextPickup =
       patch.pickupArea !== undefined
         ? patch.pickupArea.trim().slice(0, 120)
         : lead.pickup_area || '';
+    const nextPickupTime =
+      patch.transportPickupTime !== undefined
+        ? patch.transportPickupTime.trim().slice(0, 60)
+        : lead.transport_pickup_time || '';
+    const nextDriver =
+      patch.transportDriver !== undefined
+        ? patch.transportDriver.trim().slice(0, 100)
+        : lead.transport_driver || '';
+    const prevTStatus = this.normalizeTransportStatus(lead.transport_status);
+    let nextTStatus =
+      patch.transportStatus !== undefined
+        ? this.normalizeTransportStatus(patch.transportStatus)
+        : prevTStatus;
+    if (
+      patch.transportStatus === undefined &&
+      nextTransport &&
+      nextTStatus === 'pending' &&
+      (nextPickupTime || nextDriver)
+    ) {
+      nextTStatus = 'arranged';
+    }
+    if (!nextTransport) {
+      nextTStatus = 'pending';
+    }
+
     const transportChanged =
       (patch.needsTransport !== undefined && nextTransport !== prevTransport) ||
-      (patch.pickupArea !== undefined && nextPickup !== (lead.pickup_area || ''));
+      (patch.pickupArea !== undefined && nextPickup !== (lead.pickup_area || '')) ||
+      (patch.transportPickupTime !== undefined && nextPickupTime !== (lead.transport_pickup_time || '')) ||
+      (patch.transportDriver !== undefined && nextDriver !== (lead.transport_driver || '')) ||
+      nextTStatus !== prevTStatus;
+
+    let nextAssigneeId = lead.assigned_to_member_id ?? null;
+    let nextAssigneeName = lead.assigned_to_name || '';
+    let autoAssignedRoshan = false;
+    if (!isSgLead && nextTransport && roshan && nextAssigneeId !== roshan.id) {
+      nextAssigneeId = roshan.id;
+      nextAssigneeName = roshan.name;
+      autoAssignedRoshan = true;
+    }
 
     this.db
       .prepare(
@@ -3524,7 +3779,12 @@ export class ArcadeDatabase {
              rsvp_status = ?,
              rsvp_confirmed_at = ?,
              needs_transport = ?,
-             pickup_area = ?
+             pickup_area = ?,
+             transport_pickup_time = ?,
+             transport_driver = ?,
+             transport_status = ?,
+             assigned_to_member_id = ?,
+             assigned_to_name = ?
          WHERE id = ?`
       )
       .run(
@@ -3536,10 +3796,25 @@ export class ArcadeDatabase {
         nextRsvpAt,
         nextTransport ? 1 : 0,
         nextTransport ? nextPickup : '',
+        nextTransport ? nextPickupTime : '',
+        nextTransport ? nextDriver : '',
+        nextTStatus,
+        nextAssigneeId,
+        nextAssigneeName,
         lead.id
       );
     this.syncLeadById(lead.id);
 
+    if (autoAssignedRoshan && roshan) {
+      this.insertFollowupActionLog({
+        actor,
+        recordSource: 'arcade',
+        recordId: lead.id,
+        guestName: lead.name,
+        actionType: 'assigned',
+        detail: `Auto-assigned to ${roshan.name} (Transport)`,
+      });
+    }
     if (outcomeChanged) {
       this.insertFollowupActionLog({
         actor,
@@ -3561,13 +3836,20 @@ export class ArcadeDatabase {
       });
     }
     if (transportChanged) {
+      const parts: string[] = [];
+      if (nextTransport) {
+        if (nextPickup) parts.push(`Pickup: ${nextPickup}`);
+        if (nextPickupTime) parts.push(`Time: ${nextPickupTime}`);
+        if (nextDriver) parts.push(`Driver: ${nextDriver}`);
+        parts.push(`Status: ${nextTStatus}`);
+      }
       this.insertFollowupActionLog({
         actor,
         recordSource: 'arcade',
         recordId: lead.id,
         guestName: lead.name,
         actionType: 'transport_updated',
-        detail: nextTransport ? (nextPickup ? `Pickup: ${nextPickup}` : 'Needs transport') : 'Removed transport',
+        detail: nextTransport ? parts.join(' · ') : 'Removed transport',
       });
     }
     return { ok: true };
@@ -4866,6 +5148,7 @@ export class ArcadeDatabase {
 
     const confirmationCode = this.generateUniqueSoulConfirmationCode(isSgCampus ? 'SG' : 'KOG');
     const createdAt = new Date(this.now()).toISOString();
+    const roshan = !isSgCampus && needsTransport ? this.getTransportCoordinator() : null;
 
     const info = this.db
       .prepare(
@@ -4873,8 +5156,9 @@ export class ArcadeDatabase {
            client_request_id, confirmation_code, person_type, member_name, member_phone,
            member_normalized_phone, church_zone, soul_name, member_count,
            soul_phone, soul_normalized_phone, address, needs_transport, pickup_area, attended,
-           attended_at, whatsapp_sent, notes, created_at
-         ) VALUES (?, ?, 'direct_guest', ?, '', '', ?, ?, ?, ?, ?, ?, ?, ?, 0, '', 0, '', ?)`
+           attended_at, whatsapp_sent, notes, created_at,
+           assigned_to_member_id, assigned_to_name
+         ) VALUES (?, ?, 'direct_guest', ?, '', '', ?, ?, ?, ?, ?, ?, ?, ?, 0, '', 0, '', ?, ?, ?)`
       )
       .run(
         clientRequestId,
@@ -4888,7 +5172,9 @@ export class ArcadeDatabase {
         pickupArea,
         needsTransport ? 1 : 0,
         pickupArea,
-        createdAt
+        createdAt,
+        roshan ? roshan.id : null,
+        roshan ? roshan.name : ''
       );
 
     const newId = Number(info.lastInsertRowid);
@@ -5136,6 +5422,9 @@ export class ArcadeDatabase {
         id
       );
 
+    if (nextNeedsTransport === 1) {
+      this.autoAssignTransportGuestsToRoshan();
+    }
     this.syncSoulRegistrationById(id);
 
     // Keep any merged arcade lead row with the same phone in sync for attendance & transport
@@ -5847,6 +6136,9 @@ export class ArcadeDatabase {
         address: rec.address,
         needsTransport: rec.needsTransport,
         pickupArea: rec.pickupArea,
+        transportPickupTime: sr.transport_pickup_time || '',
+        transportDriver: sr.transport_driver || '',
+        transportStatus: this.normalizeTransportStatus(sr.transport_status),
         memberName: rec.memberName,
         memberPhone: rec.memberPhone,
         memberNormalizedPhone: rec.memberNormalizedPhone,
@@ -5984,6 +6276,9 @@ export class ArcadeDatabase {
         address: '',
         needsTransport: Boolean(l.needs_transport),
         pickupArea: l.pickup_area || '',
+        transportPickupTime: l.transport_pickup_time || '',
+        transportDriver: l.transport_driver || '',
+        transportStatus: this.normalizeTransportStatus(l.transport_status),
         memberName: l.volunteer_name || 'Direct Arcade Scan',
         memberPhone: '',
         memberNormalizedPhone: '',
@@ -6025,13 +6320,16 @@ export class ArcadeDatabase {
 
     unified.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-    // Strictly isolate records when caller is scoped to Singapore only or a specific follow-up worker
+    // Strictly isolate records when caller is scoped to Singapore only or a specific follow-up worker.
+    // Roshan (Transport Coordinator) automatically sees all JB transport-needed guests + his assigned list.
+    const isRoshanCoordinator = this.isTransportCoordinator(actor);
     const scopedRecords = isFollowupWorker
       ? unified.filter(
           (r) =>
-            actor?.id !== null &&
-            actor?.id !== undefined &&
-            r.assignedToMemberId === actor.id
+            (actor?.id !== null &&
+              actor?.id !== undefined &&
+              r.assignedToMemberId === actor.id) ||
+            (isRoshanCoordinator && r.campus === 'jb' && Boolean(r.needsTransport))
         )
       : campusScope === 'sg'
         ? unified.filter((r) => r.campus === 'sg')
@@ -7226,6 +7524,9 @@ export class ArcadeDatabase {
         seats: rec.memberCount,
         needsTransport: rec.needsTransport,
         pickupArea: rec.pickupArea,
+        transportPickupTime: sr.transport_pickup_time || '',
+        transportDriver: sr.transport_driver || '',
+        transportStatus: this.normalizeTransportStatus(sr.transport_status),
         createdAt: rec.createdAt,
         whatsappUrl: rec.soulWhatsappUrl,
       });
@@ -7264,6 +7565,9 @@ export class ArcadeDatabase {
         score: l.score,
         needsTransport: Boolean(l.needs_transport),
         pickupArea: l.pickup_area || '',
+        transportPickupTime: l.transport_pickup_time || '',
+        transportDriver: l.transport_driver || '',
+        transportStatus: this.normalizeTransportStatus(l.transport_status),
         createdAt: l.created_at,
         whatsappUrl: waUrl,
       });

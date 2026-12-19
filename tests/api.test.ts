@@ -3697,6 +3697,128 @@ describe('Christmas Pocket Arcade API & Security', () => {
       )
     ).toBe(true);
   });
+
+  it('auto-assigns all JB transport guests to Roshan and lets him arrange pickup point, timing, driver, and transport status', async () => {
+    // 1. New /register guest requesting transport is auto-assigned to Roshan immediately
+    await request(app)
+      .post('/api/public/guest-signup')
+      .send({
+        guestName: 'Transport Rider One',
+        guestPhone: '012-881 1001',
+        seats: 3,
+        needsTransport: true,
+        pickupArea: 'Tampoi Giant',
+        clientRequestId: 'tr-rider-1',
+      })
+      .expect(201);
+
+    // 2. Non-transport guest assigned to Paulina who later asks Paulina for transport -> auto-assigns to Roshan!
+    await request(app)
+      .post('/api/public/guest-signup')
+      .send({
+        guestName: 'Transport Rider Two',
+        guestPhone: '016-881 2002',
+        seats: 2,
+        needsTransport: false,
+        clientRequestId: 'tr-rider-2',
+      })
+      .expect(201);
+
+    const adminAgent = request.agent(app);
+    await adminAgent
+      .post('/api/team/login')
+      .set('X-Forwarded-For', '203.0.113.221')
+      .send({ pin: '7788' })
+      .expect(200);
+
+    const ov1 = await adminAgent.get('/api/team/admin-overview').expect(200);
+    const paulina = ov1.body.followupTeam.find((m: { name: string }) => m.name === 'Paulina');
+    const roshan = ov1.body.followupTeam.find((m: { name: string }) => m.name === 'Roshan');
+    const rider1 = ov1.body.records.find(
+      (r: { soulName: string }) => r.soulName === 'Transport Rider One'
+    );
+    const rider2 = ov1.body.records.find(
+      (r: { soulName: string }) => r.soulName === 'Transport Rider Two'
+    );
+
+    // Rider One was auto-assigned to Roshan right at sign-up!
+    expect(rider1.assignedToMemberId).toBe(roshan.id);
+    expect(rider1.assignedToName).toBe('Roshan');
+
+    // Assign Rider Two to Paulina first
+    await adminAgent
+      .post('/api/team/followup-assign')
+      .send({
+        records: [{ source: 'register', recordId: rider2.recordId }],
+        assigneeId: paulina.id,
+      })
+      .expect(200);
+
+    // Paulina signs in and flags Rider Two as Needs Transport -> auto-assigns to Roshan!
+    const paulinaAgent = request.agent(app);
+    await paulinaAgent
+      .post('/api/team/login')
+      .set('X-Forwarded-For', '203.0.113.222')
+      .send({ pin: 'PL2612' })
+      .expect(200);
+
+    await paulinaAgent
+      .patch(`/api/team/followup-record/register/${rider2.recordId}`)
+      .send({ needsTransport: true, pickupArea: 'Skudai Taman U' })
+      .expect(200);
+
+    // 3. Roshan signs in and sees BOTH transport riders!
+    const roshanAgent = request.agent(app);
+    await roshanAgent
+      .post('/api/team/login')
+      .set('X-Forwarded-For', '203.0.113.223')
+      .send({ pin: 'RS2612' })
+      .expect(200);
+
+    const roshanOv = await roshanAgent.get('/api/team/admin-overview').expect(200);
+    const roshanNames = roshanOv.body.records.map((r: { soulName: string }) => r.soulName);
+    expect(roshanNames).toContain('Transport Rider One');
+    expect(roshanNames).toContain('Transport Rider Two');
+
+    // 4. Roshan arranges pickup point, pickup timing, and driver (auto-promotes status pending -> arranged!)
+    await roshanAgent
+      .patch(`/api/team/followup-record/register/${rider1.recordId}`)
+      .send({
+        pickupArea: 'Tampoi Giant Main Entrance',
+        transportPickupTime: '6:45 PM',
+        transportDriver: 'Bro David · Van 1',
+      })
+      .expect(200);
+
+    // 5. Admin verifies transport arrangement details & live activity log
+    const ov2 = await adminAgent.get('/api/team/admin-overview').expect(200);
+    const updatedRider1 = ov2.body.records.find(
+      (r: { soulName: string }) => r.soulName === 'Transport Rider One'
+    );
+    expect(updatedRider1).toMatchObject({
+      assignedToName: 'Roshan',
+      needsTransport: true,
+      pickupArea: 'Tampoi Giant Main Entrance',
+      transportPickupTime: '6:45 PM',
+      transportDriver: 'Bro David · Van 1',
+      transportStatus: 'arranged',
+    });
+
+    const updatedRider2 = ov2.body.records.find(
+      (r: { soulName: string }) => r.soulName === 'Transport Rider Two'
+    );
+    expect(updatedRider2).toMatchObject({
+      assignedToName: 'Roshan',
+      needsTransport: true,
+      pickupArea: 'Skudai Taman U',
+    });
+
+    // Paulina cannot edit Roshan's transport guest
+    await paulinaAgent
+      .patch(`/api/team/followup-record/register/${rider1.recordId}`)
+      .send({ transportPickupTime: '7:00 PM' })
+      .expect(403);
+  });
 });
 
 
