@@ -3,6 +3,7 @@ import request from 'supertest';
 import { createApp } from '../server/index.ts';
 import { normalizePhoneForWhatsApp } from '../server/phone.ts';
 import { sanitizeCsvCell } from '../server/routes.ts';
+import { buildAdminVcardExport } from '../server/vcard.ts';
 import type { ArcadeDatabase } from '../server/db.ts';
 import type { Express } from 'express';
 
@@ -3238,6 +3239,231 @@ describe('Christmas Pocket Arcade API & Security', () => {
       (r: { soulName: string }) => r.soulName === 'Kavitha Family'
     );
     expect(kavitha).toMatchObject({ memberCount: 4, rsvpStatus: 'confirmed' });
+  });
+
+  it('exports iPhone vCard 3.0 (.vcf) tagged as - G (Direct/Arcade), - I (Invited), and - B (Church Member) with deduplication, filtering, and SG isolation', async () => {
+    const prevSgPin = process.env.SG_ADMIN_PIN;
+    process.env.SG_ADMIN_PIN = 'SG2026VCF';
+    try {
+      // Unauthenticated export must be blocked
+      await request(app).get('/api/team/admin-export.vcf').expect(401);
+
+      // 1. Seed Church Member + Invited Guest
+      await request(app)
+        .post('/api/public/member-reserve')
+        .send({
+          memberName: 'Andrew Member',
+          memberPhone: '012-700 1111',
+          includeSelf: true,
+          memberSeats: 2,
+          souls: [{ name: 'Priya Invited', phone: '016-700 2222', seats: 3 }],
+          clientRequestId: 'vcf-mres-1',
+        })
+        .expect(201);
+
+      // 2. Seed Direct Guest (/register) with transport
+      await request(app)
+        .post('/api/public/guest-signup')
+        .send({
+          guestName: 'Kumar Direct',
+          guestPhone: '019-700 3333',
+          seats: 4,
+          needsTransport: true,
+          pickupArea: 'Skudai',
+          clientRequestId: 'vcf-direct-jb-1',
+        })
+        .expect(201);
+
+      // 3. Seed JB Arcade Guest (/game) AND duplicate Arcade entry for the Church Member phone (must dedupe to - B!)
+      await request(app)
+        .post('/api/leads')
+        .send({
+          clientRequestId: 'vcf-lead-jb-1',
+          gamePlayed: 'santa-dash',
+          score: 120,
+          targetScore: 18,
+          name: 'Daniel Arcade',
+          phone: '018-700 4444',
+          countryCode: '60',
+          volunteerName: 'Andrew',
+          visitorId: 'vis-vcf-jb-1',
+        })
+        .expect(201);
+
+      await request(app)
+        .post('/api/leads')
+        .send({
+          clientRequestId: 'vcf-lead-dup-1',
+          gamePlayed: 'santa-dash',
+          score: 80,
+          targetScore: 18,
+          name: 'Andrew Member',
+          phone: '012-700 1111',
+          countryCode: '60',
+          volunteerName: 'Andrew',
+          visitorId: 'vis-vcf-dup-1',
+        })
+        .expect(201);
+
+      // 4. Seed Singapore Direct Guest (/sgregister) + Singapore Arcade Guest (/sggame)
+      await request(app)
+        .post('/api/public/guest-signup')
+        .send({
+          guestName: 'Rachel SG',
+          guestPhone: '9123 4567',
+          countryCode: '65',
+          campus: 'sg',
+          seats: 2,
+          clientRequestId: 'vcf-direct-sg-1',
+        })
+        .expect(201);
+
+      await request(app)
+        .post('/api/leads')
+        .send({
+          clientRequestId: 'vcf-lead-sg-1',
+          gamePlayed: 'santa-dash',
+          score: 95,
+          targetScore: 18,
+          name: 'Marcus SG Arcade',
+          phone: '8123 4567',
+          countryCode: '65',
+          volunteerName: 'Singapore',
+          visitorId: 'vis-vcf-sg-1',
+        })
+        .expect(201);
+
+      // 5. Full Admin exports ALL contacts
+      const adminAgent = request.agent(app);
+      await adminAgent
+        .post('/api/team/login')
+        .set('X-Forwarded-For', '203.0.113.249')
+        .send({ pin: '7788' })
+        .expect(200);
+
+      const allRes = await adminAgent.get('/api/team/admin-export.vcf').expect(200);
+      expect(allRes.headers['content-type']).toContain('text/vcard');
+      expect(allRes.headers['content-disposition']).toContain('.vcf');
+      // 6 unique phone contacts: Andrew Member (- B), Priya Invited (- I), Kumar Direct (- G), Daniel Arcade (- G), Rachel SG (- G), Marcus SG Arcade (- G)
+      expect(allRes.headers['x-exported-contacts']).toBe('6');
+      const vcf = allRes.text;
+      expect(vcf).toContain('\r\n');
+      expect(vcf).toContain('FN:Andrew Member - B\r\n');
+      expect(vcf).toContain('N:;Andrew Member - B;;;\r\n');
+      expect(vcf).toContain('TEL;TYPE=CELL,VOICE:+60127001111\r\n');
+      expect(vcf).not.toContain('FN:Andrew Member - G'); // Deduped to - B!
+      expect(vcf).toContain('FN:Priya Invited - I\r\n');
+      expect(vcf).toContain('Invited by: Andrew Member');
+      expect(vcf).toContain('FN:Kumar Direct - G\r\n');
+      expect(vcf).toContain('Transport: Yes (Skudai)');
+      expect(vcf).toContain('FN:Daniel Arcade - G\r\n');
+      expect(vcf).toContain('FN:Rachel SG - G\r\n');
+      expect(vcf).toContain('TEL;TYPE=CELL,VOICE:+6591234567\r\n');
+      expect(vcf).toContain('ORG:CCC SG Christmas 2026\r\n');
+      expect(vcf).toContain('FN:Marcus SG Arcade - G\r\n');
+
+      // Pure builder unit check: skips blank phones & prevents double-suffix tagging
+      const edgeExport = buildAdminVcardExport([
+        {
+          uid: 'edge-1',
+          source: 'register',
+          campus: 'jb',
+          personType: 'direct_guest',
+          recordId: 1,
+          code: 'E1',
+          soulName: 'Already Tagged - G',
+          soulPhone: '012-888 9999',
+          soulNormalizedPhone: '60128889999',
+          memberCount: 1,
+          address: '',
+          needsTransport: false,
+          pickupArea: '',
+          memberName: '',
+          memberPhone: '',
+          memberNormalizedPhone: '',
+          churchZone: '',
+          attended: false,
+          attendedAt: '',
+          rsvpStatus: 'pending',
+          rsvpConfirmedAt: '',
+          whatsappSent: false,
+          giftClaimed: false,
+          gamePlayed: '',
+          score: 0,
+          notes: '',
+          createdAt: '',
+          whatsappUrl: '',
+          memberWhatsappUrl: '',
+        },
+        {
+          uid: 'edge-2',
+          source: 'register',
+          campus: 'jb',
+          personType: 'invited_guest',
+          recordId: 2,
+          code: 'E2',
+          soulName: 'No Phone Guest',
+          soulPhone: '',
+          soulNormalizedPhone: '',
+          memberCount: 1,
+          address: '',
+          needsTransport: false,
+          pickupArea: '',
+          memberName: 'Andrew',
+          memberPhone: '',
+          memberNormalizedPhone: '',
+          churchZone: '',
+          attended: false,
+          attendedAt: '',
+          rsvpStatus: 'pending',
+          rsvpConfirmedAt: '',
+          whatsappSent: false,
+          giftClaimed: false,
+          gamePlayed: '',
+          score: 0,
+          notes: '',
+          createdAt: '',
+          whatsappUrl: '',
+          memberWhatsappUrl: '',
+        },
+      ]);
+      expect(edgeExport.count).toBe(1);
+      expect(edgeExport.skippedNoPhone).toBe(1);
+      expect(edgeExport.vcf).toContain('FN:Already Tagged - G\r\n');
+      expect(edgeExport.vcf).not.toContain('Already Tagged - G - G');
+      expect(edgeExport.vcf).not.toContain('No Phone Guest');
+
+      // 6. Guests Only filter excludes Church Members (- B)
+      const guestsOnlyRes = await adminAgent
+        .get('/api/team/admin-export.vcf?role=new_guests')
+        .expect(200);
+      expect(guestsOnlyRes.headers['x-exported-contacts']).toBe('5');
+      expect(guestsOnlyRes.text).not.toContain('Andrew Member - B');
+      expect(guestsOnlyRes.text).toContain('FN:Priya Invited - I\r\n');
+      expect(guestsOnlyRes.text).toContain('FN:Kumar Direct - G\r\n');
+      expect(guestsOnlyRes.text).toContain('FN:Daniel Arcade - G\r\n');
+
+      // 7. SG Admin isolation: requesting ?campus=jb STILL returns ONLY Singapore contacts!
+      const sgAgent = request.agent(app);
+      await sgAgent
+        .post('/api/team/login')
+        .set('X-Forwarded-For', '203.0.113.250')
+        .send({ pin: 'SG2026VCF' })
+        .expect(200);
+
+      const sgRes = await sgAgent
+        .get('/api/team/admin-export.vcf?campus=jb')
+        .expect(200);
+      expect(sgRes.headers['x-exported-contacts']).toBe('2');
+      expect(sgRes.text).toContain('FN:Rachel SG - G\r\n');
+      expect(sgRes.text).toContain('FN:Marcus SG Arcade - G\r\n');
+      expect(sgRes.text).not.toContain('Andrew Member');
+      expect(sgRes.text).not.toContain('Kumar Direct');
+      expect(sgRes.text).not.toContain('Priya Invited');
+    } finally {
+      if (prevSgPin === undefined) delete process.env.SG_ADMIN_PIN;
+      else process.env.SG_ADMIN_PIN = prevSgPin;
+    }
   });
 });
 

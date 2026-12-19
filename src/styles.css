@@ -18831,6 +18831,18 @@ body:has(.evang-page) {
   color: #2b1002;
 }
 
+.adm-hero-btn--vcf {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(110, 231, 183, 0.56);
+  color: #ecfdf5;
+}
+
+.adm-hero-btn--vcf:hover {
+  background: rgba(16, 185, 129, 0.34);
+  border-color: rgba(167, 243, 208, 0.85);
+  color: #ffffff;
+}
+
 .adm-evang-quicklinks {
   display: flex;
   align-items: center;
@@ -19656,6 +19668,57 @@ body:has(.evang-page) {
 .adm-followup-bar__hint {
   font-size: 0.74rem;
   color: #475569;
+}
+
+.adm-vcf-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.48rem 0.75rem;
+  margin-top: 0.55rem;
+  padding: 0.58rem 0.85rem;
+  border-radius: 0.9rem;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+}
+
+.adm-vcf-bar__label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #1e293b;
+}
+
+.adm-vcf-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.28rem 0.72rem;
+  border-radius: 999px;
+  border: 1px solid #94a3b8;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+
+.adm-vcf-pill:hover {
+  background: #f1f5f9;
+  border-color: #475569;
+  transform: translateY(-1px);
+}
+
+.adm-vcf-pill--primary {
+  background: #065f46;
+  border-color: #047857;
+  color: #ffffff;
+}
+
+.adm-vcf-pill--primary:hover {
+  background: #047857;
+  border-color: #064e3b;
+  color: #ffffff;
 }
 
 .admin-card-wa-btn {

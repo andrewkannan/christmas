@@ -17,6 +17,11 @@ import {
 import { buildGoogleCalendarUrl, buildIcsContent } from './calendar.ts';
 import { HockeyRoomManager } from './hockeyRooms.ts';
 import { normalizePhoneForWhatsApp } from './phone.ts';
+import {
+  buildAdminVcardExport,
+  type VcardAttendanceFilter,
+  type VcardRoleFilter,
+} from './vcard.ts';
 import { convertXlsxBufferToCsv } from './xlsxReader.ts';
 import { KING_OF_GLORY_INVITE } from '../src/invite/kingOfGloryInvite.ts';
 import { buildSgIcsContent } from '../src/invite/singaporeInvite.ts';
@@ -1622,6 +1627,72 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
         : 'attachment; filename="christmas-unified-souls-attendance.csv"'
     );
     res.send(csv);
+  });
+
+  router.get('/team/admin-export.vcf', requireActiveTeamAuth, (req, res) => {
+    const actor = res.locals.teamUser as TeamSessionUser | undefined;
+    const isSgOnly = actor?.role === 'sg_admin';
+    const rawCampus = typeof req.query.campus === 'string' ? req.query.campus.toLowerCase() : 'all';
+    const campus: 'all' | 'jb' | 'sg' = isSgOnly
+      ? 'sg'
+      : rawCampus === 'jb' || rawCampus === 'sg'
+        ? rawCampus
+        : 'all';
+
+    const validRoles = new Set<VcardRoleFilter>([
+      'all',
+      'church_member',
+      'invited_guest',
+      'direct_guest',
+      'arcade_guest',
+      'new_guests',
+      'needs_transport',
+    ]);
+    const rawRole = typeof req.query.role === 'string' ? req.query.role : 'all';
+    const role: VcardRoleFilter = validRoles.has(rawRole as VcardRoleFilter)
+      ? (rawRole as VcardRoleFilter)
+      : 'all';
+
+    const validAttendance = new Set<VcardAttendanceFilter>([
+      'all',
+      'attended',
+      'pending',
+      'rsvp_confirmed',
+      'rsvp_unconfirmed',
+    ]);
+    const rawAttendance = typeof req.query.attendance === 'string' ? req.query.attendance : 'all';
+    const attendance: VcardAttendanceFilter = validAttendance.has(
+      rawAttendance as VcardAttendanceFilter
+    )
+      ? (rawAttendance as VcardAttendanceFilter)
+      : 'all';
+
+    const zone = typeof req.query.zone === 'string' ? req.query.zone.slice(0, 80) : 'ALL';
+    const q = typeof req.query.q === 'string' ? req.query.q.slice(0, 120) : '';
+
+    const overview = db.getAdminOverview(getPublicBaseUrl(req), isSgOnly ? 'sg' : 'all');
+    const exported = buildAdminVcardExport(overview.records, {
+      campus,
+      role,
+      attendance,
+      zone,
+      q,
+    });
+
+    const campusSlug = campus === 'sg' ? 'cccsg' : campus === 'jb' ? 'cccjb' : 'ccc';
+    const roleSlug =
+      role === 'all'
+        ? 'contacts'
+        : role === 'new_guests'
+          ? 'guests-only'
+          : role.replace(/_/g, '-');
+    const filename = `${campusSlug}-christmas-2026-${roleSlug}.vcf`;
+
+    res.setHeader('Content-Type', 'text/vcard; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Exported-Contacts', String(exported.count));
+    res.send(exported.vcf);
   });
 
   router.put(

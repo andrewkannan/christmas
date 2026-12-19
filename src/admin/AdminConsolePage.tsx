@@ -859,6 +859,68 @@ export function AdminConsolePage({
     () => jbFilteredRecords.reduce((s, r) => s + r.memberCount, 0),
     [jbFilteredRecords]
   );
+
+  const vcfExportMeta = useMemo(() => {
+    const countUniquePhones = (list: ReadonlyArray<AdminUnifiedRecord>) => {
+      const seen = new Set<string>();
+      for (const r of list) {
+        const digits = (r.soulNormalizedPhone || r.soulPhone || '').replace(/\D/g, '');
+        if (digits.length >= 7) seen.add(digits);
+      }
+      return seen.size;
+    };
+
+    const buildUrl = (opts: {
+      campus: 'all' | 'jb' | 'sg';
+      role: RoleFilter;
+      attendance?: AttendanceFilter;
+      zone?: string;
+      q?: string;
+    }) => {
+      const params = new URLSearchParams();
+      if (opts.campus !== 'all') params.set('campus', opts.campus);
+      if (opts.role !== 'all') params.set('role', opts.role);
+      if (opts.attendance && opts.attendance !== 'all') params.set('attendance', opts.attendance);
+      if (opts.zone && opts.zone !== 'ALL') params.set('zone', opts.zone);
+      if (opts.q && opts.q.trim()) params.set('q', opts.q.trim());
+      const qs = params.toString();
+      return qs ? `/api/team/admin-export.vcf?${qs}` : '/api/team/admin-export.vcf';
+    };
+
+    const allCampus = isSgAdmin ? 'sg' : effectiveCampusFilter;
+    const isFiltered =
+      roleFilter !== 'all' ||
+      attendanceFilter !== 'all' ||
+      zoneFilter !== 'ALL' ||
+      searchQuery.trim().length > 0;
+
+    return {
+      isFiltered,
+      allCount: countUniquePhones(campusRecords),
+      guestsOnlyCount: countUniquePhones(
+        campusRecords.filter((r) => r.personType !== 'church_member')
+      ),
+      filteredCount: countUniquePhones(filteredRecords),
+      allUrl: buildUrl({ campus: allCampus, role: 'all' }),
+      guestsOnlyUrl: buildUrl({ campus: allCampus, role: 'new_guests' }),
+      filteredUrl: buildUrl({
+        campus: allCampus,
+        role: roleFilter,
+        attendance: attendanceFilter,
+        zone: zoneFilter,
+        q: searchQuery,
+      }),
+    };
+  }, [
+    campusRecords,
+    filteredRecords,
+    isSgAdmin,
+    effectiveCampusFilter,
+    roleFilter,
+    attendanceFilter,
+    zoneFilter,
+    searchQuery,
+  ]);
   const sgFilteredSeats = useMemo(
     () => sgFilteredRecords.reduce((s, r) => s + r.memberCount, 0),
     [sgFilteredRecords]
@@ -1703,6 +1765,18 @@ export function AdminConsolePage({
                 <DownloadIcon size={14} />
                 <span>{isSgAdmin ? 'SG CSV' : 'CSV'}</span>
               </a>
+              <a
+                href={vcfExportMeta.filteredUrl}
+                className="adm-hero-btn adm-hero-btn--vcf"
+                title="Download iPhone Contacts (.vcf) — tagged as Name - G (Direct/Arcade Guest), Name - I (Invited Guest), Name - B (Church Member)"
+              >
+                <DownloadIcon size={14} />
+                <span>
+                  {isSgAdmin
+                    ? `SG iPhone VCF (${vcfExportMeta.filteredCount})`
+                    : `iPhone VCF (${vcfExportMeta.filteredCount})`}
+                </span>
+              </a>
               <button
                 type="button"
                 className="adm-hero-btn"
@@ -2459,6 +2533,36 @@ export function AdminConsolePage({
             </div>
             <span className="adm-followup-bar__hint">
               Tap <strong>🎟️ Card + WA</strong> on any row to attach their clean invitation card PNG with their bilingual WhatsApp message &amp; “Yes, I’m Coming!” link.
+            </span>
+          </div>
+
+          {/* 1-Tap iPhone Contacts (.vcf) Export Bar */}
+          <div className="adm-vcf-bar" role="group" aria-label="Export iPhone Contacts vCard">
+            <span className="adm-vcf-bar__label">📇 iPhone Contacts (.vcf):</span>
+            <div className="adm-followup-bar__pills">
+              <a
+                href={vcfExportMeta.allUrl}
+                className="adm-vcf-pill adm-vcf-pill--primary"
+              >
+                <span>
+                  {isSgAdmin
+                    ? `Export All SG (${vcfExportMeta.allCount})`
+                    : `Export All (${vcfExportMeta.allCount})`}
+                </span>
+              </a>
+              {!isSgAdmin && (
+                <a href={vcfExportMeta.guestsOnlyUrl} className="adm-vcf-pill">
+                  <span>Guests Only - G &amp; - I ({vcfExportMeta.guestsOnlyCount})</span>
+                </a>
+              )}
+              {vcfExportMeta.isFiltered && (
+                <a href={vcfExportMeta.filteredUrl} className="adm-vcf-pill">
+                  <span>Current Filter ({vcfExportMeta.filteredCount})</span>
+                </a>
+              )}
+            </div>
+            <span className="adm-followup-bar__hint">
+              Tags: <strong>Name - G</strong> (Direct &amp; Arcade) · <strong>Name - I</strong> (Invited Guest) · <strong>Name - B</strong> (Church Member). Deduplicated by phone.
             </span>
           </div>
 
