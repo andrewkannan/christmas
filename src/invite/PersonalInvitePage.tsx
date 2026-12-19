@@ -193,20 +193,30 @@ export function PersonalInvitePage({ code }: PersonalInvitePageProps) {
                     : 'இயேசு, மகிமையின் ராஜா'}
                 </p>
                 <p className="pinv-tagline">
-                  A Bilingual Christmas Celebration · English &amp; தமிழ்
+                  {isSg
+                    ? 'A Bilingual Christmas Celebration · English & தமிழ்'
+                    : 'Christmas Eve Celebration · English & தமிழ்'}
                 </p>
               </div>
 
               {/* Personalized Guest Name & Seats Spotlight */}
               <div className="pinv-guest-box">
                 <span className="pinv-guest-box__label">
-                  SPECIALLY INVITED · அன்புடன் அழைக்கிறோம்
+                  SPECIALLY INVITED VIP · அன்புடன் எதிர்பார்க்கிறோம்
                 </span>
                 <strong className="pinv-guest-box__name">{invite.guestName}</strong>
                 <span className="pinv-guest-box__seats">
                   🎟️ {invite.seats} {invite.seats === 1 ? 'Seat Reserved' : 'Seats Reserved'} ·{' '}
                   {invite.seats} {invite.seats === 1 ? 'இருக்கை' : 'இருக்கைகள்'}
                 </span>
+                {!isSg && (
+                  <div className="pinv-perks-strip">
+                    <span>✨ FREE ENTRY</span>
+                    <span>🍽️ Free Food</span>
+                    <span>🎁 Lucky Draw</span>
+                    <span>🎭 Drama &amp; Dance</span>
+                  </div>
+                )}
               </div>
 
               {/* 1-Tap "Yes, I'm Coming!" RSVP Confirmation Box */}

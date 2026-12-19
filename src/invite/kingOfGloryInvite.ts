@@ -307,60 +307,52 @@ export function buildBilingualFollowUpMessage(args: {
     );
   }
 
-  // Johor Bahru (Thu 24 Dec 2026 · 7:30 PM · Menara Zurich Level 8)
+  // Johor Bahru — Christmas Eve Celebration (Thu 24 Dec 2026 · 7:30 PM · Menara Zurich Level 8)
   if (args.stage === 'confirm') {
     return (
-      `Hi ${name}! 🎄✨\n` +
-      `We’re so excited for this *Thursday, 24 Dec*! Just confirming your *${seatEn}* for *Jesus, the King of Glory* Christmas Celebration.\n\n` +
-      `வணக்கம் ${name}! இந்த வியாழன் (டிச 24) நடைபெறும் *இயேசு, மகிமையின் ராஜா* கிறிஸ்துமஸ் கொண்டாட்டத்தில் உங்களுக்கான *${seatTa}* முன்பதிவு செய்யப்பட்டுள்ளன.\n\n` +
-      `✅ *Tap to confirm “Yes, I’m Coming!” / “ஆம், நான் வருகிறேன்!”:*\n${args.inviteUrl}\n\n` +
-      `📅 *Thu, 24 Dec 2026 · 7:30 PM* (Arrive 7:15 PM)\n` +
-      `📍 *Menara Zurich, Level 8 · Auditorium 3*\n` +
-      `Let us know if you’re bringing more family or friends! ❤️`
+      `Hi ${name}! 🎄✨ You’re specially invited to our *Christmas Eve Celebration* this *Thu, 24 Dec* — we’re expecting to see you!\n` +
+      `வணக்கம் ${name}! இந்த வியாழன் (டிச 24) *கிறிஸ்துமஸ் ஈவ் கொண்டாட்டத்தில்* உங்களை அன்புடன் எதிர்பார்க்கிறோம்!\n\n` +
+      `✨ *FREE ENTRY* · 🍽️ *Free Food* · 🎁 *Lucky Draw* · 🎭 *Drama & Dance*\n` +
+      `🎟️ *Reserved:* ${seatEn} (${seatTa})\n` +
+      `📅 *Thu, 24 Dec · 7:30 PM* · Menara Zurich, Lvl 8 (Aud 3)\n\n` +
+      `✅ Tap to confirm *“Yes, I’m Coming!” (ஆம், நான் வருகிறேன்!)* 👇\n${args.inviteUrl}`
     );
   }
 
   if (args.stage === 'event_day') {
     return (
-      `Hi ${name}! 🎄✨ *TONIGHT’S THE NIGHT!*\n` +
-      `வணக்கம் ${name}! இன்று மாலை *இயேசு, மகிமையின் ராஜா* கிறிஸ்துமஸ் கொண்டாட்டத்தில் உங்களை சந்திக்க ஆவலாக இருக்கிறோம்!\n\n` +
-      `🎟️ *Your Seats:* ${seatEn} (${seatTa})\n` +
-      `⏰ *Doors Open 7:15 PM · Starts 7:30 PM*\n` +
-      `📍 *Menara Zurich, Level 8 · Auditorium 3*, JB\n\n` +
-      `🅿️ *Easy Parking & Lift:* Drive in, park at *Level 4 & above*, then take the car park lift to *Level 8*.\n` +
-      `(நிலை 4-க்கு மேல் பார்க் செய்து → லிஃப்ட் மூலம் நிலை 8 செல்லவும்)\n\n` +
-      `🗺️ *Google Maps:* ${VENUE_NAV_LINKS.googleMaps}\n` +
-      `🚗 *Waze:* ${VENUE_NAV_LINKS.waze}\n\n` +
-      `✅ *Your VIP Pass & 3D Map:*\n${args.inviteUrl}\n\n` +
-      `Message us when you reach — our team will welcome you at Level 8! ❤️`
+      `Hi ${name}! 🎄✨ *TONIGHT is our Christmas Eve Celebration!* We’ve kept your *${seatEn}* ready and are expecting you!\n` +
+      `வணக்கம் ${name}! *இன்று மாலை கிறிஸ்துமஸ் ஈவ் கொண்டாட்டம்!* உங்களை வரவேற்க ஆவலாக காத்திருக்கிறோம்!\n\n` +
+      `✨ *FREE ENTRY* · 🍽️ *Free Food* · 🎁 *Lucky Draw* · 🎭 *Drama & Dance*\n` +
+      `⏰ *Doors 7:15 PM · Starts 7:30 PM*\n` +
+      `📍 *Menara Zurich, Level 8 (Auditorium 3)*\n` +
+      `🅿️ Park Level 4+ → Car Park Lift to Level 8\n` +
+      `🗺️ Maps: ${VENUE_NAV_LINKS.googleMaps}\n\n` +
+      `🎟️ *Your VIP Pass & 3D Map:*\n${args.inviteUrl}`
     );
   }
 
   if (args.stage === 'transport') {
     const areaLine = args.pickupArea?.trim()
-      ? `\n📍 *Pickup Area:* ${args.pickupArea.trim()}`
+      ? `\n📍 *Pickup:* ${args.pickupArea.trim()}`
       : '';
     return (
-      `Hi ${name}! 🚐🎄\n` +
-      `We’re arranging transport for you (${seatEn}) to our *Jesus, the King of Glory* Christmas Celebration on *Thu, 24 Dec (7:30 PM)* at Menara Zurich!${areaLine}\n\n` +
-      `வணக்கம் ${name}! டிச 24 கிறிஸ்துமஸ் கொண்டாட்டத்திற்கு உங்கள் போக்குவரத்து (Transport) ஏற்பாடு செய்கிறோம்.\n\n` +
-      `Could you confirm your exact pickup location & confirm you’re coming here?\n` +
-      `✅ *Tap “Yes, I’m Coming!”:*\n${args.inviteUrl}\n\n` +
-      `See you soon! ✨`
+      `Hi ${name}! 🚐🎄 You’re specially invited to our *Christmas Eve Celebration* (*Thu, 24 Dec · 7:30 PM*) — we’re arranging transport for your *${seatEn}*!${areaLine}\n` +
+      `வணக்கம் ${name}! டிச 24 *கிறிஸ்துமஸ் ஈவ் கொண்டாட்டத்திற்கு* உங்கள் போக்குவரத்து ஏற்பாடு செய்கிறோம்!\n\n` +
+      `✨ *FREE ENTRY* · 🍽️ *Free Food* · 🎁 *Lucky Draw* · 🎭 *Drama & Dance*\n\n` +
+      `✅ Confirm you’re coming & reply your pickup point 👇\n${args.inviteUrl}`
     );
   }
 
-  // Default stage: 'invite' (Warm Bilingual Invitation + 1-Tap "Yes, I'm Coming!" Link)
+  // Default stage: 'invite' — Short, sharp VIP invitation to Christmas Eve Celebration
   return (
-    `Hi ${name}! 🎄✨\n` +
-    `Thank you for registering! Here is your personal invitation to *${KING_OF_GLORY_INVITE.title}* — ${KING_OF_GLORY_INVITE.tagline} (${KING_OF_GLORY_INVITE.churchShortName}).\n\n` +
-    `வணக்கம் ${name}! *இயேசு, மகிமையின் ராஜா* கிறிஸ்துமஸ் கொண்டாட்டத்திற்கு உங்களை அன்புடன் அழைக்கிறோம்!\n\n` +
-    `🎟️ *Reserved:* ${seatEn} (${seatTa})\n` +
-    `📅 *Thu, 24 Dec 2026 · 7:30 PM* (வியாழன், 24 டிச · மாலை 7:30)\n` +
-    `📍 *Menara Zurich, Level 8 · Auditorium 3*, JB\n` +
-    `🅿️ Park at Level 4+ → Car Park Lift to Level 8\n\n` +
-    `✅ *Tap here to view your invite & confirm “Yes, I’m Coming!” (ஆம், நான் வருகிறேன்!):*\n${args.inviteUrl}\n\n` +
-    `Let us know if you need transport or directions — can’t wait to see you! ❤️`
+    `Hi ${name}! 🎄✨ You’re our *Specially Invited VIP Guest* for *Christmas Eve Celebration*!\n` +
+    `வணக்கம் ${name}! எங்கள் *கிறிஸ்துமஸ் ஈவ் கொண்டாட்டத்திற்கு* உங்களை அன்புடன் எதிர்பார்க்கிறோம்!\n\n` +
+    `✨ *FREE ENTRY* · 🍽️ *Free Food* · 🎁 *Lucky Draw* · 🎭 *Drama & Dance*\n` +
+    `(இலவச அனுமதி · இலவச உணவு · அதிர்ஷ்ட குலுக்கல் · நாடகம் & நடனம்)\n\n` +
+    `🎟️ *Your Seats:* ${seatEn} (${seatTa})\n` +
+    `📅 *Thu, 24 Dec · 7:30 PM* · Menara Zurich, Level 8 (Aud 3)\n\n` +
+    `We’re expecting you — tap *“Yes, I’m Coming!” (ஆம், நான் வருகிறேன்!)* 👇\n${args.inviteUrl}`
   );
 }
 

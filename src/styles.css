@@ -19850,6 +19850,24 @@ body:has(.evang-page) {
   background: #047857;
 }
 
+.pinv-perks-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+}
+
+.pinv-perks-strip span {
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  color: #78350f;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
 .pinv-rsvp-box {
   margin-inline: 1rem;
   padding: 1.05rem 1rem;

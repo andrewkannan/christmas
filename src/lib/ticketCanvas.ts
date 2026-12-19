@@ -756,14 +756,25 @@ function paintBilingualInviteCardCanvas(params: {
   );
 
   // 8. Footer Celebration Strip
-  const footY = cardY + cardH - 54;
+  const footY = cardY + cardH - 72;
   ctx.fillStyle = accentDark;
-  ctx.font = `800 24px ${sansFont}`;
+  ctx.font = `900 24px ${sansFont}`;
   ctx.fillText(
-    'FREE ENTRY  ·  இலவச அனுமதி  ·  We can’t wait to celebrate with you!',
+    isSg
+      ? 'FREE ENTRY  ·  இலவச அனுமதி  ·  We’re expecting you!'
+      : 'FREE ENTRY  ·  🍽️ Free Food  ·  🎁 Lucky Draw  ·  🎭 Drama & Dance',
     W / 2,
     footY
   );
+  if (!isSg) {
+    ctx.fillStyle = '#8a5a18';
+    ctx.font = `700 20px ${sansFont}`;
+    ctx.fillText(
+      'இலவச அனுமதி · இலவச உணவு · அதிர்ஷ்ட குலுக்கல் · நாடகம் & நடனம்',
+      W / 2,
+      footY + 34
+    );
+  }
 
   return canvas;
 }
