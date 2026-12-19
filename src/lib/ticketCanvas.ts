@@ -450,9 +450,71 @@ export function renderPersonalizedETicketPng(params: {
 }
 
 /**
- * Renders a personalized Bilingual (English + தமிழ்) VIP Christmas Invitation Card PNG
- * with the guest's name, reserved seat count, venue, and parking/lift directions —
- * designed for sharing directly into WhatsApp alongside the personal /invite/<code> RSVP link.
+ * Draws crisp minimalist line icons inside the soft blush circles on the postage-stamp card.
+ */
+function drawCardIcon(
+  ctx: CanvasRenderingContext2D,
+  kind: 'calendar' | 'clock' | 'pin' | 'check',
+  cx: number,
+  cy: number,
+  color: string
+): void {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = 3.2;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  if (kind === 'check') {
+    ctx.beginPath();
+    ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - 10, cy + 1);
+    ctx.lineTo(cx - 2, cy + 9);
+    ctx.lineTo(cx + 12, cy - 8);
+    ctx.stroke();
+  } else if (kind === 'calendar') {
+    ctx.beginPath();
+    ctx.roundRect(cx - 15, cy - 12, 30, 26, 5);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - 15, cy - 3);
+    ctx.lineTo(cx + 15, cy - 3);
+    ctx.moveTo(cx - 8, cy - 17);
+    ctx.lineTo(cx - 8, cy - 10);
+    ctx.moveTo(cx + 8, cy - 17);
+    ctx.lineTo(cx + 8, cy - 10);
+    ctx.stroke();
+  } else if (kind === 'clock') {
+    ctx.beginPath();
+    ctx.arc(cx, cy, 15, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 8);
+    ctx.lineTo(cx, cy);
+    ctx.lineTo(cx + 6, cy + 4);
+    ctx.stroke();
+  } else if (kind === 'pin') {
+    ctx.beginPath();
+    ctx.arc(cx, cy - 4, 12, Math.PI, 0, false);
+    ctx.bezierCurveTo(cx + 12, cy + 5, cx + 4, cy + 12, cx, cy + 16);
+    ctx.bezierCurveTo(cx - 4, cy + 12, cx - 12, cy + 5, cx - 12, cy - 4);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, cy - 4, 4, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Renders the clean English Postage-Stamp VIP Invitation Card PNG matching the official
+ * /register confirmation card design (warm parchment, crimson scalloped stamp border,
+ * forest-green check + "YOU'RE IN, <NAME>!", saved seats, and crisp icon rows).
  */
 function paintBilingualInviteCardCanvas(params: {
   guestName: string;
@@ -464,8 +526,11 @@ function paintBilingualInviteCardCanvas(params: {
   if (typeof document === 'undefined') return null;
 
   const isSg = params.campus === 'sg';
+  const hasMemberGuests = Boolean(
+    params.memberInvitedGuests && params.memberInvitedGuests.length > 0
+  );
   const W = 1080;
-  const H = 1520;
+  const H = hasMemberGuests ? 1270 : 1140;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -473,307 +538,326 @@ function paintBilingualInviteCardCanvas(params: {
   if (!ctx) return null;
 
   const serifFont = 'Georgia, "Times New Roman", serif';
-  const sansFont = '"Plus Jakarta Sans", "Noto Sans Tamil", "Latha", system-ui, -apple-system, sans-serif';
+  const sansFont = '"Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
 
-  // 1. Luxury Royal Crimson (JB) or Pine Emerald (SG) background with warm gold aura
+  const brandColor = isSg ? '#065f46' : '#8b0e15';
+  const iconBgColor = isSg ? '#e1f5ec' : '#f4e1de';
+  const checkGreen = '#1b4d3e';
+  const outerBg = '#f7f1e6';
+  const innerPaper = '#faf6ee';
+
+  // 1. Warm Parchment Outer Background
   const bg = ctx.createLinearGradient(0, 0, W, H);
-  if (isSg) {
-    bg.addColorStop(0, '#073b27');
-    bg.addColorStop(0.5, '#0b5237');
-    bg.addColorStop(1, '#05291c');
-  } else {
-    bg.addColorStop(0, '#5a070b');
-    bg.addColorStop(0.48, '#8b1015');
-    bg.addColorStop(1, '#4a060a');
-  }
+  bg.addColorStop(0, '#faf5ec');
+  bg.addColorStop(1, '#f3eadb');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
 
-  const glow = ctx.createRadialGradient(W / 2, 230, 40, W / 2, 230, 560);
-  glow.addColorStop(0, 'rgba(253, 224, 71, 0.28)');
-  glow.addColorStop(1, 'rgba(253, 224, 71, 0)');
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, W, H);
-
-  // Subtle decorative snowflakes / golden stars along the outer margin
-  ctx.fillStyle = 'rgba(254, 240, 138, 0.36)';
-  ctx.font = `700 28px ${sansFont}`;
-  ctx.textAlign = 'center';
-  for (const [sx, sy] of [
-    [90, 90],
-    [990, 90],
-    [76, 760],
-    [1004, 760],
-    [90, 1435],
-    [990, 1435],
-  ] as const) {
-    ctx.fillText('✦', sx, sy);
-  }
-
-  // 2. Warm Parchment Inner Card with double 24k gold border
-  const cardX = 64;
-  const cardY = 64;
-  const cardW = W - 128;
-  const cardH = H - 128;
-
+  // 2. Top Brand Header Strip (Crest + CCCJB Bilingual | JESUS THE KING OF GLORY)
+  const headerY = 86;
+  const crestCx = 94;
   ctx.save();
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.42)';
-  ctx.shadowBlur = 44;
-  ctx.shadowOffsetY = 18;
-  const paper = ctx.createLinearGradient(0, cardY, 0, cardY + cardH);
-  paper.addColorStop(0, '#fffdf7');
-  paper.addColorStop(0.55, '#fdf7ea');
-  paper.addColorStop(1, '#f7ebd5');
-  ctx.fillStyle = paper;
+  ctx.fillStyle = '#c8922a';
   ctx.beginPath();
-  ctx.roundRect(cardX, cardY, cardW, cardH, 42);
+  ctx.arc(crestCx, headerY, 44, 0, Math.PI * 2);
   ctx.fill();
+  ctx.fillStyle = brandColor;
+  ctx.beginPath();
+  ctx.arc(crestCx, headerY, 39, 0, Math.PI * 2);
+  ctx.fill();
+  drawMangerCrownCrest(ctx, crestCx, headerY + 3, 0.48);
   ctx.restore();
 
-  // Outer + inner gold borders
-  ctx.strokeStyle = '#d49d35';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.roundRect(cardX, cardY, cardW, cardH, 42);
-  ctx.stroke();
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#181412';
+  ctx.font = `800 34px ${sansFont}`;
+  ctx.fillText(isSg ? 'CCC SG Bilingual' : 'CCCJB Bilingual', 158, headerY + 12);
 
-  ctx.strokeStyle = 'rgba(180, 128, 36, 0.42)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(cardX + 16, cardY + 16, cardW - 32, cardH - 32, 30);
-  ctx.stroke();
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#5e5045';
+  ctx.font = `700 22px ${sansFont}`;
+  ctx.fillText('JESUS THE KING OF GLORY', W - 52, headerY + 9);
 
-  // 3. Top Header Ribbon & Manger Crown Crest
-  const accentDark = isSg ? '#064e3b' : '#7f0e13';
-  const accentMid = isSg ? '#047857' : '#a1161c';
+  // 3. Signature Scalloped Postage-Stamp Border
+  const stampX = 52;
+  const stampY = 166;
+  const stampW = W - 104;
+  const stampH = H - stampY - 56;
+  const borderThickness = 36;
 
-  ctx.fillStyle = accentDark;
-  ctx.beginPath();
-  ctx.roundRect(cardX + 26, cardY + 26, cardW - 52, 330, 26);
-  ctx.fill();
+  // Draw solid stamp rectangle then punch clean circular perforations along all 4 sides
+  ctx.fillStyle = brandColor;
+  ctx.fillRect(stampX, stampY, stampW, stampH);
 
-  const headerGrad = ctx.createLinearGradient(cardX, cardY + 26, cardX + cardW, cardY + 356);
-  headerGrad.addColorStop(0, isSg ? 'rgba(16, 185, 129, 0.2)' : 'rgba(251, 191, 36, 0.16)');
-  headerGrad.addColorStop(1, 'rgba(0, 0, 0, 0.15)');
-  ctx.fillStyle = headerGrad;
-  ctx.beginPath();
-  ctx.roundRect(cardX + 26, cardY + 26, cardW - 52, 330, 26);
-  ctx.fill();
-
-  drawMangerCrownCrest(ctx, W / 2, cardY + 104, 1.05);
-
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#fde68a';
-  ctx.font = `800 22px ${sansFont}`;
-  ctx.fillText(
-    isSg
-      ? 'CCC SG BILINGUAL  ·  கிறிஸ்துமஸ் கொண்டாட்டம்'
-      : 'CCCJB BILINGUAL  ·  கிறிஸ்துமஸ் கொண்டாட்டம்',
-    W / 2,
-    cardY + 194
-  );
-
-  ctx.fillStyle = '#ffffff';
-  ctx.font = `700 50px ${serifFont}`;
-  ctx.fillText(
-    isSg ? 'A CHRISTMAS CELEBRATION' : 'JESUS, THE KING OF GLORY',
-    W / 2,
-    cardY + 258
-  );
-
-  ctx.fillStyle = '#fef3c7';
-  ctx.font = `700 32px ${sansFont}`;
-  ctx.fillText(
-    isSg ? 'இயேசு, மகிமையின் ராஜா · சிங்கப்பூர்' : 'இயேசு, மகிமையின் ராஜா',
-    W / 2,
-    cardY + 308
-  );
-
-  ctx.fillStyle = 'rgba(254, 243, 199, 0.85)';
-  ctx.font = `600 21px ${sansFont}`;
-  ctx.fillText('A Bilingual Christmas Celebration (English & தமிழ்)', W / 2, cardY + 340);
-
-  // 4. Personalized Guest / Church Family Spotlight Box
-  const hasMemberGuests = Boolean(params.memberInvitedGuests && params.memberInvitedGuests.length > 0);
-  const guestBoxY = cardY + 388;
-  const guestBoxH = hasMemberGuests ? 306 : 264;
-  ctx.fillStyle = '#ffffff';
-  ctx.strokeStyle = '#d49d35';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.roundRect(cardX + 54, guestBoxY, cardW - 108, guestBoxH, 28);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = '#9a6714';
-  ctx.font = `800 22px ${sansFont}`;
-  ctx.fillText(
-    hasMemberGuests
-      ? 'CHURCH FAMILY & INVITED GUESTS  ·  சபை குடும்ப அழைப்பிதழ்'
-      : params.invitedByName
-        ? `SPECIALLY INVITED BY ${params.invitedByName.toUpperCase()}  ·  அன்புடன் அழைக்கிறோம்`
-        : 'SPECIALLY INVITED  ·  அன்புடன் அழைக்கிறோம்',
-    W / 2,
-    guestBoxY + 48
-  );
-
-  // Guest or Member name (auto-scale to fit gracefully)
-  const cleanName = (params.guestName || 'Valued Guest').trim();
-  let nameSize = hasMemberGuests ? 52 : 58;
-  ctx.font = `800 ${nameSize}px ${serifFont}`;
-  while (ctx.measureText(cleanName).width > cardW - 180 && nameSize > 30) {
-    nameSize -= 3;
-    ctx.font = `800 ${nameSize}px ${serifFont}`;
+  // Subtle dot texture inside the crimson stamp border
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+  for (let py = stampY + 8; py < stampY + stampH; py += 14) {
+    for (let px = stampX + 8; px < stampX + stampW; px += 14) {
+      if (
+        px < stampX + borderThickness ||
+        px > stampX + stampW - borderThickness ||
+        py < stampY + borderThickness ||
+        py > stampY + stampH - borderThickness
+      ) {
+        ctx.beginPath();
+        ctx.arc(px, py, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
   }
-  ctx.fillStyle = accentDark;
-  ctx.fillText(cleanName, W / 2, guestBoxY + (hasMemberGuests ? 114 : 130));
 
-  // Reserved Seats Pill (English + Tamil)
+  // Punch outer postage-stamp scallops with outerBg color
+  ctx.fillStyle = outerBg;
+  const holeR = 13;
+  const stepX = stampW / 24;
+  for (let i = 1; i < 24; i++) {
+    const hx = stampX + i * stepX;
+    ctx.beginPath();
+    ctx.arc(hx, stampY, holeR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(hx, stampY + stampH, holeR, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const countY = Math.round(stampH / stepX);
+  const stepY = stampH / countY;
+  for (let j = 1; j < countY; j++) {
+    const hy = stampY + j * stepY;
+    ctx.beginPath();
+    ctx.arc(stampX, hy, holeR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(stampX + stampW, hy, holeR, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Warm ivory inner sheet
+  const innerX = stampX + borderThickness;
+  const innerY = stampY + borderThickness;
+  const innerW = stampW - borderThickness * 2;
+  const innerH = stampH - borderThickness * 2;
+  ctx.fillStyle = innerPaper;
+  ctx.fillRect(innerX, innerY, innerW, innerH);
+
+  // 4. Inner Content (Clean Left-Aligned Editorial Layout Matching Reference)
+  const padX = innerX + 64;
+  const contentW = innerW - 128;
+  let y = innerY + 76;
+
+  // Two forest-green dots + eyebrow label
+  ctx.fillStyle = checkGreen;
+  ctx.beginPath();
+  ctx.arc(padX + 10, y - 8, 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(padX + 38, y - 8, 9, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#5e5248';
+  ctx.font = `700 22px ${sansFont}`;
+  const eyebrowText = hasMemberGuests
+    ? 'CHURCH FAMILY · REMINDER PASS'
+    : params.invitedByName
+      ? `SPECIALLY INVITED BY ${params.invitedByName.toUpperCase()}`
+      : 'SPECIALLY INVITED · VIP PASS';
+  ctx.fillText(eyebrowText, padX + 66, y);
+
+  // Checkmark circle + "YOU'RE IN, <NAME>!"
+  y += 96;
+  drawCardIcon(ctx, 'check', padX + 26, y - 16, checkGreen);
+
+  const cleanName = (params.guestName || 'Friend').trim().toUpperCase();
+  const headlineText = `YOU’RE IN, ${cleanName}!`;
+  let headSize = 52;
+  ctx.font = `700 ${headSize}px ${serifFont}`;
+  while (ctx.measureText(headlineText).width > contentW - 76 && headSize > 28) {
+    headSize -= 2;
+    ctx.font = `700 ${headSize}px ${serifFont}`;
+  }
+  ctx.fillStyle = brandColor;
+  ctx.fillText(headlineText, padX + 70, y);
+
+  // Warm subtitle with bold seat count (matching reference card typography)
+  y += 66;
   const seats = Math.max(1, Math.round(params.seats || 1));
+  const seatLabel = seats === 1 ? '1 seat' : `${seats} seats`;
   const totalInvitedSeats = (params.memberInvitedGuests ?? []).reduce(
     (sum, g) => sum + Math.max(1, g.seats || 1),
     0
   );
-  const seatsText = hasMemberGuests
-    ? `⛪  ${seats} Family  +  ✨ ${totalInvitedSeats} Invited ${totalInvitedSeats === 1 ? 'Guest' : 'Guests'}`
-    : seats === 1
-      ? '🎟️  1 Seat Reserved  ·  1 இருக்கை முன்பதிவு'
-      : `🎟️  ${seats} Seats Reserved  ·  ${seats} இருக்கைகள் முன்பதிவு`;
-  ctx.font = `800 24px ${sansFont}`;
-  const pillW = Math.min(cardW - 150, Math.max(540, ctx.measureText(seatsText).width + 68));
-  const pillX = (W - pillW) / 2;
-  const pillY = guestBoxY + (hasMemberGuests ? 142 : 166);
-  ctx.fillStyle = accentMid;
-  ctx.beginPath();
-  ctx.roundRect(pillX, pillY, pillW, 58, 999);
-  ctx.fill();
 
-  ctx.fillStyle = '#ffffff';
-  ctx.fillText(seatsText, W / 2, pillY + 37);
+  const regularFont = `500 32px ${sansFont}`;
+  const boldFont = `800 32px ${sansFont}`;
+  const leadSegments: Array<{ text: string; bold?: boolean }> = hasMemberGuests
+    ? [
+        { text: 'We’ve saved ' },
+        { text: `${seats} family ${seats === 1 ? 'seat' : 'seats'}`, bold: true },
+        { text: ' + ' },
+        {
+          text: `${totalInvitedSeats} invited guest ${totalInvitedSeats === 1 ? 'seat' : 'seats'}`,
+          bold: true,
+        },
+        { text: ' for you. See you at our Christmas Eve Celebration!' },
+      ]
+    : [
+        { text: 'We’ve saved ' },
+        { text: seatLabel, bold: true },
+        {
+          text: isSg
+            ? ' for you. We’re expecting you at our Christmas Celebration!'
+            : ' for you. We’re expecting you at our Christmas Eve Celebration!',
+        },
+      ];
 
-  if (hasMemberGuests && params.memberInvitedGuests) {
-    const guestSummary = params.memberInvitedGuests
-      .map((g) => `${g.name.trim()} (${g.seats})`)
-      .join('  ·  ');
-    ctx.fillStyle = '#065f46';
-    ctx.font = `800 22px ${sansFont}`;
-    const gLines = wrapLines(ctx, `✨ Bringing: ${guestSummary}`, cardW - 170);
-    let gy = pillY + 92;
-    for (const line of gLines.slice(0, 2)) {
-      ctx.fillText(line, W / 2, gy);
-      gy += 30;
+  // Word-wrap inline bold/regular spans neatly across max 3 lines
+  const words: Array<{ text: string; bold: boolean }> = [];
+  for (const seg of leadSegments) {
+    const parts = seg.text.split(/(\s+)/);
+    for (const part of parts) {
+      if (!part) continue;
+      words.push({ text: part, bold: Boolean(seg.bold) });
+    }
+  }
+  const richLines: Array<Array<{ text: string; bold: boolean }>> = [[]];
+  let lineWidth = 0;
+  for (const token of words) {
+    const isSpace = /^\s+$/.test(token.text);
+    if (isSpace && richLines[richLines.length - 1].length === 0) continue;
+    ctx.font = token.bold ? boldFont : regularFont;
+    const tokenW = ctx.measureText(token.text).width;
+    if (!isSpace && lineWidth + tokenW > contentW && richLines[richLines.length - 1].length > 0) {
+      richLines.push([token]);
+      lineWidth = tokenW;
+    } else {
+      richLines[richLines.length - 1].push(token);
+      lineWidth += tokenW;
     }
   }
 
-  // 5. Bible Verse (Psalm 24:10)
-  const verseY = guestBoxY + guestBoxH + (hasMemberGuests ? 42 : 54);
-  ctx.fillStyle = '#5c4333';
-  ctx.font = `italic 600 24px ${serifFont}`;
-  ctx.fillText(
-    '“Who is this King of glory? The Lord of hosts, He is the King of glory.”',
-    W / 2,
-    verseY
-  );
-  ctx.fillStyle = '#8a5a18';
-  ctx.font = `700 20px ${sansFont}`;
-  ctx.fillText('Psalm 24:10  ·  சங்கீதம் 24:10', W / 2, verseY + 36);
+  ctx.fillStyle = '#261e1a';
+  ctx.textAlign = 'left';
+  for (const rLine of richLines.slice(0, 3)) {
+    let cursorX = padX;
+    for (const token of rLine) {
+      ctx.font = token.bold ? boldFont : regularFont;
+      ctx.fillText(token.text, cursorX, y);
+      cursorX += ctx.measureText(token.text).width;
+    }
+    y += 46;
+  }
 
-  // Gold divider rule
-  const divY = verseY + 66;
-  ctx.strokeStyle = 'rgba(180, 128, 36, 0.45)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(cardX + 110, divY);
-  ctx.lineTo(W - cardX - 110, divY);
-  ctx.stroke();
+  // If church member has invited guests, show clean guest list pill right below subtitle
+  if (hasMemberGuests && params.memberInvitedGuests) {
+    y += 8;
+    const guestSummary = params.memberInvitedGuests
+      .map((g) => `${g.name.trim()} (${g.seats})`)
+      .join(' · ');
+    const gText = `Guests you’re bringing: ${guestSummary}`;
+    ctx.font = `700 24px ${sansFont}`;
+    const gLines = wrapLines(ctx, gText, contentW - 44);
+    const boxH = 34 + gLines.slice(0, 2).length * 34;
+    ctx.fillStyle = '#eef8f3';
+    ctx.strokeStyle = '#79c2a2';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(padX, y - 22, contentW, boxH, 16);
+    ctx.fill();
+    ctx.stroke();
 
-  // 6. Date, Time & Venue Details (English + Tamil)
-  const detY = divY + 56;
-  ctx.fillStyle = accentDark;
-  ctx.font = `900 34px ${sansFont}`;
-  ctx.fillText(
-    isSg
-      ? `📅  ${SINGAPORE_INVITE.dateLabel}  ·  ${SINGAPORE_INVITE.timeLabel}`
-      : `📅  ${KING_OF_GLORY_INVITE.dateLabel}  ·  ${KING_OF_GLORY_INVITE.timeLabel}`,
-    W / 2,
-    detY
-  );
+    ctx.fillStyle = '#065f46';
+    let gy = y + 10;
+    for (const gl of gLines.slice(0, 2)) {
+      ctx.fillText(gl, padX + 22, gy);
+      gy += 34;
+    }
+    y += boxH + 14;
+  }
 
-  ctx.fillStyle = '#6b4c35';
-  ctx.font = `700 25px ${sansFont}`;
-  ctx.fillText(
-    isSg
-      ? 'சனி, 19 டிசம்பர் 2026  ·  மாலை 6:00 மணி'
-      : 'வியாழன், 24 டிசம்பர் 2026  ·  மாலை 7:30 மணி  (Doors open 7:15 PM)',
-    W / 2,
-    detY + 42
-  );
+  // 5. Three Crisp Icon Detail Rows (Date, Time, Venue)
+  y += 34;
+  const rows: ReadonlyArray<{
+    icon: 'calendar' | 'clock' | 'pin';
+    title: string;
+    subtitle: string;
+  }> = isSg
+    ? [
+        {
+          icon: 'calendar',
+          title: SINGAPORE_INVITE.dateLabel,
+          subtitle: 'Christmas Celebration Service · Free Entry',
+        },
+        {
+          icon: 'clock',
+          title: SINGAPORE_INVITE.timeLabel,
+          subtitle: 'Please arrive by 5:45 PM',
+        },
+        {
+          icon: 'pin',
+          title: SG_VENUE_FULL_LABEL,
+          subtitle: `${SG_VENUE_ADDRESS_LABEL} · MacPherson MRT (200 m)`,
+        },
+      ]
+    : [
+        {
+          icon: 'calendar',
+          title: KING_OF_GLORY_INVITE.dateLabel,
+          subtitle: 'Christmas Eve Celebration · Free Entry',
+        },
+        {
+          icon: 'clock',
+          title: KING_OF_GLORY_INVITE.timeLabel,
+          subtitle: 'Please arrive by 7:15 PM · Park Level 4+ → Lift Level 8',
+        },
+        {
+          icon: 'pin',
+          title: `${KING_OF_GLORY_INVITE.venue.building}, ${KING_OF_GLORY_INVITE.venue.floor}`,
+          subtitle: `${KING_OF_GLORY_INVITE.venue.room} · ${VENUE_ADDRESS_LABEL}`,
+        },
+      ];
 
-  ctx.fillStyle = '#1c1917';
-  ctx.font = `800 32px ${sansFont}`;
-  ctx.fillText(
-    isSg ? `📍  ${SG_VENUE_FULL_LABEL}` : `📍  ${VENUE_FULL_LABEL}`,
-    W / 2,
-    detY + 108
-  );
+  for (const row of rows) {
+    const circleCx = padX + 38;
+    const circleCy = y + 20;
+    ctx.fillStyle = iconBgColor;
+    ctx.beginPath();
+    ctx.arc(circleCx, circleCy, 38, 0, Math.PI * 2);
+    ctx.fill();
+    drawCardIcon(ctx, row.icon, circleCx, circleCy, brandColor);
 
-  ctx.fillStyle = '#574233';
-  ctx.font = `600 24px ${sansFont}`;
-  ctx.fillText(
-    isSg ? SG_VENUE_ADDRESS_LABEL : VENUE_ADDRESS_LABEL,
-    W / 2,
-    detY + 146
-  );
+    const textX = padX + 102;
+    const textW = contentW - 102;
 
-  // 7. Arrival & Parking Box (English + Tamil)
-  const parkY = detY + 188;
-  ctx.fillStyle = '#fff8e6';
-  ctx.strokeStyle = '#d49d35';
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.roundRect(cardX + 54, parkY, cardW - 108, 138, 24);
-  ctx.fill();
-  ctx.stroke();
+    ctx.fillStyle = '#181412';
+    ctx.font = `800 32px ${sansFont}`;
+    ctx.fillText(row.title, textX, y + 12);
 
-  ctx.fillStyle = accentDark;
-  ctx.font = `800 24px ${sansFont}`;
-  ctx.fillText(
-    isSg
-      ? '🚇  Nearest MRT: MacPherson MRT (Exit B · 200 m walk)'
-      : '🅿️  Park at Level 4 & above  →  Take Car Park Lift to Level 8',
-    W / 2,
-    parkY + 52
-  );
+    ctx.fillStyle = '#5c4e44';
+    ctx.font = `500 26px ${sansFont}`;
+    const detailLines = wrapLines(ctx, row.subtitle, textW);
+    let dy = y + 50;
+    for (const dl of detailLines.slice(0, 3)) {
+      ctx.fillText(dl, textX, dy);
+      dy += 36;
+    }
 
-  ctx.fillStyle = '#6b4c35';
-  ctx.font = `700 22px ${sansFont}`;
-  ctx.fillText(
-    isSg
-      ? 'அருகிலுள்ள MRT: MacPherson MRT (Exit B · 200 மீ)'
-      : 'நிலை 4-க்கு மேல் பார்க் செய்து → லிஃப்ட் மூலம் நிலை 8 செல்லவும்',
-    W / 2,
-    parkY + 96
-  );
+    y = Math.max(y + 114, dy + 22);
+  }
 
-  // 8. Footer Celebration Strip
-  const footY = cardY + cardH - 72;
-  ctx.fillStyle = accentDark;
-  ctx.font = `900 24px ${sansFont}`;
-  ctx.fillText(
-    isSg
-      ? 'FREE ENTRY  ·  இலவச அனுமதி  ·  We’re expecting you!'
-      : 'FREE ENTRY  ·  🍽️ Free Food  ·  🎁 Lucky Draw  ·  🎭 Drama & Dance',
-    W / 2,
-    footY
-  );
+  // 6. Clean Perks Strip at Bottom of Stamp (JB only)
   if (!isSg) {
-    ctx.fillStyle = '#8a5a18';
-    ctx.font = `700 20px ${sansFont}`;
-    ctx.fillText(
-      'இலவச அனுமதி · இலவச உணவு · அதிர்ஷ்ட குலுக்கல் · நாடகம் & நடனம்',
-      W / 2,
-      footY + 34
-    );
+    const perkY = innerY + innerH - 72;
+    ctx.strokeStyle = 'rgba(139, 14, 21, 0.16)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(padX, perkY - 26);
+    ctx.lineTo(innerX + innerW - 64, perkY - 26);
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = brandColor;
+    ctx.font = `800 24px ${sansFont}`;
+    ctx.fillText('FREE ENTRY  ·  FREE FOOD  ·  LUCKY DRAW  ·  DRAMA & DANCE', W / 2, perkY + 14);
   }
 
   return canvas;

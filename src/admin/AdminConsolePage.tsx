@@ -1379,8 +1379,8 @@ export function AdminConsolePage({
                         className="btn btn--sm admin-card-wa-btn"
                         title={
                           isChurchMember
-                            ? 'Copies/shares EN + தமிழ் Church Member Reminder card (listing their invited guests) + opens WhatsApp with /reserve link'
-                            : 'Copies/shares personalized EN + தமிழ் invitation PNG card AND opens WhatsApp with the Yes, I’m Coming! RSVP link'
+                            ? 'Copies/shares Church Member Reminder card (listing their invited guests) + opens WhatsApp with /reserve link'
+                            : 'Copies/shares personalized invitation card PNG AND opens WhatsApp with the Yes, I’m Coming! RSVP link'
                         }
                         onClick={() => void handleSendCardAndWhatsApp(rec)}
                       >
@@ -2458,7 +2458,7 @@ export function AdminConsolePage({
               )}
             </div>
             <span className="adm-followup-bar__hint">
-              Tap <strong>🎟️ Card + WA</strong> on any row to attach their personalized EN + தமிழ் card PNG with their “Yes, I’m Coming!” link.
+              Tap <strong>🎟️ Card + WA</strong> on any row to attach their clean invitation card PNG with their bilingual WhatsApp message &amp; “Yes, I’m Coming!” link.
             </span>
           </div>
 

@@ -5,7 +5,6 @@ import { renderBilingualInviteCardBlob } from '../lib/ticketCanvas.ts';
 import {
   KING_OF_GLORY_INVITE,
   VENUE_ADDRESS_LABEL,
-  VENUE_FULL_LABEL,
   VENUE_NAV_LINKS,
   buildInviteGoogleCalendarUrl,
   buildInviteIcsContent,
@@ -23,6 +22,7 @@ import {
   CheckCircleIcon,
   DownloadIcon,
   MapPinIcon,
+  TimerClockIcon,
   WazeIcon,
 } from '../components/Icons.tsx';
 import { ConfettiBurst } from '../components/ConfettiBurst.tsx';
@@ -161,321 +161,329 @@ export function PersonalInvitePage({ code }: PersonalInvitePageProps) {
         {loading ? (
           <div className="pinv-state-card" role="status">
             <p>Loading your personal Christmas invitation…</p>
-            <p className="pinv-ta">உங்கள் சிறப்பு கிறிஸ்துமஸ் அழைப்பிதழ் ஏற்றப்படுகிறது…</p>
           </div>
         ) : !invite ? (
           <div className="pinv-state-card" role="alert">
             <h1>Invitation Not Found</h1>
             <p>{error || 'We could not find an invitation for this link.'}</p>
-            <a href="/register" className="pinv-btn pinv-btn--gold">
+            <a href="/register" className="pinv-btn pinv-btn--primary">
               Register for Christmas Celebration →
             </a>
           </div>
         ) : (
           <>
-            {/* Personalized Bilingual Invitation Card */}
-            <article className="pinv-card" aria-label="Personal Christmas Celebration Invitation">
-              <div className="pinv-card__header">
-                <span className="pinv-logo-ring" aria-hidden="true">
-                  <img src="/favicon.svg" alt="" width="44" height="44" />
+            {/* Top Brand Header Bar matching official confirmation card */}
+            <header className="pinv-topbar">
+              <div className="pinv-brand">
+                <span className="pinv-crest" aria-hidden="true">
+                  <img src="/favicon.svg" alt="" width="34" height="34" />
                 </span>
-                <span className="pinv-eyebrow">
-                  {isSg
-                    ? 'CCC SG BILINGUAL · கிறிஸ்துமஸ் கொண்டாட்டம்'
-                    : 'CCCJB BILINGUAL · கிறிஸ்துமஸ் கொண்டாட்டம்'}
-                </span>
-                <h1 className="pinv-title">
-                  {isSg ? 'A Christmas Celebration' : KING_OF_GLORY_INVITE.title}
-                </h1>
-                <p className="pinv-title-ta">
-                  {isSg
-                    ? 'இயேசு, மகிமையின் ராஜா · சிங்கப்பூர்'
-                    : 'இயேசு, மகிமையின் ராஜா'}
-                </p>
-                <p className="pinv-tagline">
-                  {isSg
-                    ? 'A Bilingual Christmas Celebration · English & தமிழ்'
-                    : 'Christmas Eve Celebration · English & தமிழ்'}
-                </p>
+                <strong>{isSg ? 'CCC SG Bilingual' : 'CCCJB Bilingual'}</strong>
               </div>
+              <span className="pinv-theme-label">JESUS THE KING OF GLORY</span>
+            </header>
 
-              {/* Personalized Guest Name & Seats Spotlight */}
-              <div className="pinv-guest-box">
-                <span className="pinv-guest-box__label">
-                  SPECIALLY INVITED VIP · அன்புடன் எதிர்பார்க்கிறோம்
-                </span>
-                <strong className="pinv-guest-box__name">{invite.guestName}</strong>
-                <span className="pinv-guest-box__seats">
-                  🎟️ {invite.seats} {invite.seats === 1 ? 'Seat Reserved' : 'Seats Reserved'} ·{' '}
-                  {invite.seats} {invite.seats === 1 ? 'இருக்கை' : 'இருக்கைகள்'}
-                </span>
-                {!isSg && (
-                  <div className="pinv-perks-strip">
-                    <span>✨ FREE ENTRY</span>
-                    <span>🍽️ Free Food</span>
-                    <span>🎁 Lucky Draw</span>
-                    <span>🎭 Drama &amp; Dance</span>
-                  </div>
-                )}
-              </div>
-
-              {/* 1-Tap "Yes, I'm Coming!" RSVP Confirmation Box */}
-              <section
-                className={`pinv-rsvp-box pinv-rsvp-box--${invite.rsvpStatus}`}
-                aria-live="polite"
-              >
-                {invite.rsvpStatus === 'confirmed' ? (
-                  <>
-                    <div className="pinv-rsvp-confirmed-badge">
-                      <CheckCircleIcon size={22} />
-                      <div>
-                        <strong>We’ve confirmed your seats! See you there! 🎉</strong>
-                        <span>உங்கள் வருகை உறுதி செய்யப்பட்டது! சந்திப்போம்!</span>
-                      </div>
-                    </div>
-                    {invite.source === 'register' && (
-                      <div className="pinv-seat-adjust">
-                        <span>Need to update seats? / இருக்கை மாற்ற வேண்டுமா?</span>
-                        <div className="pinv-stepper">
-                          <button
-                            type="button"
-                            disabled={saving || seatDraft <= 1}
-                            onClick={() => setSeatDraft((s) => Math.max(1, s - 1))}
-                            aria-label="Decrease seats"
-                          >
-                            −
-                          </button>
-                          <strong>{seatDraft}</strong>
-                          <button
-                            type="button"
-                            disabled={saving || seatDraft >= 20}
-                            onClick={() => setSeatDraft((s) => Math.min(20, s + 1))}
-                            aria-label="Increase seats"
-                          >
-                            +
-                          </button>
-                          {seatDraft !== invite.seats && (
-                            <button
-                              type="button"
-                              className="pinv-btn pinv-btn--emerald pinv-btn--sm"
-                              disabled={saving}
-                              onClick={() => void handleRsvp('confirmed')}
-                            >
-                              {saving ? 'Saving…' : 'Update Seats'}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <div className="pinv-rsvp-prompt">
-                      <strong>Will you be joining us?</strong>
-                      <span>நீங்கள் கொண்டாட்டத்திற்கு வருகிறீர்களா?</span>
-                    </div>
-
-                    {invite.source === 'register' && (
-                      <div className="pinv-seat-adjust">
-                        <span>Total coming (including you) / மொத்த நபர்கள்:</span>
-                        <div className="pinv-stepper">
-                          <button
-                            type="button"
-                            disabled={saving || seatDraft <= 1}
-                            onClick={() => setSeatDraft((s) => Math.max(1, s - 1))}
-                            aria-label="Decrease seats"
-                          >
-                            −
-                          </button>
-                          <strong>{seatDraft}</strong>
-                          <button
-                            type="button"
-                            disabled={saving || seatDraft >= 20}
-                            onClick={() => setSeatDraft((s) => Math.min(20, s + 1))}
-                            aria-label="Increase seats"
-                          >
-                            +
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    <button
-                      type="button"
-                      className="pinv-btn pinv-btn--confirm"
-                      disabled={saving}
-                      onClick={() => void handleRsvp('confirmed')}
-                    >
-                      <CheckCircleIcon size={20} />
-                      <span>
-                        {saving
-                          ? 'Confirming…'
-                          : 'Yes, I’m Coming! · ஆம், நான் வருகிறேன்!'}
+            {/* Clean Postage-Stamp Invitation Card (English Only, Matches /register Card) */}
+            <div className="rg-shadow">
+              <div className={`rg-stamp rg-stamp--cream${isSg ? ' pinv-stamp--sg' : ''}`}>
+                <div className="rg-stamp__paper">
+                  <article
+                    className="pinv-sheet"
+                    aria-label="Personal Christmas Celebration Invitation"
+                  >
+                    <div className="pinv-eyebrow-row">
+                      <span className="pinv-dots" aria-hidden="true">
+                        <i />
+                        <i />
                       </span>
-                    </button>
+                      <span>
+                        {invite.rsvpStatus === 'confirmed'
+                          ? 'CONFIRMED · ALL SET'
+                          : 'SPECIALLY INVITED · VIP PASS'}
+                      </span>
+                    </div>
 
-                    {invite.rsvpStatus === 'declined' ? (
-                      <p className="pinv-declined-note">
-                        We noted you can’t make it — tap above anytime if your plans change! ❤️
-                      </p>
-                    ) : (
-                      <button
-                        type="button"
-                        className="pinv-decline-link"
-                        disabled={saving}
-                        onClick={() => void handleRsvp('declined')}
-                      >
-                        Unable to attend? Let us know · வர முடியவில்லையா?
-                      </button>
+                    <div className="pinv-headline-row">
+                      <span className="pinv-check-ring" aria-hidden="true">
+                        <CheckCircleIcon size={24} />
+                      </span>
+                      <h1 className="pinv-guest-box__name">
+                        YOU’RE IN, {invite.guestName.trim().toUpperCase()}!
+                      </h1>
+                    </div>
+
+                    <p className="pinv-lead">
+                      We’ve saved{' '}
+                      <strong>
+                        {invite.seats} {invite.seats === 1 ? 'seat' : 'seats'}
+                      </strong>{' '}
+                      for you. We’re expecting you at our{' '}
+                      {isSg ? 'Christmas Celebration!' : 'Christmas Eve Celebration!'}
+                    </p>
+
+                    <div className="pinv-details">
+                      <div className="pinv-detail-row">
+                        <span className="pinv-detail-circle" aria-hidden="true">
+                          <CalendarIcon size={18} />
+                        </span>
+                        <div>
+                          <strong>
+                            {isSg ? SINGAPORE_INVITE.dateLabel : KING_OF_GLORY_INVITE.dateLabel}
+                          </strong>
+                          <span>
+                            {isSg
+                              ? 'Christmas Celebration Service · Free Entry'
+                              : 'Christmas Eve Celebration · Free Entry'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="pinv-detail-row">
+                        <span className="pinv-detail-circle" aria-hidden="true">
+                          <TimerClockIcon size={18} />
+                        </span>
+                        <div>
+                          <strong>
+                            {isSg ? SINGAPORE_INVITE.timeLabel : KING_OF_GLORY_INVITE.timeLabel}
+                          </strong>
+                          <span>
+                            {isSg
+                              ? 'Please arrive by 5:45 PM'
+                              : 'Please arrive by 7:15 PM · Park Level 4+ → Lift Level 8'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="pinv-detail-row">
+                        <span className="pinv-detail-circle" aria-hidden="true">
+                          <MapPinIcon size={18} />
+                        </span>
+                        <div>
+                          <strong>
+                            {isSg
+                              ? SG_VENUE_FULL_LABEL
+                              : `${KING_OF_GLORY_INVITE.venue.building}, ${KING_OF_GLORY_INVITE.venue.floor}`}
+                          </strong>
+                          <span>
+                            {isSg
+                              ? `${SG_VENUE_ADDRESS_LABEL} · Nearest MRT: MacPherson MRT (200 m)`
+                              : `${KING_OF_GLORY_INVITE.venue.room} · ${VENUE_ADDRESS_LABEL}`}
+                          </span>
+                        </div>
+                      </div>
+
+                      {invite.needsTransport && (
+                        <div className="pinv-transport-note">
+                          <strong>🚐 Transport Requested</strong>
+                          <span>
+                            {invite.pickupArea
+                              ? `Pickup area: ${invite.pickupArea} — our team will coordinate with you.`
+                              : 'Our church team will message you to coordinate your ride.'}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    {!isSg && (
+                      <div className="pinv-perks-footer">
+                        FREE ENTRY · FREE FOOD · LUCKY DRAW · DRAMA &amp; DANCE
+                      </div>
                     )}
-                  </>
-                )}
-
-                {error && (
-                  <p className="pinv-error" role="alert">
-                    {error}
-                  </p>
-                )}
-              </section>
-
-              {/* Bilingual Event Details */}
-              <div className="pinv-details">
-                <div className="pinv-detail-row">
-                  <span className="pinv-detail-icon" aria-hidden="true">📅</span>
-                  <div>
-                    <strong>
-                      {isSg
-                        ? `${SINGAPORE_INVITE.dateLabel} · ${SINGAPORE_INVITE.timeLabel}`
-                        : `${KING_OF_GLORY_INVITE.dateLabel} · ${KING_OF_GLORY_INVITE.timeLabel}`}
-                    </strong>
-                    <span>
-                      {isSg
-                        ? 'சனி, 19 டிசம்பர் 2026 · மாலை 6:00 மணி (Arrive by 5:45 PM)'
-                        : 'வியாழன், 24 டிசம்பர் 2026 · மாலை 7:30 மணி (Doors open 7:15 PM)'}
-                    </span>
-                  </div>
+                  </article>
                 </div>
+              </div>
+            </div>
 
-                <div className="pinv-detail-row">
-                  <span className="pinv-detail-icon" aria-hidden="true">📍</span>
-                  <div>
-                    <strong>{isSg ? SG_VENUE_FULL_LABEL : VENUE_FULL_LABEL}</strong>
-                    <span>{isSg ? SG_VENUE_ADDRESS_LABEL : VENUE_ADDRESS_LABEL}</span>
-                  </div>
-                </div>
-
-                <div className="pinv-detail-row pinv-detail-row--parking">
-                  <span className="pinv-detail-icon" aria-hidden="true">
-                    {isSg ? '🚇' : '🅿️'}
-                  </span>
-                  <div>
-                    <strong>
-                      {isSg
-                        ? 'Nearest MRT: MacPherson MRT (Exit B · 200 m walk)'
-                        : 'Parking & Lift: Park at Level 4 & above → Lift to Level 8'}
-                    </strong>
-                    <span>
-                      {isSg
-                        ? 'அருகிலுள்ள MRT: MacPherson MRT (Exit B · 200 மீ)'
-                        : 'நிலை 4-க்கு மேல் பார்க் செய்து → லிஃப்ட் மூலம் நிலை 8, Auditorium 3 செல்லவும்'}
-                    </span>
-                  </div>
-                </div>
-
-                {invite.needsTransport && (
-                  <div className="pinv-detail-row pinv-detail-row--transport">
-                    <span className="pinv-detail-icon" aria-hidden="true">🚐</span>
+            {/* 1-Tap "Yes, I'm Coming!" RSVP Confirmation Box */}
+            <section
+              className={`pinv-rsvp-box pinv-rsvp-box--${invite.rsvpStatus}`}
+              aria-live="polite"
+            >
+              {invite.rsvpStatus === 'confirmed' ? (
+                <>
+                  <div className="pinv-rsvp-confirmed-badge">
+                    <CheckCircleIcon size={22} />
                     <div>
-                      <strong>Transport Requested · போக்குவரத்து ஏற்பாடு</strong>
+                      <strong>We’ve confirmed your seats! See you there! 🎉</strong>
                       <span>
-                        {invite.pickupArea
-                          ? `Pickup area: ${invite.pickupArea} — our team will coordinate with you!`
-                          : 'Our church team will message you to coordinate your ride!'}
+                        {invite.seats} {invite.seats === 1 ? 'seat' : 'seats'} reserved for{' '}
+                        {invite.guestName}
                       </span>
                     </div>
                   </div>
-                )}
-              </div>
+                  {invite.source === 'register' && (
+                    <div className="pinv-seat-adjust">
+                      <span>Need to update your seat count?</span>
+                      <div className="pinv-stepper">
+                        <button
+                          type="button"
+                          disabled={saving || seatDraft <= 1}
+                          onClick={() => setSeatDraft((s) => Math.max(1, s - 1))}
+                          aria-label="Decrease seats"
+                        >
+                          −
+                        </button>
+                        <strong>{seatDraft}</strong>
+                        <button
+                          type="button"
+                          disabled={saving || seatDraft >= 20}
+                          onClick={() => setSeatDraft((s) => Math.min(20, s + 1))}
+                          aria-label="Increase seats"
+                        >
+                          +
+                        </button>
+                        {seatDraft !== invite.seats && (
+                          <button
+                            type="button"
+                            className="pinv-btn pinv-btn--emerald pinv-btn--sm"
+                            disabled={saving}
+                            onClick={() => void handleRsvp('confirmed')}
+                          >
+                            {saving ? 'Saving…' : 'Update Seats'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div className="pinv-rsvp-prompt">
+                    <strong>Will you be joining us?</strong>
+                    <span>Tap below to confirm your seats in one click.</span>
+                  </div>
 
-              {/* Action Buttons: Save Bilingual Card + Maps + Calendar */}
-              <div className="pinv-actions">
-                <button
-                  type="button"
-                  className="pinv-btn pinv-btn--gold"
-                  disabled={cardBusy}
-                  onClick={() => void handleDownloadCard()}
-                >
-                  <DownloadIcon size={18} />
-                  <span>
-                    {cardBusy
-                      ? 'Preparing Card…'
-                      : 'Save Invitation Card (EN + தமிழ்)'}
-                  </span>
-                </button>
+                  {invite.source === 'register' && (
+                    <div className="pinv-seat-adjust">
+                      <span>Total coming (including you):</span>
+                      <div className="pinv-stepper">
+                        <button
+                          type="button"
+                          disabled={saving || seatDraft <= 1}
+                          onClick={() => setSeatDraft((s) => Math.max(1, s - 1))}
+                          aria-label="Decrease seats"
+                        >
+                          −
+                        </button>
+                        <strong>{seatDraft}</strong>
+                        <button
+                          type="button"
+                          disabled={saving || seatDraft >= 20}
+                          onClick={() => setSeatDraft((s) => Math.min(20, s + 1))}
+                          aria-label="Increase seats"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
-                <div className="pinv-nav-grid">
-                  <a
-                    href={navLinks.googleMaps}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="pinv-btn pinv-btn--subtle"
-                  >
-                    <MapPinIcon size={16} />
-                    <span>Google Maps</span>
-                  </a>
-                  <a
-                    href={navLinks.waze}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="pinv-btn pinv-btn--subtle"
-                  >
-                    <WazeIcon size={16} />
-                    <span>Waze</span>
-                  </a>
-                  <a
-                    href={calUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="pinv-btn pinv-btn--subtle"
-                  >
-                    <CalendarIcon size={16} />
-                    <span>Google Cal</span>
-                  </a>
                   <button
                     type="button"
-                    className="pinv-btn pinv-btn--subtle"
-                    onClick={handleDownloadIcs}
+                    className="pinv-btn pinv-btn--confirm"
+                    disabled={saving}
+                    onClick={() => void handleRsvp('confirmed')}
                   >
-                    <DownloadIcon size={16} />
-                    <span>Apple Cal</span>
+                    <CheckCircleIcon size={20} />
+                    <span>{saving ? 'Confirming…' : 'Yes, I’m Coming!'}</span>
                   </button>
-                </div>
 
+                  {invite.rsvpStatus === 'declined' ? (
+                    <p className="pinv-declined-note">
+                      We noted you can’t make it — tap above anytime if your plans change! ❤️
+                    </p>
+                  ) : (
+                    <button
+                      type="button"
+                      className="pinv-decline-link"
+                      disabled={saving}
+                      onClick={() => void handleRsvp('declined')}
+                    >
+                      Unable to attend? Let us know
+                    </button>
+                  )}
+                </>
+              )}
+
+              {error && (
+                <p className="pinv-error" role="alert">
+                  {error}
+                </p>
+              )}
+            </section>
+
+            {/* Action Buttons: Save Invitation Card + Maps + Calendar + 3D Map */}
+            <div className="pinv-actions">
+              <button
+                type="button"
+                className="pinv-btn pinv-btn--primary"
+                disabled={cardBusy}
+                onClick={() => void handleDownloadCard()}
+              >
+                <DownloadIcon size={18} />
+                <span>
+                  {cardBusy ? 'Preparing Card…' : 'Save Invitation Card (PNG)'}
+                </span>
+              </button>
+
+              <div className="pinv-nav-grid">
+                <a
+                  href={navLinks.googleMaps}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="pinv-btn pinv-btn--subtle"
+                >
+                  <MapPinIcon size={16} />
+                  <span>Google Maps</span>
+                </a>
+                <a
+                  href={navLinks.waze}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="pinv-btn pinv-btn--subtle"
+                >
+                  <WazeIcon size={16} />
+                  <span>Waze</span>
+                </a>
+                <a
+                  href={calUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="pinv-btn pinv-btn--subtle"
+                >
+                  <CalendarIcon size={16} />
+                  <span>Google Cal</span>
+                </a>
                 <button
                   type="button"
-                  className="pinv-btn pinv-btn--outline"
-                  onClick={() => setShowMap((v) => !v)}
+                  className="pinv-btn pinv-btn--subtle"
+                  onClick={handleDownloadIcs}
                 >
-                  <span>
-                    {showMap
-                      ? 'Hide 3D Directions Map'
-                      : isSg
-                        ? '🗺️ Open 3D Walking Guide (MacPherson MRT)'
-                        : '🗺️ Open 3D Parking & Lift Guide (Menara Zurich)'}
-                  </span>
+                  <DownloadIcon size={16} />
+                  <span>Apple Cal</span>
                 </button>
               </div>
 
-              {showMap && (
-                <div className="pinv-map-wrap">
-                  <VenueMap campus={invite.campus} />
-                </div>
-              )}
+              <button
+                type="button"
+                className="pinv-btn pinv-btn--outline"
+                onClick={() => setShowMap((v) => !v)}
+              >
+                <span>
+                  {showMap
+                    ? 'Hide 3D Directions Map'
+                    : isSg
+                      ? '🗺️ Open 3D Walking Guide (MacPherson MRT)'
+                      : '🗺️ Open 3D Parking & Lift Guide (Menara Zurich)'}
+                </span>
+              </button>
+            </div>
 
-              <p className="pinv-verse">
-                “{KING_OF_GLORY_INVITE.verse.text}” — {KING_OF_GLORY_INVITE.verse.reference}
-              </p>
-            </article>
+            {showMap && (
+              <div className="pinv-map-wrap">
+                <VenueMap campus={invite.campus} />
+              </div>
+            )}
           </>
         )}
       </main>

@@ -19693,189 +19693,239 @@ body:has(.evang-page) {
   border: 1px solid #fca5a5;
 }
 
-/* ---- Personal Bilingual VIP Invitation & 1-Tap RSVP Page (/invite/:code) ---- */
+/* ---- Personal VIP Invitation & 1-Tap RSVP Page (/invite/:code) — Clean Postage-Stamp Design ---- */
 .pinv-page {
   min-block-size: 100dvh;
-  padding: clamp(1rem, 3vw, 2rem) clamp(0.85rem, 3vw, 1.5rem) 2.5rem;
-  background:
-    radial-gradient(circle at 50% 0%, rgba(251, 191, 36, 0.22) 0%, transparent 48%),
-    linear-gradient(160deg, #4b070a 0%, #7d1015 48%, #3c0508 100%);
-  color: #1c1917;
-}
-
-.pinv-page--sg {
-  background:
-    radial-gradient(circle at 50% 0%, rgba(251, 191, 36, 0.22) 0%, transparent 48%),
-    linear-gradient(160deg, #052e1f 0%, #094f35 48%, #042317 100%);
+  padding: clamp(1rem, 3vw, 2rem) clamp(0.85rem, 3vw, 1.5rem) 2.75rem;
+  background: linear-gradient(160deg, #faf5ec 0%, #f3eadb 100%);
+  color: #181412;
 }
 
 .pinv-shell {
-  max-inline-size: 34rem;
+  max-inline-size: 32.5rem;
   margin-inline: auto;
-}
-
-.pinv-state-card {
-  padding: 2.2rem 1.5rem;
-  border-radius: 1.5rem;
-  background: #fffdf7;
-  border: 1.5px solid #d49d35;
-  text-align: center;
-  display: grid;
-  gap: 0.75rem;
-  justify-items: center;
-}
-
-.pinv-ta {
-  color: #78350f;
-  font-weight: 700;
-  margin: 0;
-}
-
-.pinv-card {
-  border-radius: 1.6rem;
-  overflow: hidden;
-  background: linear-gradient(180deg, #fffdf7 0%, #f9f1e1 100%);
-  border: 2px solid #d49d35;
-  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.42);
   display: grid;
   gap: 1.05rem;
-  padding-bottom: 1.4rem;
 }
 
-.pinv-card__header {
-  padding: 1.5rem 1.25rem 1.3rem;
-  text-align: center;
-  background:
-    radial-gradient(circle at 50% 10%, rgba(253, 224, 71, 0.25) 0%, transparent 60%),
-    linear-gradient(155deg, #6b0a0e 0%, #991319 60%, #5b080c 100%);
-  color: #fffbeb;
-  display: grid;
-  justify-items: center;
-  gap: 0.28rem;
+.pinv-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.15rem 0.1rem;
 }
 
-.pinv-page--sg .pinv-card__header {
-  background:
-    radial-gradient(circle at 50% 10%, rgba(253, 224, 71, 0.24) 0%, transparent 60%),
-    linear-gradient(155deg, #064e3b 0%, #047857 60%, #064e3b 100%);
+.pinv-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
 }
 
-.pinv-logo-ring {
-  inline-size: 56px;
-  block-size: 56px;
+.pinv-brand strong {
+  font-size: clamp(0.95rem, 3.6vw, 1.18rem);
+  font-weight: 800;
+  color: #181412;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.pinv-crest {
+  inline-size: 40px;
+  block-size: 40px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
-  border: 1.5px solid rgba(253, 224, 71, 0.65);
+  background: #8b0e15;
+  border: 2px solid #c8922a;
   display: grid;
   place-items: center;
-  margin-bottom: 0.2rem;
+  overflow: hidden;
+  flex-shrink: 0;
 }
 
-.pinv-eyebrow {
-  font-size: 0.7rem;
-  font-weight: 900;
-  letter-spacing: 0.1em;
-  color: #fde68a;
+.pinv-page--sg .pinv-crest {
+  background: #065f46;
+}
+
+.pinv-theme-label {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #5e5045;
+  text-transform: uppercase;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.pinv-stamp--sg .rg-stamp__paper {
+  background:
+    radial-gradient(rgba(255, 255, 255, 0.1) 0.7px, transparent 1.1px) 0 0 / 5px 5px,
+    linear-gradient(160deg, #067355, #054d38);
+}
+
+.pinv-sheet {
+  background: #faf6ee;
+  padding: clamp(1.35rem, 4.5vw, 1.9rem) clamp(1.15rem, 4.5vw, 1.75rem);
+  display: grid;
+  gap: 0.95rem;
+}
+
+.pinv-eyebrow-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #5e5248;
   text-transform: uppercase;
 }
 
-.pinv-title {
-  margin: 0.1rem 0 0;
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: clamp(1.55rem, 6vw, 2.05rem);
-  font-weight: 800;
-  color: #ffffff;
-  line-height: 1.12;
-}
-
-.pinv-title-ta {
-  margin: 0;
-  font-size: 1.04rem;
-  font-weight: 800;
-  color: #fef3c7;
-}
-
-.pinv-tagline {
-  margin: 0.1rem 0 0;
-  font-size: 0.78rem;
-  color: rgba(254, 243, 199, 0.85);
-}
-
-.pinv-guest-box {
-  margin-inline: 1rem;
-  padding: 1rem 1rem 1.05rem;
-  border-radius: 1.15rem;
-  background: #ffffff;
-  border: 1.5px solid rgba(212, 157, 53, 0.68);
-  text-align: center;
-  display: grid;
-  justify-items: center;
+.pinv-dots {
+  display: inline-flex;
+  align-items: center;
   gap: 0.32rem;
-  box-shadow: 0 6px 18px rgba(120, 53, 15, 0.08);
 }
 
-.pinv-guest-box__label {
-  font-size: 0.7rem;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  color: #9a6714;
+.pinv-dots i {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 999px;
+  background: #1b4d3e;
+  display: block;
+}
+
+.pinv-headline-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.pinv-check-ring {
+  color: #1b4d3e;
+  display: inline-flex;
+  flex-shrink: 0;
 }
 
 .pinv-guest-box__name {
+  margin: 0;
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: clamp(1.5rem, 6vw, 2rem);
+  font-size: clamp(1.25rem, 5vw, 1.65rem);
   font-weight: 800;
-  color: #7f0e13;
-  line-height: 1.15;
+  color: #8b0e15;
+  line-height: 1.16;
+  letter-spacing: 0.01em;
 }
 
 .pinv-page--sg .pinv-guest-box__name {
   color: #065f46;
 }
 
-.pinv-guest-box__seats {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  margin-top: 0.15rem;
-  padding: 0.3rem 0.9rem;
-  border-radius: 999px;
-  background: #991b1b;
-  color: #ffffff;
-  font-size: 0.84rem;
+.pinv-lead {
+  margin: 0;
+  font-size: 0.98rem;
+  line-height: 1.5;
+  color: #261e1a;
+}
+
+.pinv-lead strong {
   font-weight: 800;
+  color: #181412;
 }
 
-.pinv-page--sg .pinv-guest-box__seats {
-  background: #047857;
+.pinv-details {
+  display: grid;
+  gap: 0.85rem;
+  margin-top: 0.2rem;
 }
 
-.pinv-perks-strip {
+.pinv-detail-row {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.35rem;
-  margin-top: 0.35rem;
+  align-items: flex-start;
+  gap: 0.8rem;
 }
 
-.pinv-perks-strip span {
-  padding: 0.22rem 0.6rem;
+.pinv-detail-circle {
+  inline-size: 40px;
+  block-size: 40px;
   border-radius: 999px;
-  background: #fef3c7;
-  border: 1px solid #f59e0b;
-  color: #78350f;
-  font-size: 0.74rem;
+  background: #f4e1de;
+  color: #8b0e15;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  margin-top: 0.05rem;
+}
+
+.pinv-page--sg .pinv-detail-circle {
+  background: #e1f5ec;
+  color: #065f46;
+}
+
+.pinv-detail-row > div strong {
+  display: block;
+  font-size: 0.95rem;
   font-weight: 800;
+  color: #181412;
+  line-height: 1.28;
+}
+
+.pinv-detail-row > div span {
+  display: block;
+  font-size: 0.82rem;
+  color: #5c4e44;
+  margin-top: 0.14rem;
+  line-height: 1.38;
+}
+
+.pinv-transport-note {
+  padding: 0.65rem 0.85rem;
+  border-radius: 0.75rem;
+  background: #eef8f3;
+  border: 1px solid #9bd4bc;
+  display: grid;
+  gap: 0.12rem;
+}
+
+.pinv-transport-note strong {
+  font-size: 0.84rem;
+  color: #065f46;
+}
+
+.pinv-transport-note span {
+  font-size: 0.78rem;
+  color: #1f4d3d;
+}
+
+.pinv-perks-footer {
+  margin-top: 0.35rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid rgba(139, 14, 21, 0.16);
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #8b0e15;
+}
+
+.pinv-state-card {
+  padding: 2.2rem 1.5rem;
+  border-radius: 1.25rem;
+  background: #faf6ee;
+  border: 1.5px solid rgba(139, 14, 21, 0.22);
+  text-align: center;
+  display: grid;
+  gap: 0.75rem;
+  justify-items: center;
 }
 
 .pinv-rsvp-box {
-  margin-inline: 1rem;
-  padding: 1.05rem 1rem;
+  padding: 1.1rem 1.1rem;
   border-radius: 1.15rem;
-  background: linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%);
+  background: #ffffff;
   border: 1.5px solid #34d399;
+  box-shadow: 0 10px 26px rgba(6, 78, 59, 0.08);
   display: grid;
-  gap: 0.7rem;
+  gap: 0.75rem;
   justify-items: center;
   text-align: center;
 }
@@ -19888,15 +19938,16 @@ body:has(.evang-page) {
 
 .pinv-rsvp-prompt strong {
   display: block;
-  font-size: 1.02rem;
+  font-size: 1.04rem;
   color: #064e3b;
 }
 
 .pinv-rsvp-prompt span {
   display: block;
-  font-size: 0.84rem;
-  font-weight: 700;
-  color: #047857;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #4b5563;
+  margin-top: 0.12rem;
 }
 
 .pinv-rsvp-confirmed-badge {
@@ -19922,7 +19973,7 @@ body:has(.evang-page) {
   display: grid;
   gap: 0.38rem;
   justify-items: center;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 700;
 }
 
@@ -19937,7 +19988,7 @@ body:has(.evang-page) {
   block-size: 34px;
   border-radius: 999px;
   border: 1.5px solid currentColor;
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.9);
   color: #065f46;
   font-size: 1.1rem;
   font-weight: 900;
@@ -19955,7 +20006,7 @@ body:has(.evang-page) {
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  padding: 0.75rem 1.1rem;
+  padding: 0.78rem 1.1rem;
   border-radius: 0.9rem;
   border: 1px solid transparent;
   font-size: 0.9rem;
@@ -19973,9 +20024,20 @@ body:has(.evang-page) {
 .pinv-btn--confirm {
   background: linear-gradient(135deg, #059669 0%, #047857 100%);
   color: #ffffff;
-  font-size: 0.98rem;
+  font-size: 1rem;
   padding: 0.9rem 1.2rem;
-  box-shadow: 0 10px 24px rgba(5, 150, 105, 0.34);
+  box-shadow: 0 10px 24px rgba(5, 150, 105, 0.28);
+}
+
+.pinv-btn--primary {
+  background: linear-gradient(135deg, #96161a 0%, #7a0c10 100%);
+  color: #ffffff;
+  box-shadow: 0 10px 22px rgba(122, 12, 16, 0.22);
+}
+
+.pinv-page--sg .pinv-btn--primary {
+  background: linear-gradient(135deg, #067355 0%, #054d38 100%);
+  box-shadow: 0 10px 22px rgba(5, 77, 56, 0.22);
 }
 
 .pinv-btn--emerald {
@@ -19989,36 +20051,30 @@ body:has(.evang-page) {
   font-size: 0.78rem;
 }
 
-.pinv-btn--gold {
-  background: linear-gradient(135deg, #fde68a 0%, #f59e0b 100%);
-  color: #450a0a;
-  box-shadow: 0 8px 20px rgba(245, 158, 11, 0.28);
-}
-
 .pinv-btn--subtle {
   background: #ffffff;
-  color: #451a03;
-  border-color: rgba(212, 157, 53, 0.48);
-  padding: 0.62rem 0.7rem;
+  color: #261e1a;
+  border-color: rgba(139, 14, 21, 0.18);
+  padding: 0.65rem 0.7rem;
   font-size: 0.82rem;
 }
 
 .pinv-btn--outline {
-  background: transparent;
-  color: #7f0e13;
-  border-color: rgba(127, 14, 19, 0.38);
+  background: #faf6ee;
+  color: #8b0e15;
+  border-color: rgba(139, 14, 21, 0.34);
 }
 
 .pinv-page--sg .pinv-btn--outline {
   color: #065f46;
-  border-color: rgba(6, 95, 70, 0.38);
+  border-color: rgba(6, 95, 70, 0.34);
 }
 
 .pinv-decline-link {
   background: none;
   border: none;
   color: #64748b;
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   text-decoration: underline;
   cursor: pointer;
 }
@@ -20036,54 +20092,7 @@ body:has(.evang-page) {
   font-weight: 700;
 }
 
-.pinv-details {
-  margin-inline: 1rem;
-  display: grid;
-  gap: 0.55rem;
-}
-
-.pinv-detail-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.65rem;
-  padding: 0.7rem 0.8rem;
-  border-radius: 0.9rem;
-  background: rgba(255, 255, 255, 0.82);
-  border: 1px solid rgba(212, 157, 53, 0.32);
-}
-
-.pinv-detail-row--parking {
-  background: #fffbeb;
-  border-color: #f59e0b;
-}
-
-.pinv-detail-row--transport {
-  background: #ecfdf5;
-  border-color: #6ee7b7;
-}
-
-.pinv-detail-icon {
-  font-size: 1.15rem;
-  line-height: 1.3;
-}
-
-.pinv-detail-row strong {
-  display: block;
-  font-size: 0.88rem;
-  color: #1c1917;
-  line-height: 1.28;
-}
-
-.pinv-detail-row span {
-  display: block;
-  font-size: 0.78rem;
-  color: #57534e;
-  margin-top: 0.1rem;
-  line-height: 1.35;
-}
-
 .pinv-actions {
-  margin-inline: 1rem;
   display: grid;
   gap: 0.55rem;
 }
@@ -20095,16 +20104,7 @@ body:has(.evang-page) {
 }
 
 .pinv-map-wrap {
-  margin-inline: 1rem;
-}
-
-.pinv-verse {
-  margin: 0.25rem 1.25rem 0;
-  text-align: center;
-  font-family: Georgia, 'Times New Roman', serif;
-  font-style: italic;
-  font-size: 0.8rem;
-  color: #78350f;
+  margin-top: 0.15rem;
 }
 
 /* ---- /presentmember Fellowship TV Screen (16:9 TV Optimized, Royal Crimson + Emerald + 24k Gold) ---- */
