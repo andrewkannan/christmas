@@ -35,6 +35,16 @@ export interface PersistedLeadRow {
   is_church_member?: number;
   rsvp_status?: string;
   rsvp_confirmed_at?: string;
+  assigned_to_member_id?: number | null;
+  assigned_to_name?: string;
+  followup_outcome?: string;
+  card_wa_clicks?: number;
+  card_wa_last_at?: string;
+  card_wa_last_by?: string;
+  wa_text_clicks?: number;
+  wa_text_last_at?: string;
+  wa_text_last_by?: string;
+  notes_updated_by?: string;
 }
 
 export interface PersistedAnalyticsEventRow {
@@ -116,6 +126,29 @@ export interface PersistedSoulRegistrationRow {
   rsvp_confirmed_at?: string;
   whatsapp_sent: number;
   notes: string;
+  created_at: string;
+  assigned_to_member_id?: number | null;
+  assigned_to_name?: string;
+  followup_outcome?: string;
+  card_wa_clicks?: number;
+  card_wa_last_at?: string;
+  card_wa_last_by?: string;
+  wa_text_clicks?: number;
+  wa_text_last_at?: string;
+  wa_text_last_by?: string;
+  notes_updated_at?: string;
+  notes_updated_by?: string;
+}
+
+export interface PersistedFollowupActionLogRow {
+  id: number;
+  actor_member_id: number | null;
+  actor_name: string;
+  record_source: string;
+  record_id: number;
+  guest_name: string;
+  action_type: string;
+  detail: string;
   created_at: string;
 }
 
@@ -204,6 +237,7 @@ export interface HydratedSnapshot {
   evangelismSlots?: PersistedEvangelismSlotRow[];
   evangelismSignups?: PersistedEvangelismSignupRow[];
   homeChurchNewcomers?: PersistedHomeChurchNewcomerRow[];
+  followupActionLogs?: PersistedFollowupActionLogRow[];
 }
 
 export interface RemotePersistenceAdapter {
@@ -230,6 +264,7 @@ export interface RemotePersistenceAdapter {
   deleteEvangelismSignup?(id: number): Promise<void>;
   upsertHomeChurchNewcomer?(row: PersistedHomeChurchNewcomerRow): Promise<void>;
   deleteHomeChurchNewcomer?(id: number): Promise<void>;
+  upsertFollowupActionLog?(row: PersistedFollowupActionLogRow): Promise<void>;
   linkVisitorToLead(leadId: number, visitorId: string): Promise<void>;
   close(): Promise<void>;
 }
@@ -282,6 +317,16 @@ export const POSTGRES_SCHEMA_SQL = `
   ALTER TABLE leads ADD COLUMN IF NOT EXISTS is_church_member INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE leads ADD COLUMN IF NOT EXISTS rsvp_status TEXT NOT NULL DEFAULT 'pending';
   ALTER TABLE leads ADD COLUMN IF NOT EXISTS rsvp_confirmed_at TEXT NOT NULL DEFAULT '';
+  ALTER TABLE leads ADD COLUMN IF NOT EXISTS assigned_to_member_id INTEGER;
+  ALTER TABLE leads ADD COLUMN IF NOT EXISTS assigned_to_name TEXT NOT NULL DEFAULT '';
+  ALTER TABLE leads ADD COLUMN IF NOT EXISTS followup_outcome TEXT NOT NULL DEFAULT 'pending';
+  ALTER TABLE leads ADD COLUMN IF NOT EXISTS card_wa_clicks INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE leads ADD COLUMN IF NOT EXISTS card_wa_last_at TEXT NOT NULL DEFAULT '';
+  ALTER TABLE leads ADD COLUMN IF NOT EXISTS card_wa_last_by TEXT NOT NULL DEFAULT '';
+  ALTER TABLE leads ADD COLUMN IF NOT EXISTS wa_text_clicks INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE leads ADD COLUMN IF NOT EXISTS wa_text_last_at TEXT NOT NULL DEFAULT '';
+  ALTER TABLE leads ADD COLUMN IF NOT EXISTS wa_text_last_by TEXT NOT NULL DEFAULT '';
+  ALTER TABLE leads ADD COLUMN IF NOT EXISTS notes_updated_by TEXT NOT NULL DEFAULT '';
 
   CREATE INDEX IF NOT EXISTS idx_pg_leads_created_at ON leads(created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_pg_leads_volunteer ON leads(volunteer_name);
@@ -383,6 +428,17 @@ export const POSTGRES_SCHEMA_SQL = `
   ALTER TABLE soul_registrations ADD COLUMN IF NOT EXISTS pickup_area TEXT NOT NULL DEFAULT '';
   ALTER TABLE soul_registrations ADD COLUMN IF NOT EXISTS rsvp_status TEXT NOT NULL DEFAULT 'pending';
   ALTER TABLE soul_registrations ADD COLUMN IF NOT EXISTS rsvp_confirmed_at TEXT NOT NULL DEFAULT '';
+  ALTER TABLE soul_registrations ADD COLUMN IF NOT EXISTS assigned_to_member_id INTEGER;
+  ALTER TABLE soul_registrations ADD COLUMN IF NOT EXISTS assigned_to_name TEXT NOT NULL DEFAULT '';
+  ALTER TABLE soul_registrations ADD COLUMN IF NOT EXISTS followup_outcome TEXT NOT NULL DEFAULT 'pending';
+  ALTER TABLE soul_registrations ADD COLUMN IF NOT EXISTS card_wa_clicks INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE soul_registrations ADD COLUMN IF NOT EXISTS card_wa_last_at TEXT NOT NULL DEFAULT '';
+  ALTER TABLE soul_registrations ADD COLUMN IF NOT EXISTS card_wa_last_by TEXT NOT NULL DEFAULT '';
+  ALTER TABLE soul_registrations ADD COLUMN IF NOT EXISTS wa_text_clicks INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE soul_registrations ADD COLUMN IF NOT EXISTS wa_text_last_at TEXT NOT NULL DEFAULT '';
+  ALTER TABLE soul_registrations ADD COLUMN IF NOT EXISTS wa_text_last_by TEXT NOT NULL DEFAULT '';
+  ALTER TABLE soul_registrations ADD COLUMN IF NOT EXISTS notes_updated_at TEXT NOT NULL DEFAULT '';
+  ALTER TABLE soul_registrations ADD COLUMN IF NOT EXISTS notes_updated_by TEXT NOT NULL DEFAULT '';
 
   CREATE INDEX IF NOT EXISTS idx_pg_soul_registrations_created_at ON soul_registrations(created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_pg_soul_registrations_zone ON soul_registrations(church_zone);
@@ -477,6 +533,20 @@ export const POSTGRES_SCHEMA_SQL = `
   );
 
   CREATE INDEX IF NOT EXISTS idx_pg_hc_newcomers_slug ON home_church_newcomers(group_slug);
+
+  CREATE TABLE IF NOT EXISTS followup_action_logs (
+    id INTEGER PRIMARY KEY,
+    actor_member_id INTEGER,
+    actor_name TEXT NOT NULL DEFAULT '',
+    record_source TEXT NOT NULL DEFAULT 'register',
+    record_id INTEGER NOT NULL,
+    guest_name TEXT NOT NULL DEFAULT '',
+    action_type TEXT NOT NULL DEFAULT '',
+    detail TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_pg_followup_logs_created ON followup_action_logs(created_at DESC);
 `;
 
 /**
@@ -563,6 +633,7 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       evangSlotsRes,
       evangSignupsRes,
       hcNewcomersRes,
+      followupLogsRes,
     ] = await Promise.all([
       this.pool.query<{ id: number; json: string | Record<string, unknown>; updated_at: string }>(
         'SELECT id, json, updated_at FROM settings WHERE id = 1'
@@ -579,6 +650,7 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       this.pool.query<Record<string, unknown>>('SELECT * FROM evangelism_slots ORDER BY id ASC'),
       this.pool.query<Record<string, unknown>>('SELECT * FROM evangelism_signups ORDER BY id ASC'),
       this.pool.query<Record<string, unknown>>('SELECT * FROM home_church_newcomers ORDER BY id ASC'),
+      this.pool.query<Record<string, unknown>>('SELECT * FROM followup_action_logs ORDER BY id ASC'),
     ]);
 
     const rawSetting = settingsRes.rows[0];
@@ -619,6 +691,19 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       is_church_member: r.is_church_member ? 1 : 0,
       rsvp_status: String(r.rsvp_status || 'pending'),
       rsvp_confirmed_at: String(r.rsvp_confirmed_at ?? ''),
+      assigned_to_member_id:
+        r.assigned_to_member_id !== null && r.assigned_to_member_id !== undefined
+          ? Number(r.assigned_to_member_id)
+          : null,
+      assigned_to_name: String(r.assigned_to_name ?? ''),
+      followup_outcome: String(r.followup_outcome || 'pending'),
+      card_wa_clicks: Math.max(0, Number(r.card_wa_clicks ?? 0)),
+      card_wa_last_at: String(r.card_wa_last_at ?? ''),
+      card_wa_last_by: String(r.card_wa_last_by ?? ''),
+      wa_text_clicks: Math.max(0, Number(r.wa_text_clicks ?? 0)),
+      wa_text_last_at: String(r.wa_text_last_at ?? ''),
+      wa_text_last_by: String(r.wa_text_last_by ?? ''),
+      notes_updated_by: String(r.notes_updated_by ?? ''),
     }));
 
     const events: PersistedAnalyticsEventRow[] = eventsRes.rows.map((r) => ({
@@ -651,7 +736,15 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
     const teamUsers: PersistedTeamUserRow[] = teamUsersRes.rows.map((r) => ({
       id: Number(r.id),
       name: String(r.name),
-      role: (r.role === 'admin' ? 'admin' : r.role === 'sg_admin' ? 'sg_admin' : 'member') as TeamUserRole,
+      role: (
+        r.role === 'admin'
+          ? 'admin'
+          : r.role === 'sg_admin'
+            ? 'sg_admin'
+            : r.role === 'followup'
+              ? 'followup'
+              : 'member'
+      ) as TeamUserRole,
       passcode_digest: String(r.passcode_digest),
       passcode_hash: String(r.passcode_hash),
       active: r.active ? 1 : 0,
@@ -704,6 +797,20 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       whatsapp_sent: r.whatsapp_sent ? 1 : 0,
       notes: String(r.notes ?? ''),
       created_at: String(r.created_at),
+      assigned_to_member_id:
+        r.assigned_to_member_id !== null && r.assigned_to_member_id !== undefined
+          ? Number(r.assigned_to_member_id)
+          : null,
+      assigned_to_name: String(r.assigned_to_name ?? ''),
+      followup_outcome: String(r.followup_outcome || 'pending'),
+      card_wa_clicks: Math.max(0, Number(r.card_wa_clicks ?? 0)),
+      card_wa_last_at: String(r.card_wa_last_at ?? ''),
+      card_wa_last_by: String(r.card_wa_last_by ?? ''),
+      wa_text_clicks: Math.max(0, Number(r.wa_text_clicks ?? 0)),
+      wa_text_last_at: String(r.wa_text_last_at ?? ''),
+      wa_text_last_by: String(r.wa_text_last_by ?? ''),
+      notes_updated_at: String(r.notes_updated_at ?? ''),
+      notes_updated_by: String(r.notes_updated_by ?? ''),
     }));
 
     const memberDirectory: PersistedMemberDirectoryRow[] = (
@@ -783,6 +890,23 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       created_at: String(r.created_at ?? ''),
     }));
 
+    const followupActionLogs: PersistedFollowupActionLogRow[] = (
+      followupLogsRes?.rows ?? []
+    ).map((r) => ({
+      id: Number(r.id),
+      actor_member_id:
+        r.actor_member_id !== null && r.actor_member_id !== undefined
+          ? Number(r.actor_member_id)
+          : null,
+      actor_name: String(r.actor_name ?? ''),
+      record_source: String(r.record_source || 'register'),
+      record_id: Number(r.record_id),
+      guest_name: String(r.guest_name ?? ''),
+      action_type: String(r.action_type ?? ''),
+      detail: String(r.detail ?? ''),
+      created_at: String(r.created_at ?? ''),
+    }));
+
     return {
       settings,
       leads,
@@ -797,6 +921,7 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       evangelismSlots,
       evangelismSignups,
       homeChurchNewcomers,
+      followupActionLogs,
     };
   }
 
@@ -818,13 +943,19 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
          name, raw_phone, normalized_phone, game_played, score, target_score,
          volunteer_name, gift_claimed, whatsapp_sent, followup_status,
          notes, notes_updated_at, created_at, attended, attended_at,
-         needs_transport, pickup_area, is_church_member, rsvp_status, rsvp_confirmed_at
+         needs_transport, pickup_area, is_church_member, rsvp_status, rsvp_confirmed_at,
+         assigned_to_member_id, assigned_to_name, followup_outcome,
+         card_wa_clicks, card_wa_last_at, card_wa_last_by,
+         wa_text_clicks, wa_text_last_at, wa_text_last_by, notes_updated_by
        ) VALUES (
          $1, $2, $3, $4, $5,
          $6, $7, $8, $9, $10, $11,
          $12, $13, $14, $15,
          $16, $17, $18, $19, $20,
-         $21, $22, $23, $24, $25
+         $21, $22, $23, $24, $25,
+         $26, $27, $28,
+         $29, $30, $31,
+         $32, $33, $34, $35
        )
        ON CONFLICT (id) DO UPDATE SET
          visitor_id = EXCLUDED.visitor_id,
@@ -846,7 +977,17 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
          pickup_area = EXCLUDED.pickup_area,
          is_church_member = EXCLUDED.is_church_member,
          rsvp_status = EXCLUDED.rsvp_status,
-         rsvp_confirmed_at = EXCLUDED.rsvp_confirmed_at`,
+         rsvp_confirmed_at = EXCLUDED.rsvp_confirmed_at,
+         assigned_to_member_id = EXCLUDED.assigned_to_member_id,
+         assigned_to_name = EXCLUDED.assigned_to_name,
+         followup_outcome = EXCLUDED.followup_outcome,
+         card_wa_clicks = EXCLUDED.card_wa_clicks,
+         card_wa_last_at = EXCLUDED.card_wa_last_at,
+         card_wa_last_by = EXCLUDED.card_wa_last_by,
+         wa_text_clicks = EXCLUDED.wa_text_clicks,
+         wa_text_last_at = EXCLUDED.wa_text_last_at,
+         wa_text_last_by = EXCLUDED.wa_text_last_by,
+         notes_updated_by = EXCLUDED.notes_updated_by`,
       [
         row.id,
         row.client_request_id,
@@ -873,6 +1014,16 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
         row.is_church_member ? 1 : 0,
         row.rsvp_status || 'pending',
         row.rsvp_confirmed_at ?? '',
+        row.assigned_to_member_id ?? null,
+        row.assigned_to_name ?? '',
+        row.followup_outcome || 'pending',
+        row.card_wa_clicks ?? 0,
+        row.card_wa_last_at ?? '',
+        row.card_wa_last_by ?? '',
+        row.wa_text_clicks ?? 0,
+        row.wa_text_last_at ?? '',
+        row.wa_text_last_by ?? '',
+        row.notes_updated_by ?? '',
       ]
     );
   }
@@ -1011,12 +1162,20 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
          id, client_request_id, confirmation_code, person_type, member_name, member_phone,
          member_normalized_phone, church_zone, soul_name, member_count,
          soul_phone, soul_normalized_phone, address, needs_transport, pickup_area, attended,
-         attended_at, rsvp_status, rsvp_confirmed_at, whatsapp_sent, notes, created_at
+         attended_at, rsvp_status, rsvp_confirmed_at, whatsapp_sent, notes, created_at,
+         assigned_to_member_id, assigned_to_name, followup_outcome,
+         card_wa_clicks, card_wa_last_at, card_wa_last_by,
+         wa_text_clicks, wa_text_last_at, wa_text_last_by,
+         notes_updated_at, notes_updated_by
        ) VALUES (
          $1, $2, $3, $4, $5, $6,
          $7, $8, $9, $10,
          $11, $12, $13, $14, $15, $16,
-         $17, $18, $19, $20, $21, $22
+         $17, $18, $19, $20, $21, $22,
+         $23, $24, $25,
+         $26, $27, $28,
+         $29, $30, $31,
+         $32, $33
        )
        ON CONFLICT (id) DO UPDATE SET
          person_type = EXCLUDED.person_type,
@@ -1036,7 +1195,18 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
          rsvp_status = EXCLUDED.rsvp_status,
          rsvp_confirmed_at = EXCLUDED.rsvp_confirmed_at,
          whatsapp_sent = EXCLUDED.whatsapp_sent,
-         notes = EXCLUDED.notes`,
+         notes = EXCLUDED.notes,
+         assigned_to_member_id = EXCLUDED.assigned_to_member_id,
+         assigned_to_name = EXCLUDED.assigned_to_name,
+         followup_outcome = EXCLUDED.followup_outcome,
+         card_wa_clicks = EXCLUDED.card_wa_clicks,
+         card_wa_last_at = EXCLUDED.card_wa_last_at,
+         card_wa_last_by = EXCLUDED.card_wa_last_by,
+         wa_text_clicks = EXCLUDED.wa_text_clicks,
+         wa_text_last_at = EXCLUDED.wa_text_last_at,
+         wa_text_last_by = EXCLUDED.wa_text_last_by,
+         notes_updated_at = EXCLUDED.notes_updated_at,
+         notes_updated_by = EXCLUDED.notes_updated_by`,
       [
         row.id,
         row.client_request_id,
@@ -1059,6 +1229,38 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
         row.rsvp_confirmed_at || '',
         row.whatsapp_sent,
         row.notes,
+        row.created_at,
+        row.assigned_to_member_id ?? null,
+        row.assigned_to_name ?? '',
+        row.followup_outcome || 'pending',
+        row.card_wa_clicks ?? 0,
+        row.card_wa_last_at ?? '',
+        row.card_wa_last_by ?? '',
+        row.wa_text_clicks ?? 0,
+        row.wa_text_last_at ?? '',
+        row.wa_text_last_by ?? '',
+        row.notes_updated_at ?? '',
+        row.notes_updated_by ?? '',
+      ]
+    );
+  }
+
+  async upsertFollowupActionLog(row: PersistedFollowupActionLogRow): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO followup_action_logs (
+         id, actor_member_id, actor_name, record_source, record_id,
+         guest_name, action_type, detail, created_at
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       ON CONFLICT (id) DO NOTHING`,
+      [
+        row.id,
+        row.actor_member_id ?? null,
+        row.actor_name,
+        row.record_source,
+        row.record_id,
+        row.guest_name,
+        row.action_type,
+        row.detail,
         row.created_at,
       ]
     );

@@ -10,11 +10,15 @@ import {
   type AdminPersonType,
   type AdminUnifiedRecord,
   type EventSettings,
+  type FollowupActionType,
+  type GuestFollowupOutcome,
   type MemberDirectoryStatus,
   type SoulPersonType,
   type TeamSessionUser,
 } from '../types.ts';
 import {
+  assignFollowupRecords,
+  autoSplitUnassignedFollowup,
   clearMemberDirectory,
   deleteSoulRegistration,
   deleteTeamLead,
@@ -23,8 +27,10 @@ import {
   importMemberDirectoryCsv,
   logoutTeam,
   patchCrownSettings,
+  patchFollowupRecord,
   patchSoulRegistration,
   patchTeamLead,
+  recordFollowupAction,
   resetVisitsAndArcadeCounts,
 } from '../lib/api.ts';
 import { ChristmasCrownArt } from '../crown/ChristmasCrownArt.tsx';
@@ -243,6 +249,58 @@ function getRoleBadgeMeta(
   }
 }
 
+function formatShortTime(iso: string): string {
+  if (!iso) return '';
+  try {
+    return new Date(iso).toLocaleTimeString('en-MY', {
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+  } catch {
+    return '';
+  }
+}
+
+function formatRelativeActive(iso: string): string {
+  if (!iso) return 'Not active yet';
+  const diffMs = Date.now() - new Date(iso).getTime();
+  if (!Number.isFinite(diffMs) || diffMs < 0) return 'Just now';
+  const mins = Math.floor(diffMs / 60_000);
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  return `${days}d ago`;
+}
+
+function formatFollowupActionLabel(type: FollowupActionType, detail: string): string {
+  switch (type) {
+    case 'card_wa_click':
+      return `🎟️ Clicked Card + WA${detail ? ` (${detail})` : ''}`;
+    case 'wa_text_click':
+      return `💬 Clicked WA Text${detail ? ` (${detail})` : ''}`;
+    case 'outcome_changed': {
+      const map: Record<string, string> = {
+        will_come: '✅ Marked Will Be Coming',
+        sent_no_reply: '📲 Marked Messaged / No Reply',
+        needs_transport: '🚐 Marked Needs Transport',
+        declined: '❌ Marked Can’t Make It',
+        pending: '⏳ Reset to Pending',
+      };
+      return map[detail] || `Updated status → ${detail}`;
+    }
+    case 'note_saved':
+      return `📝 Note: “${detail}”`;
+    case 'transport_updated':
+      return `🚐 Transport: ${detail}`;
+    case 'assigned':
+      return `👤 ${detail || 'Updated assignment'}`;
+    default:
+      return detail || 'Updated record';
+  }
+}
+
 export function AdminConsolePage({
   currentUser,
   settings,
@@ -280,6 +338,10 @@ export function AdminConsolePage({
   const [arrangement, setArrangement] = useState<ListArrangement>('grouped');
   const [attendanceFilter, setAttendanceFilter] = useState<AttendanceFilter>('all');
   const [followUpStage, setFollowUpStage] = useState<FollowUpMessageStage>('invite');
+  const [assigneeFilter, setAssigneeFilter] = useState<string>('ALL'); // 'ALL' | 'UNASSIGNED' | String(memberId)
+  const [selectedUids, setSelectedUids] = useState<string[]>([]);
+  const [showActivityFeed, setShowActivityFeed] = useState(false);
+  const [assignBusy, setAssignBusy] = useState(false);
   const [zoneFilter, setZoneFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -307,8 +369,13 @@ export function AdminConsolePage({
   // Private Past JB Member Autofill Directory (hidden by default to keep /admin tidy)
   const isAdminUser = currentUser?.role === 'admin';
   const isSgAdmin = currentUser?.role === 'sg_admin';
-  const effectiveTab: AdminTab = isSgAdmin ? 'registrations' : activeTab;
-  const effectiveCampusFilter: CampusFilter = isSgAdmin ? 'sg' : campusFilter;
+  const isFollowupUser = currentUser?.role === 'followup';
+  const effectiveTab: AdminTab = isSgAdmin || isFollowupUser ? 'registrations' : activeTab;
+  const effectiveCampusFilter: CampusFilter = isSgAdmin
+    ? 'sg'
+    : isFollowupUser
+      ? 'jb'
+      : campusFilter;
   const [showAutofillPanel, setShowAutofillPanel] = useState(false);
   const [showDeletedBackups, setShowDeletedBackups] = useState(false);
   const [dirStatus, setDirStatus] = useState<MemberDirectoryStatus | null>(null);
@@ -473,35 +540,154 @@ export function AdminConsolePage({
     }
   };
 
-  const handleMarkWhatsappSent = async (rec: AdminUnifiedRecord) => {
-    if (rec.whatsappSent) return;
+  const handleTrackWhatsappClick = async (
+    rec: AdminUnifiedRecord,
+    actionType: 'card_wa_click' | 'wa_text_click',
+    detail?: string
+  ) => {
     try {
-      if (rec.source === 'register') {
-        await patchSoulRegistration(rec.recordId, { whatsappSent: true });
-      } else {
-        await patchTeamLead(rec.recordId, { whatsappSent: true });
-      }
+      await recordFollowupAction({
+        source: rec.source,
+        recordId: rec.recordId,
+        actionType,
+        detail: detail || followUpStage,
+      });
       await loadOverview();
     } catch {
-      // Ignore
+      // Ignore transient network hiccup so WhatsApp still opens smoothly
     }
   };
 
   const handleSaveNote = async (rec: AdminUnifiedRecord) => {
     setBusyUid(rec.uid);
+    setError('');
     try {
-      if (rec.source === 'register') {
-        await patchSoulRegistration(rec.recordId, { notes: noteDraft });
-      } else {
-        await patchTeamLead(rec.recordId, { notes: noteDraft });
-      }
+      await patchFollowupRecord(rec.source, rec.recordId, { notes: noteDraft });
       setEditingNoteUid(null);
       await loadOverview();
-    } catch {
-      // Ignore
+      setActionToast(`📝 Saved follow-up note for ${rec.soulName}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save note right now.');
     } finally {
       setBusyUid(null);
     }
+  };
+
+  const handleUpdateOutcome = async (
+    rec: AdminUnifiedRecord,
+    nextOutcome: GuestFollowupOutcome
+  ) => {
+    setBusyUid(rec.uid);
+    setError('');
+    setActionToast('');
+    try {
+      await patchFollowupRecord(rec.source, rec.recordId, {
+        followupOutcome: nextOutcome,
+      });
+      await loadOverview();
+      const labelMap: Record<GuestFollowupOutcome, string> = {
+        pending: 'Pending',
+        sent_no_reply: 'Messaged / No Reply',
+        will_come: '✅ Will Be Coming',
+        needs_transport: '🚐 Needs Transport',
+        declined: '❌ Can’t Make It',
+      };
+      setActionToast(`Updated ${rec.soulName} → ${labelMap[nextOutcome]}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update follow-up status.');
+    } finally {
+      setBusyUid(null);
+    }
+  };
+
+  const handleAssignSingle = async (rec: AdminUnifiedRecord, assigneeId: number | null) => {
+    setBusyUid(rec.uid);
+    setError('');
+    setActionToast('');
+    try {
+      const res = await assignFollowupRecords(
+        [{ source: rec.source, recordId: rec.recordId }],
+        assigneeId
+      );
+      await loadOverview();
+      setActionToast(
+        res.assigneeName
+          ? `👤 Assigned ${rec.soulName} to ${res.assigneeName}.`
+          : `Unassigned ${rec.soulName}.`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to assign guest.');
+    } finally {
+      setBusyUid(null);
+    }
+  };
+
+  const handleBulkAssign = async (assigneeId: number | null) => {
+    if (selectedUids.length === 0 || assignBusy) return;
+    const allRecs = data?.records ?? [];
+    const targets = selectedUids
+      .map((uid) => allRecs.find((r) => r.uid === uid))
+      .filter((r): r is AdminUnifiedRecord => Boolean(r))
+      .map((r) => ({ source: r.source, recordId: r.recordId }));
+    if (targets.length === 0) return;
+
+    setAssignBusy(true);
+    setError('');
+    setActionToast('');
+    try {
+      const res = await assignFollowupRecords(targets, assigneeId);
+      setSelectedUids([]);
+      await loadOverview();
+      setActionToast(
+        res.assigneeName
+          ? `👥 Assigned ${res.updatedCount} selected ${res.updatedCount === 1 ? 'guest' : 'guests'} to ${res.assigneeName}.`
+          : `Cleared assignment on ${res.updatedCount} selected ${res.updatedCount === 1 ? 'guest' : 'guests'}.`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to bulk assign selected guests.');
+    } finally {
+      setAssignBusy(false);
+    }
+  };
+
+  const handleAutoSplitUnassigned = async () => {
+    if (assignBusy) return;
+    const unassignedCount = data?.followupMonitor?.unassignedJbGuestsCount ?? 0;
+    if (unassignedCount === 0) {
+      setActionToast('All JB guests are already assigned!');
+      return;
+    }
+    const ok = window.confirm(
+      `Split ${unassignedCount} unassigned Johor Bahru ${unassignedCount === 1 ? 'guest' : 'guests'} evenly across your active Follow-Up Team (Roshan, Paulina, Jesse)?`
+    );
+    if (!ok) return;
+
+    setAssignBusy(true);
+    setError('');
+    setActionToast('');
+    try {
+      const res = await autoSplitUnassignedFollowup(true);
+      await loadOverview();
+      const summary = res.breakdown
+        .filter((b) => b.added > 0)
+        .map((b) => `${b.name} +${b.added}`)
+        .join(' · ');
+      setActionToast(
+        res.assignedCount > 0
+          ? `⚖️ Auto-split ${res.assignedCount} unassigned guests (${summary}).`
+          : 'No unassigned JB guests found to split.'
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to auto-split unassigned guests.');
+    } finally {
+      setAssignBusy(false);
+    }
+  };
+
+  const toggleSelectUid = (uid: string) => {
+    setSelectedUids((prev) =>
+      prev.includes(uid) ? prev.filter((id) => id !== uid) : [...prev, uid]
+    );
   };
 
   const handleSaveTransport = async (
@@ -514,17 +700,10 @@ export function AdminConsolePage({
     setError('');
     const trimmedPickup = nextNeedsTransport ? nextPickupArea.trim() : '';
     try {
-      if (rec.source === 'register') {
-        await patchSoulRegistration(rec.recordId, {
-          needsTransport: nextNeedsTransport,
-          pickupArea: trimmedPickup,
-        });
-      } else {
-        await patchTeamLead(rec.recordId, {
-          needsTransport: nextNeedsTransport,
-          pickupArea: trimmedPickup,
-        });
-      }
+      await patchFollowupRecord(rec.source, rec.recordId, {
+        needsTransport: nextNeedsTransport,
+        pickupArea: trimmedPickup,
+      });
       setEditingTransportUid(null);
       await loadOverview();
       setActionToast(
@@ -814,6 +993,14 @@ export function AdminConsolePage({
       if (attendanceFilter === 'rsvp_unconfirmed' && r.rsvpStatus === 'confirmed') return false;
       if (zoneFilter !== 'ALL' && r.churchZone !== zoneFilter) return false;
 
+      if (isAdminUser && assigneeFilter !== 'ALL') {
+        if (assigneeFilter === 'UNASSIGNED') {
+          if (r.assignedToMemberId) return false;
+        } else if (String(r.assignedToMemberId ?? '') !== assigneeFilter) {
+          return false;
+        }
+      }
+
       if (q) {
         const haystack = [
           r.soulName,
@@ -825,6 +1012,7 @@ export function AdminConsolePage({
           r.address,
           r.code,
           r.notes,
+          r.assignedToName || '',
         ]
           .join(' ')
           .toLowerCase();
@@ -832,7 +1020,7 @@ export function AdminConsolePage({
       }
       return true;
     });
-  }, [campusRecords, roleFilter, attendanceFilter, zoneFilter, searchQuery]);
+  }, [campusRecords, roleFilter, attendanceFilter, zoneFilter, assigneeFilter, isAdminUser, searchQuery]);
 
   const jbPanelRef = useRef<HTMLElement | null>(null);
   const sgPanelRef = useRef<HTMLElement | null>(null);
@@ -1108,7 +1296,7 @@ export function AdminConsolePage({
         waUrl,
         title: `Christmas Invitation for ${rec.soulName}`,
         recipientLabel: rec.soulName,
-        onSuccess: () => void handleMarkWhatsappSent(rec),
+        onSuccess: () => void handleTrackWhatsappClick(rec, 'card_wa_click', followUpStage),
       });
     } finally {
       setBusyUid(null);
@@ -1203,9 +1391,9 @@ export function AdminConsolePage({
             <tr>
               <th scope="col">Role &amp; Attendee</th>
               <th scope="col">Seats / Pax</th>
-              <th scope="col">Invited By / Group</th>
-              <th scope="col">Christmas Attendance</th>
-              <th scope="col">Actions &amp; Manage</th>
+              <th scope="col">{isFollowupUser ? 'Group / Source' : 'Invited By / Assignee'}</th>
+              <th scope="col">{isFollowupUser ? 'Follow-Up Status' : 'Will Come & Check-In'}</th>
+              <th scope="col">Actions &amp; Notes</th>
             </tr>
           </thead>
           <tbody>
@@ -1252,10 +1440,15 @@ export function AdminConsolePage({
                   ? memberGuestTotals.get(getMemberGroupKey(rec))
                   : undefined;
               const isChurchMember = rec.personType === 'church_member';
+              const isWillCome =
+                rec.followupOutcome === 'will_come' || rec.rsvpStatus === 'confirmed';
+              const isSelected = selectedUids.includes(rec.uid);
+              const showBulkCheckbox = isAdminUser && campus === 'jb';
               const rowClasses = [
                 rec.attended ? 'admin-row--attended' : '',
                 isChurchMember ? 'admin-row--member' : '',
                 isGroupedChild ? 'admin-row--grouped-child' : '',
+                isSelected ? 'admin-row--selected' : '',
               ]
                 .filter(Boolean)
                 .join(' ');
@@ -1269,6 +1462,15 @@ export function AdminConsolePage({
                       }`}
                     >
                       <div className="admin-soul-identity__head">
+                        {showBulkCheckbox && (
+                          <input
+                            type="checkbox"
+                            className="adm-row-checkbox"
+                            checked={isSelected}
+                            aria-label={`Select ${rec.soulName} for bulk assignment`}
+                            onChange={() => toggleSelectUid(rec.uid)}
+                          />
+                        )}
                         {isGroupedChild && (
                           <span className="admin-child-arrow" aria-hidden="true">
                             ↳
@@ -1307,8 +1509,35 @@ export function AdminConsolePage({
                         rec.notes !== MEMBER_SELF_NOTE &&
                         rec.notes !== MEMBER_SOUL_NOTE &&
                         !isEditingNote && (
-                          <div className="admin-soul-note">📝 {rec.notes}</div>
+                          <div className="admin-soul-note">
+                            📝 {rec.notes}
+                            {rec.notesUpdatedBy && (
+                              <span className="adm-note-meta">
+                                {' '}
+                                — {rec.notesUpdatedBy}
+                                {rec.notesUpdatedAt ? ` · ${formatShortTime(rec.notesUpdatedAt)}` : ''}
+                              </span>
+                            )}
+                          </div>
                         )}
+                      {((rec.cardWaClicks ?? 0) > 0 || (rec.waTextClicks ?? 0) > 0) && (
+                        <div className="adm-click-track-row">
+                          {(rec.cardWaClicks ?? 0) > 0 && (
+                            <span className="adm-click-chip adm-click-chip--card">
+                              🎟️ Card+WA ×{rec.cardWaClicks}
+                              {rec.cardWaLastBy ? ` · ${rec.cardWaLastBy}` : ''}
+                              {rec.cardWaLastAt ? ` ${formatShortTime(rec.cardWaLastAt)}` : ''}
+                            </span>
+                          )}
+                          {(rec.waTextClicks ?? 0) > 0 && (
+                            <span className="adm-click-chip adm-click-chip--wa">
+                              💬 WA ×{rec.waTextClicks}
+                              {rec.waTextLastBy ? ` · ${rec.waTextLastBy}` : ''}
+                              {rec.waTextLastAt ? ` ${formatShortTime(rec.waTextLastAt)}` : ''}
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </th>
 
@@ -1391,6 +1620,33 @@ export function AdminConsolePage({
                           )}
                         </>
                       )}
+
+                      {isAdminUser && campus === 'jb' && (data?.followupTeam?.length ?? 0) > 0 && (
+                        <div className="adm-assign-select-wrap">
+                          <label htmlFor={`assign-${rec.uid}`} className="adm-assign-label">
+                            Follow-Up:
+                          </label>
+                          <select
+                            id={`assign-${rec.uid}`}
+                            className={`adm-assign-select${rec.assignedToMemberId ? ' is-assigned' : ''}`}
+                            disabled={isBusy}
+                            value={rec.assignedToMemberId ? String(rec.assignedToMemberId) : ''}
+                            onChange={(e) =>
+                              void handleAssignSingle(
+                                rec,
+                                e.target.value ? Number(e.target.value) : null
+                              )
+                            }
+                          >
+                            <option value="">Unassigned</option>
+                            {(data?.followupTeam ?? []).map((member) => (
+                              <option key={member.id} value={String(member.id)}>
+                                👤 {member.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
                     </div>
                   </td>
 
@@ -1398,20 +1654,56 @@ export function AdminConsolePage({
                     <button
                       type="button"
                       disabled={isBusy}
-                      aria-pressed={rec.attended}
-                      aria-label={`Mark ${rec.soulName} as ${
-                        rec.attended ? 'not attended' : 'attended on Christmas'
+                      aria-pressed={isWillCome}
+                      className={`btn btn--sm adm-willcome-btn ${
+                        isWillCome ? 'adm-willcome-btn--yes' : 'adm-willcome-btn--no'
                       }`}
-                      className={`btn btn--sm admin-attend-btn ${
-                        rec.attended
-                          ? 'admin-attend-btn--checked'
-                          : 'admin-attend-btn--unchecked'
-                      }`}
-                      onClick={() => void handleToggleAttended(rec)}
+                      onClick={() =>
+                        void handleUpdateOutcome(
+                          rec,
+                          isWillCome ? 'sent_no_reply' : 'will_come'
+                        )
+                      }
                     >
-                      <CheckCircleIcon size={16} />
-                      <span>{rec.attended ? 'Attended Christmas' : 'Mark Attended'}</span>
+                      <CheckCircleIcon size={15} />
+                      <span>{isWillCome ? 'Will Be Coming ✓' : 'Mark Will Come'}</span>
                     </button>
+
+                    <select
+                      aria-label={`Follow-up status for ${rec.soulName}`}
+                      className="adm-outcome-select"
+                      disabled={isBusy}
+                      value={rec.followupOutcome || (isWillCome ? 'will_come' : 'pending')}
+                      onChange={(e) =>
+                        void handleUpdateOutcome(rec, e.target.value as GuestFollowupOutcome)
+                      }
+                    >
+                      <option value="pending">⏳ Pending Follow-Up</option>
+                      <option value="sent_no_reply">📲 Messaged / No Reply</option>
+                      <option value="will_come">✅ Will Be Coming</option>
+                      <option value="needs_transport">🚐 Needs Transport</option>
+                      <option value="declined">❌ Can’t Make It</option>
+                    </select>
+
+                    {!isFollowupUser && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        aria-pressed={rec.attended}
+                        aria-label={`Mark ${rec.soulName} as ${
+                          rec.attended ? 'not attended' : 'attended on Christmas'
+                        }`}
+                        className={`btn btn--sm admin-attend-btn ${
+                          rec.attended
+                            ? 'admin-attend-btn--checked'
+                            : 'admin-attend-btn--unchecked'
+                        }`}
+                        onClick={() => void handleToggleAttended(rec)}
+                      >
+                        <CheckCircleIcon size={15} />
+                        <span>{rec.attended ? 'Checked In ✓' : 'Door Check-In'}</span>
+                      </button>
+                    )}
                     {rec.attended && rec.attendedAt && (
                       <span className="admin-attended-time">
                         Checked in{' '}
@@ -1423,7 +1715,7 @@ export function AdminConsolePage({
                     )}
                     {rec.rsvpStatus === 'confirmed' && (
                       <span className="admin-rsvp-badge admin-rsvp-badge--confirmed">
-                        🎉 RSVP Confirmed
+                        🎉 Confirmed Coming
                       </span>
                     )}
                     {rec.rsvpStatus === 'declined' && (
@@ -1455,7 +1747,9 @@ export function AdminConsolePage({
                         rel="noopener noreferrer"
                         className="btn btn--whatsapp btn--sm"
                         aria-label={`WhatsApp ${rec.soulName}`}
-                        onClick={() => void handleMarkWhatsappSent(rec)}
+                        onClick={() =>
+                          void handleTrackWhatsappClick(rec, 'wa_text_click', followUpStage)
+                        }
                       >
                         <WhatsAppIcon size={15} />
                         <span>
@@ -1492,7 +1786,7 @@ export function AdminConsolePage({
                         </button>
                       )}
 
-                      {!isSgAdmin && (
+                      {!isSgAdmin && !isFollowupUser && (
                         <button
                           type="button"
                           disabled={isBusy}
@@ -1724,25 +2018,29 @@ export function AdminConsolePage({
               </span>
               <div>
                 <span className="evang-hero__church">
-                  {isSgAdmin
-                    ? '🇸🇬 CCC SG BILINGUAL · SINGAPORE CHRISTMAS 2026'
-                    : 'CCC JB & SG BILINGUAL · CHRISTMAS 2026'}
+                  {isFollowupUser
+                    ? 'CCCJB BILINGUAL · FOLLOW-UP TEAM WORKSPACE'
+                    : isSgAdmin
+                      ? '🇸🇬 CCC SG BILINGUAL · SINGAPORE CHRISTMAS 2026'
+                      : 'CCC JB & SG BILINGUAL · CHRISTMAS 2026'}
                 </span>
                 {currentUser && (
                   <div className="adm-evang-hero__user">
                     Signed in as {currentUser.name}
-                    {isSgAdmin
-                      ? currentUser.name === 'Singapore Admin'
-                        ? ' · SG Only'
-                        : ' (Singapore Admin)'
-                      : ` (${currentUser.role})`}
+                    {isFollowupUser
+                      ? ' (Follow-Up Team)'
+                      : isSgAdmin
+                        ? currentUser.name === 'Singapore Admin'
+                          ? ' · SG Only'
+                          : ' (Singapore Admin)'
+                        : ` (${currentUser.role})`}
                   </div>
                 )}
               </div>
             </div>
 
             <div className="adm-topbar__actions">
-              {!isSgAdmin && (
+              {!isSgAdmin && !isFollowupUser && (
                 <button
                   type="button"
                   className="adm-hero-btn adm-hero-btn--gold"
@@ -1752,7 +2050,7 @@ export function AdminConsolePage({
                   <span>TV Screen</span>
                 </button>
               )}
-              {!isSgAdmin && (
+              {!isSgAdmin && !isFollowupUser && (
                 <button
                   type="button"
                   className="adm-hero-btn"
@@ -1761,10 +2059,12 @@ export function AdminConsolePage({
                   <span>Arcade Stats</span>
                 </button>
               )}
-              <a href="/api/team/admin-export.csv" className="adm-hero-btn">
-                <DownloadIcon size={14} />
-                <span>{isSgAdmin ? 'SG CSV' : 'CSV'}</span>
-              </a>
+              {!isFollowupUser && (
+                <a href="/api/team/admin-export.csv" className="adm-hero-btn">
+                  <DownloadIcon size={14} />
+                  <span>{isSgAdmin ? 'SG CSV' : 'CSV'}</span>
+                </a>
+              )}
               <a
                 href={vcfExportMeta.filteredUrl}
                 className="adm-hero-btn adm-hero-btn--vcf"
@@ -1772,9 +2072,11 @@ export function AdminConsolePage({
               >
                 <DownloadIcon size={14} />
                 <span>
-                  {isSgAdmin
-                    ? `SG iPhone VCF (${vcfExportMeta.filteredCount})`
-                    : `iPhone VCF (${vcfExportMeta.filteredCount})`}
+                  {isFollowupUser
+                    ? `My iPhone VCF (${vcfExportMeta.filteredCount})`
+                    : isSgAdmin
+                      ? `SG iPhone VCF (${vcfExportMeta.filteredCount})`
+                      : `iPhone VCF (${vcfExportMeta.filteredCount})`}
                 </span>
               </a>
               <button
@@ -1800,14 +2102,23 @@ export function AdminConsolePage({
 
           <div className="adm-evang-hero__headline">
             <span className="evang-hero__script">
-              {isSgAdmin ? 'King of Glory 2026 · Singapore' : 'King of Glory 2026'}
+              {isFollowupUser
+                ? `Welcome, ${currentUser?.name || 'Team'} · King of Glory 2026`
+                : isSgAdmin
+                  ? 'King of Glory 2026 · Singapore'
+                  : 'King of Glory 2026'}
             </span>
             <h1 className="evang-hero__title">
-              {isSgAdmin ? 'Singapore Admin Console' : 'Christmas Command Center'}
+              {isFollowupUser
+                ? 'My Follow-Up List'
+                : isSgAdmin
+                  ? 'Singapore Admin Console'
+                  : 'Christmas Command Center'}
             </h1>
           </div>
 
-          {/* Quick Page Links in Glass Pills */}
+          {/* Quick Page Links in Glass Pills (Admins only) */}
+          {!isFollowupUser && (
           <div className="adm-evang-quicklinks" aria-label="Quick campaign page links">
             <span className="adm-evang-quicklinks__label">Quick Pages:</span>
             {!isSgAdmin && (
@@ -1827,8 +2138,49 @@ export function AdminConsolePage({
               <a href="/homechurchselesajaya" target="_blank" rel="noopener noreferrer">/homechurchselesajaya</a>
             )}
           </div>
+          )}
 
-          {/* Split Top Reserved Seat Counters: Johor Bahru vs Singapore (SG-only for Singapore Admin) */}
+          {/* Follow-Up Worker Personal Progress Cards */}
+          {isFollowupUser ? (
+            <div className="adm-fu-worker-kpis" aria-label="Your follow-up progress">
+              <div className="adm-fu-kpi">
+                <span>Assigned to Me</span>
+                <strong>{(data?.records ?? []).length}</strong>
+                <small>
+                  {(data?.records ?? []).reduce((s, r) => s + r.memberCount, 0)} seats total
+                </small>
+              </div>
+              <div className="adm-fu-kpi adm-fu-kpi--amber">
+                <span>Card + WA Clicked</span>
+                <strong>
+                  {(data?.records ?? []).filter((r) => (r.cardWaClicks ?? 0) > 0 || r.whatsappSent).length}
+                </strong>
+                <small>of {(data?.records ?? []).length} assigned</small>
+              </div>
+              <div className="adm-fu-kpi adm-fu-kpi--green">
+                <span>Will Be Coming ✓</span>
+                <strong>
+                  {
+                    (data?.records ?? []).filter(
+                      (r) => r.followupOutcome === 'will_come' || r.rsvpStatus === 'confirmed'
+                    ).length
+                  }
+                </strong>
+                <small>
+                  {(data?.records ?? [])
+                    .filter((r) => r.followupOutcome === 'will_come' || r.rsvpStatus === 'confirmed')
+                    .reduce((s, r) => s + r.memberCount, 0)}{' '}
+                  seats confirmed
+                </small>
+              </div>
+              <div className="adm-fu-kpi">
+                <span>Needs Transport</span>
+                <strong>{(data?.records ?? []).filter((r) => r.needsTransport).length}</strong>
+                <small>tap 🚐 Transport on any row</small>
+              </div>
+            </div>
+          ) : (
+          /* Split Top Reserved Seat Counters: Johor Bahru vs Singapore (SG-only for Singapore Admin) */
           <div
             className={`adm-campus-kpis${isSgAdmin ? ' adm-campus-kpis--single' : ''}`}
             aria-label={
@@ -1889,9 +2241,10 @@ export function AdminConsolePage({
               </div>
             </button>
           </div>
+          )}
 
           {/* Compact Combined Summary Ribbon */}
-          {!isSgAdmin && (
+          {!isSgAdmin && !isFollowupUser && (
             <div className="adm-hero-summary-ribbon">
               <span className="evang-hero-chip evang-hero-chip--gold">
                 👑 Total Combined: <strong>{(stats?.totalCombinedHeadcount ?? 0).toLocaleString()}</strong> seats
@@ -1922,7 +2275,7 @@ export function AdminConsolePage({
         </header>
 
       {/* Floating Glass & 24k Gold 5-Tab Workspace Navigation (full campaign staff only) */}
-      {!isSgAdmin && (
+      {!isSgAdmin && !isFollowupUser && (
       <nav className="adm-tabs adm-evang-tabs" aria-label="Admin workspace sections" role="tablist">
         <button
           type="button"
@@ -2313,22 +2666,148 @@ export function AdminConsolePage({
         </section>
       )}
 
-      {/* TAB: Registrations — Filter Deck + 2 Split Campus Panels (Johor Bahru & Singapore) */}
+      {/* TAB: Registrations — Follow-Up Team Monitor + Filter Deck + Split Campus Panels */}
       {effectiveTab === 'registrations' && (
       <div className="adm-reg-workspace">
+        {/* Admin-Only Follow-Up Team Monitor & Auto-Split Deck */}
+        {isAdminUser && data?.followupMonitor && (
+          <section className="card-panel adm-fu-monitor" aria-labelledby="adm-fu-monitor-heading">
+            <div className="adm-fu-monitor__head">
+              <div>
+                <h2 id="adm-fu-monitor-heading" className="section-title">
+                  👥 Follow-Up Team Monitor
+                  <span className="adm-count-chip">
+                    {data.followupMonitor.unassignedJbGuestsCount} unassigned JB{' '}
+                    {data.followupMonitor.unassignedJbGuestsCount === 1 ? 'guest' : 'guests'}
+                  </span>
+                </h2>
+                <p className="adm-fu-monitor__sub">
+                  Track every Card + WA click, WhatsApp click, note, and Will Be Coming update from Roshan, Paulina, and Jesse in real time.
+                </p>
+              </div>
+              <div className="adm-fu-monitor__actions">
+                <button
+                  type="button"
+                  className="btn btn--primary btn--sm"
+                  disabled={assignBusy || data.followupMonitor.unassignedJbGuestsCount === 0}
+                  onClick={() => void handleAutoSplitUnassigned()}
+                >
+                  <span>
+                    ⚖️ Auto-Split Unassigned ({data.followupMonitor.unassignedJbGuestsCount})
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm"
+                  onClick={() => setShowActivityFeed((v) => !v)}
+                >
+                  <span>
+                    📋 {showActivityFeed ? 'Hide' : 'Live'} Activity ({data.followupMonitor.recentActions.length})
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            <div className="adm-fu-worker-grid">
+              {data.followupMonitor.workers.map((worker) => {
+                const isActiveFilter = assigneeFilter === String(worker.memberId);
+                const pct =
+                  worker.assignedCount > 0
+                    ? Math.min(100, Math.round((worker.contactedCount / worker.assignedCount) * 100))
+                    : 0;
+                const lastSeenIso =
+                  worker.lastActionAt && worker.lastActionAt > worker.lastLoginAt
+                    ? worker.lastActionAt
+                    : worker.lastLoginAt;
+                return (
+                  <button
+                    key={worker.memberId}
+                    type="button"
+                    className={`adm-fu-worker-card${isActiveFilter ? ' is-selected' : ''}`}
+                    onClick={() =>
+                      setAssigneeFilter(isActiveFilter ? 'ALL' : String(worker.memberId))
+                    }
+                  >
+                    <div className="adm-fu-worker-card__top">
+                      <strong>👤 {worker.name}</strong>
+                      <span
+                        className={`adm-fu-active-pill${lastSeenIso ? ' is-online' : ''}`}
+                      >
+                        {formatRelativeActive(lastSeenIso)}
+                      </span>
+                    </div>
+
+                    <div className="adm-fu-progress-row">
+                      <span>
+                        Contacted: <b>{worker.contactedCount}/{worker.assignedCount}</b> ({pct}%)
+                      </span>
+                      <span>{worker.assignedSeats} seats</span>
+                    </div>
+                    <div className="adm-fu-bar-track" aria-hidden="true">
+                      <div className="adm-fu-bar-fill" style={{ width: `${pct}%` }} />
+                    </div>
+
+                    <div className="adm-fu-worker-stats">
+                      <span>🎟️ Card+WA: <b>{worker.cardWaClickedRecords}</b></span>
+                      <span>💬 WA: <b>{worker.waTextClickedRecords}</b></span>
+                      <span className="is-green">✅ Coming: <b>{worker.willComeCount}</b></span>
+                      <span>📝 Notes: <b>{worker.notesCount}</b></span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {showActivityFeed && (
+              <div className="adm-fu-feed" role="region" aria-label="Recent Follow-Up Team Activity">
+                <div className="adm-fu-feed__title">Live Follow-Up Activity Feed (Latest 50)</div>
+                {data.followupMonitor.recentActions.length === 0 ? (
+                  <p className="adm-fu-feed__empty">
+                    No follow-up actions logged yet. As soon as Roshan, Paulina, or Jesse click Card + WA, add a note, or mark Will Be Coming, it appears here with exact timestamps.
+                  </p>
+                ) : (
+                  <ul className="adm-fu-feed__list">
+                    {data.followupMonitor.recentActions.map((act) => (
+                      <li key={act.id} className="adm-fu-feed__item">
+                        <span className="adm-fu-feed__time">
+                          {new Date(act.createdAt).toLocaleString('en-MY', {
+                            month: 'short',
+                            day: 'numeric',
+                            hour: 'numeric',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                        <strong className="adm-fu-feed__actor">{act.actorName}</strong>
+                        <span className="adm-fu-feed__desc">
+                          {formatFollowupActionLabel(act.actionType, act.detail)} —{' '}
+                          <b>{act.guestName}</b>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </section>
+        )}
+
         {/* Shared Filters & Search Parchment Deck */}
         <section className="card-panel adm-filter-deck" aria-labelledby="admin-directory-heading">
           <div className="adm-reg-head">
             <div className="adm-reg-head__left">
               <h2 id="admin-directory-heading" className="section-title">
-                {isSgAdmin ? 'Singapore Registered List' : 'Registered List'}
+                {isFollowupUser
+                  ? 'Assigned Guests to Follow Up'
+                  : isSgAdmin
+                    ? 'Singapore Registered List'
+                    : 'Registered List'}
                 <span className="adm-count-chip">
                   {filteredRecords.length} {filteredRecords.length === 1 ? 'entry' : 'entries'} ·{' '}
                   {filteredRecords.reduce((s, r) => s + r.memberCount, 0).toLocaleString()} seats
                 </span>
               </h2>
               {/* Campus Panel Switcher: Both Panels / JB Only / SG Only */}
-              {!isSgAdmin && (
+              {!isSgAdmin && !isFollowupUser && (
                 <div className="adm-campus-pills" role="group" aria-label="Show campus panels">
                   <button
                     type="button"
@@ -2442,6 +2921,76 @@ export function AdminConsolePage({
               </button>
             </div>
 
+            {/* Admin Assignee Filter Pills & Bulk Assign Bar */}
+            {isAdminUser && (data?.followupTeam?.length ?? 0) > 0 && (
+              <div className="adm-assignee-filter-row" role="group" aria-label="Filter by assigned follow-up person">
+                <span className="adm-assignee-filter-row__label">👤 Assigned to:</span>
+                <button
+                  type="button"
+                  className={`adm-pill${assigneeFilter === 'ALL' ? ' is-active' : ''}`}
+                  onClick={() => setAssigneeFilter('ALL')}
+                >
+                  <span>All</span>
+                </button>
+                <button
+                  type="button"
+                  className={`adm-pill${assigneeFilter === 'UNASSIGNED' ? ' is-active' : ''}`}
+                  onClick={() => setAssigneeFilter('UNASSIGNED')}
+                >
+                  <span>Unassigned</span>
+                  <b>
+                    {campusRecords.filter((r) => !r.assignedToMemberId).length}
+                  </b>
+                </button>
+                {(data?.followupTeam ?? []).map((member) => (
+                  <button
+                    key={member.id}
+                    type="button"
+                    className={`adm-pill${assigneeFilter === String(member.id) ? ' is-active' : ''}`}
+                    onClick={() => setAssigneeFilter(String(member.id))}
+                  >
+                    <span>{member.name}</span>
+                    <b>
+                      {campusRecords.filter((r) => r.assignedToMemberId === member.id).length}
+                    </b>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {isAdminUser && selectedUids.length > 0 && (
+              <div className="adm-bulk-assign-bar" role="region" aria-label="Bulk assign selected guests">
+                <strong>{selectedUids.length} selected</strong>
+                <span>→ Assign to:</span>
+                {(data?.followupTeam ?? []).map((member) => (
+                  <button
+                    key={member.id}
+                    type="button"
+                    className="btn btn--sm btn--primary"
+                    disabled={assignBusy}
+                    onClick={() => void handleBulkAssign(member.id)}
+                  >
+                    👤 {member.name}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className="btn btn--sm btn--ghost"
+                  disabled={assignBusy}
+                  onClick={() => void handleBulkAssign(null)}
+                >
+                  Unassign
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--sm btn--ghost"
+                  onClick={() => setSelectedUids([])}
+                >
+                  Clear
+                </button>
+              </div>
+            )}
+
             <div className="adm-search-row">
               <div className="adm-search-field">
                 <label htmlFor="admin-search-input" className="visually-hidden">
@@ -2545,12 +3094,14 @@ export function AdminConsolePage({
                 className="adm-vcf-pill adm-vcf-pill--primary"
               >
                 <span>
-                  {isSgAdmin
-                    ? `Export All SG (${vcfExportMeta.allCount})`
-                    : `Export All (${vcfExportMeta.allCount})`}
+                  {isFollowupUser
+                    ? `Export My List (${vcfExportMeta.allCount})`
+                    : isSgAdmin
+                      ? `Export All SG (${vcfExportMeta.allCount})`
+                      : `Export All (${vcfExportMeta.allCount})`}
                 </span>
               </a>
-              {!isSgAdmin && (
+              {!isSgAdmin && !isFollowupUser && (
                 <a href={vcfExportMeta.guestsOnlyUrl} className="adm-vcf-pill">
                   <span>Guests Only - G &amp; - I ({vcfExportMeta.guestsOnlyCount})</span>
                 </a>

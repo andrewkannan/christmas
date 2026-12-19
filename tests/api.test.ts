@@ -823,9 +823,15 @@ describe('Christmas Pocket Arcade API & Security', () => {
     });
 
     const listRes = await masterAgent.get('/api/team/users').expect(200);
-    expect(listRes.body.users).toHaveLength(2);
+    // 3 default seeded Follow-Up Team accounts (Roshan, Paulina, Jesse) + 2 newly created
+    const nonFollowupUsers = listRes.body.users.filter(
+      (u: { role: string }) => u.role !== 'followup'
+    );
+    expect(nonFollowupUsers).toHaveLength(2);
+    expect(listRes.body.users.filter((u: { role: string }) => u.role === 'followup')).toHaveLength(3);
     expect(JSON.stringify(listRes.body)).not.toContain('AK2708');
     expect(JSON.stringify(listRes.body)).not.toContain('GL1905');
+    expect(JSON.stringify(listRes.body)).not.toContain('RS2612');
 
     // 2. Reject duplicate passcode (case-insensitive) and Master PIN collisions
     await masterAgent
@@ -967,8 +973,11 @@ describe('Christmas Pocket Arcade API & Security', () => {
       .delete(`/api/team/users/${createGrace.body.user.id}`)
       .expect(200);
     const afterDelete = await andrewAgent.get('/api/team/users').expect(200);
-    expect(afterDelete.body.users).toHaveLength(1);
-    expect(afterDelete.body.users[0].name).toBe('Andrew Kannan');
+    const remainingNonFollowup = afterDelete.body.users.filter(
+      (u: { role: string }) => u.role !== 'followup'
+    );
+    expect(remainingNonFollowup).toHaveLength(1);
+    expect(remainingNonFollowup[0].name).toBe('Andrew Kannan');
   });
 
   it('supports Church Member Booth (/winners) VIP Seat claims, voucher lookup, public summary ticker, and /team Booth Winners CRM', async () => {
@@ -3464,6 +3473,228 @@ describe('Christmas Pocket Arcade API & Security', () => {
       if (prevSgPin === undefined) delete process.env.SG_ADMIN_PIN;
       else process.env.SG_ADMIN_PIN = prevSgPin;
     }
+  });
+
+  it('provisions Roshan (RS2612), Paulina (PL2612), and Jesse (JS2612) follow-up accounts with strict assigned-only isolation, Will Be Coming marker, notes, and Admin activity monitoring', async () => {
+    // 1. Seed 4 JB guests (3 /register + 1 arcade)
+    await request(app)
+      .post('/api/public/guest-signup')
+      .send({
+        guestName: 'Guest Alpha',
+        guestPhone: '012-901 1122',
+        seats: 2,
+        clientRequestId: 'fu-guest-signup-1',
+      })
+      .expect(201);
+    await request(app)
+      .post('/api/public/guest-signup')
+      .send({
+        guestName: 'Guest Beta',
+        guestPhone: '012-901 2233',
+        seats: 3,
+        clientRequestId: 'fu-guest-signup-2',
+      })
+      .expect(201);
+    await request(app)
+      .post('/api/public/guest-signup')
+      .send({
+        guestName: 'Guest Gamma',
+        guestPhone: '012-901 3344',
+        seats: 1,
+        clientRequestId: 'fu-guest-signup-3',
+      })
+      .expect(201);
+    await request(app)
+      .post('/api/leads')
+      .send({
+        clientRequestId: 'fu-lead-signup-1',
+        gamePlayed: 'santa-dash',
+        score: 75,
+        targetScore: 18,
+        name: 'Guest Delta Arcade',
+        phone: '016-901 4455',
+        countryCode: '60',
+        volunteerName: 'Andrew',
+        visitorId: 'vis-fu-delta',
+      })
+      .expect(201);
+
+    // 2. Admin signs in and verifies all 3 follow-up accounts exist in followupTeam
+    const adminAgent = request.agent(app);
+    await adminAgent
+      .post('/api/team/login')
+      .set('X-Forwarded-For', '203.0.113.251')
+      .send({ pin: '7788' })
+      .expect(200);
+
+    const initOverview = await adminAgent.get('/api/team/admin-overview').expect(200);
+    const followupTeam = initOverview.body.followupTeam as Array<{ id: number; name: string }>;
+    expect(followupTeam.map((m) => m.name)).toEqual(['Roshan', 'Paulina', 'Jesse']);
+    expect(initOverview.body.followupMonitor.unassignedJbGuestsCount).toBe(4);
+
+    const roshan = followupTeam.find((m) => m.name === 'Roshan')!;
+    const paulina = followupTeam.find((m) => m.name === 'Paulina')!;
+    const alphaInit = initOverview.body.records.find(
+      (r: { soulName: string }) => r.soulName === 'Guest Alpha'
+    );
+    const betaInit = initOverview.body.records.find(
+      (r: { soulName: string }) => r.soulName === 'Guest Beta'
+    );
+
+    // 3. Admin manually assigns Guest Alpha -> Roshan, Guest Beta -> Paulina, then auto-splits remaining 2!
+    await adminAgent
+      .post('/api/team/followup-assign')
+      .send({
+        records: [{ source: 'register', recordId: alphaInit.recordId }],
+        assigneeId: roshan.id,
+      })
+      .expect(200);
+    await adminAgent
+      .post('/api/team/followup-assign')
+      .send({
+        records: [{ source: 'register', recordId: betaInit.recordId }],
+        assigneeId: paulina.id,
+      })
+      .expect(200);
+
+    const splitRes = await adminAgent
+      .post('/api/team/followup-auto-split')
+      .send({ guestsOnly: true })
+      .expect(200);
+    expect(splitRes.body.assignedCount).toBe(2);
+
+    // 4. Roshan signs in with RS2612 (case-insensitive), Paulina with PL2612, Jesse with JS2612
+    const roshanAgent = request.agent(app);
+    const roshanLogin = await roshanAgent
+      .post('/api/team/login')
+      .set('X-Forwarded-For', '203.0.113.252')
+      .send({ pin: 'rs2612' })
+      .expect(200);
+    expect(roshanLogin.body.user).toMatchObject({ name: 'Roshan', role: 'followup' });
+
+    const paulinaAgent = request.agent(app);
+    const paulinaLogin = await paulinaAgent
+      .post('/api/team/login')
+      .set('X-Forwarded-For', '203.0.113.253')
+      .send({ pin: 'PL2612' })
+      .expect(200);
+    expect(paulinaLogin.body.user).toMatchObject({ name: 'Paulina', role: 'followup' });
+
+    const jesseAgent = request.agent(app);
+    const jesseLogin = await jesseAgent
+      .post('/api/team/login')
+      .set('X-Forwarded-For', '203.0.113.254')
+      .send({ pin: 'JS2612' })
+      .expect(200);
+    expect(jesseLogin.body.user).toMatchObject({ name: 'Jesse', role: 'followup' });
+
+    // 5. Strict isolation: Roshan ONLY sees his assigned guest(s) and is blocked from admin routes & Paulina's guest!
+    const roshanOverview = await roshanAgent.get('/api/team/admin-overview').expect(200);
+    expect(roshanOverview.body.records.length).toBeGreaterThanOrEqual(1);
+    expect(
+      roshanOverview.body.records.every(
+        (r: { assignedToMemberId: number }) => r.assignedToMemberId === roshan.id
+      )
+    ).toBe(true);
+    expect(
+      roshanOverview.body.records.some((r: { soulName: string }) => r.soulName === 'Guest Beta')
+    ).toBe(false);
+    expect(roshanOverview.body.followupMonitor).toBeUndefined();
+
+    // Blocked routes for followup role
+    await roshanAgent.get('/api/team/users').expect(403);
+    await roshanAgent.get('/api/team/evangelism').expect(403);
+    await roshanAgent.get('/api/team/admin-export.csv').expect(403);
+    await roshanAgent
+      .post('/api/team/followup-assign')
+      .send({ records: [{ source: 'register', recordId: betaInit.recordId }], assigneeId: roshan.id })
+      .expect(403);
+    // Blocked from updating Paulina's guest
+    await roshanAgent
+      .patch(`/api/team/followup-record/register/${betaInit.recordId}`)
+      .send({ notes: 'Should fail' })
+      .expect(403);
+    await roshanAgent
+      .post('/api/team/followup-action')
+      .send({ source: 'register', recordId: betaInit.recordId, actionType: 'card_wa_click' })
+      .expect(403);
+
+    // 6. Roshan clicks Card + WA, marks Will Be Coming, adds note & transport on Guest Alpha
+    await roshanAgent
+      .post('/api/team/followup-action')
+      .send({
+        source: 'register',
+        recordId: alphaInit.recordId,
+        actionType: 'card_wa_click',
+        detail: 'invite',
+      })
+      .expect(200);
+    await roshanAgent
+      .patch(`/api/team/followup-record/register/${alphaInit.recordId}`)
+      .send({
+        followupOutcome: 'will_come',
+        notes: 'Confirmed 2 seats, coming early!',
+        needsTransport: true,
+        pickupArea: 'Tampoi',
+      })
+      .expect(200);
+
+    // Roshan's VCF export ONLY contains his assigned contacts
+    const roshanVcf = await roshanAgent.get('/api/team/admin-export.vcf').expect(200);
+    expect(roshanVcf.text).toContain('FN:Guest Alpha - G\r\n');
+    expect(roshanVcf.text).not.toContain('Guest Beta');
+
+    // 7. Admin Monitor shows Roshan's exact clicks, notes, Will Be Coming count, and live activity feed!
+    const afterOverview = await adminAgent.get('/api/team/admin-overview').expect(200);
+    const roshanStat = afterOverview.body.followupMonitor.workers.find(
+      (w: { name: string }) => w.name === 'Roshan'
+    );
+    expect(roshanStat).toMatchObject({
+      name: 'Roshan',
+      cardWaClickedRecords: 1,
+      totalCardWaClicks: 1,
+      notesCount: 1,
+      willComeCount: 1,
+      transportCount: 1,
+    });
+    expect(roshanStat.lastActionAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+
+    const alphaRecord = afterOverview.body.records.find(
+      (r: { soulName: string }) => r.soulName === 'Guest Alpha'
+    );
+    expect(alphaRecord).toMatchObject({
+      assignedToName: 'Roshan',
+      followupOutcome: 'will_come',
+      rsvpStatus: 'confirmed',
+      cardWaClicks: 1,
+      cardWaLastBy: 'Roshan',
+      notes: 'Confirmed 2 seats, coming early!',
+      notesUpdatedBy: 'Roshan',
+      needsTransport: true,
+      pickupArea: 'Tampoi',
+    });
+
+    const recentActions = afterOverview.body.followupMonitor.recentActions as Array<{
+      actorName: string;
+      actionType: string;
+      guestName: string;
+    }>;
+    expect(
+      recentActions.some(
+        (a) =>
+          a.actorName === 'Roshan' &&
+          a.actionType === 'card_wa_click' &&
+          a.guestName === 'Guest Alpha'
+      )
+    ).toBe(true);
+    expect(
+      recentActions.some(
+        (a) =>
+          a.actorName === 'Roshan' &&
+          a.actionType === 'outcome_changed' &&
+          a.guestName === 'Guest Alpha'
+      )
+    ).toBe(true);
   });
 });
 

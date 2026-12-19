@@ -532,6 +532,27 @@ export function TeamMembersPanel({
               </label>
 
               <label
+                htmlFor={`${uid}-role-followup`}
+                className={`team-role-card${role === 'followup' ? ' team-role-card--selected' : ''}`}
+              >
+                <input
+                  id={`${uid}-role-followup`}
+                  type="radio"
+                  name="role"
+                  value="followup"
+                  checked={role === 'followup'}
+                  onChange={() => setRole('followup')}
+                />
+                <span className="team-role-card__body">
+                  <strong>📞 Follow-Up Team (Assigned Only)</strong>
+                  <span>
+                    Signs into /admin with passcode · Sees ONLY guests assigned to them, sends
+                    Card + WA, marks Will Be Coming, and adds follow-up notes.
+                  </span>
+                </span>
+              </label>
+
+              <label
                 htmlFor={`${uid}-role-sg-admin`}
                 className={`team-role-card${role === 'sg_admin' ? ' team-role-card--selected' : ''}`}
               >
@@ -681,7 +702,9 @@ export function TeamMembersPanel({
                             ? 'Team Leader / Admin'
                             : member.role === 'sg_admin'
                               ? '🇸🇬 Singapore Admin'
-                              : 'Evangelist'}
+                              : member.role === 'followup'
+                                ? '📞 Follow-Up Team'
+                                : 'Evangelist'}
                         </span>
                       </td>
 

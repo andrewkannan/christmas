@@ -743,7 +743,8 @@ export function App() {
         ) : routeMode === 'team' ? (
           teamAuthed === null ? (
             <div className="card-panel">Checking session…</div>
-          ) : teamAuthed && teamUser?.role === 'sg_admin' ? (
+          ) : teamAuthed &&
+            (teamUser?.role === 'sg_admin' || teamUser?.role === 'followup') ? (
             <AdminConsolePage
               currentUser={teamUser}
               settings={settings}

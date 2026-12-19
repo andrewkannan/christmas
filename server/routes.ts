@@ -164,7 +164,7 @@ const CreateTeamUserSchema = z.object({
       /^[A-Za-z0-9]{4,24}$/,
       'Passcode must be 4–24 letters or numbers with no spaces (e.g. AK2708).'
     ),
-  role: z.enum(['admin', 'member', 'sg_admin']).optional().default('member'),
+  role: z.enum(['admin', 'member', 'sg_admin', 'followup']).optional().default('member'),
 });
 
 const PatchTeamUserSchema = z.object({
@@ -174,7 +174,7 @@ const PatchTeamUserSchema = z.object({
     .min(1, 'Please enter the team member name.')
     .max(60, 'Name must be 60 characters or fewer.')
     .optional(),
-  role: z.enum(['admin', 'member', 'sg_admin']).optional(),
+  role: z.enum(['admin', 'member', 'sg_admin', 'followup']).optional(),
   active: z.boolean().optional(),
   passcode: z
     .string()
@@ -1064,6 +1064,12 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
       });
       return;
     }
+    if (user.role === 'followup') {
+      res.status(403).json({
+        error: 'Follow-Up Team access is limited to assigned follow-up guests only.',
+      });
+      return;
+    }
     res.locals.teamUser = user;
     next();
   };
@@ -1283,6 +1289,12 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
       }
 
       const actor = res.locals.teamUser as TeamSessionUser | undefined;
+      if (actor?.role === 'followup') {
+        res.status(403).json({
+          error: 'Use the follow-up update endpoint to update your assigned guests.',
+        });
+        return;
+      }
       let patchPayload = parsed.data;
       if (actor?.role === 'sg_admin') {
         const campus = db.getLeadCampus(id);
@@ -1427,8 +1439,163 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
     res.setHeader('Cache-Control', 'no-store');
     const actor = res.locals.teamUser as TeamSessionUser | undefined;
     const scope = actor?.role === 'sg_admin' ? 'sg' : 'all';
-    res.json(db.getAdminOverview(getPublicBaseUrl(req), scope));
+    res.json(db.getAdminOverview(getPublicBaseUrl(req), scope, actor));
   });
+
+  const FollowupAssignSchema = z.object({
+    records: z
+      .array(
+        z.object({
+          source: z.enum(['register', 'arcade']),
+          recordId: z.number().int().positive(),
+        })
+      )
+      .min(1)
+      .max(250),
+    assigneeId: z.number().int().positive().nullable(),
+  });
+
+  const FollowupAutoSplitSchema = z.object({
+    guestsOnly: z.boolean().optional().default(true),
+  });
+
+  const FollowupActionSchema = z.object({
+    source: z.enum(['register', 'arcade']),
+    recordId: z.number().int().positive(),
+    actionType: z.enum(['card_wa_click', 'wa_text_click']),
+    detail: z.string().trim().max(220).optional().default(''),
+  });
+
+  const FollowupRecordPatchSchema = z.object({
+    notes: z.string().max(500).optional(),
+    followupOutcome: z
+      .enum(['pending', 'sent_no_reply', 'will_come', 'needs_transport', 'declined'])
+      .optional(),
+    needsTransport: z.boolean().optional(),
+    pickupArea: z.string().max(120).optional(),
+  });
+
+  router.post(
+    '/team/followup-assign',
+    requireTeamAdmin,
+    asyncHandler(async (req, res) => {
+      const parsed = FollowupAssignSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Invalid follow-up assignment payload.' });
+        return;
+      }
+      const actor = res.locals.teamUser as TeamSessionUser;
+      const result = db.assignAdminRecords(parsed.data.records, parsed.data.assigneeId, actor);
+      if (!result.ok) {
+        res.status(result.status).json({ error: result.error });
+        return;
+      }
+      await db.flushPersistence();
+      res.json(result);
+    })
+  );
+
+  router.post(
+    '/team/followup-auto-split',
+    requireTeamAdmin,
+    asyncHandler(async (req, res) => {
+      const parsed = FollowupAutoSplitSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Invalid auto-split request.' });
+        return;
+      }
+      const actor = res.locals.teamUser as TeamSessionUser;
+      const result = db.autoSplitUnassignedFollowup(
+        getPublicBaseUrl(req),
+        actor,
+        parsed.data.guestsOnly
+      );
+      if (!result.ok) {
+        res.status(result.status).json({ error: result.error });
+        return;
+      }
+      await db.flushPersistence();
+      res.json(result);
+    })
+  );
+
+  router.post(
+    '/team/followup-action',
+    requireActiveTeamAuth,
+    asyncHandler(async (req, res) => {
+      const parsed = FollowupActionSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Invalid follow-up action payload.' });
+        return;
+      }
+      const actor = res.locals.teamUser as TeamSessionUser;
+      if (actor.role === 'sg_admin') {
+        const campus =
+          parsed.data.source === 'register'
+            ? db.getSoulRegistrationCampus(parsed.data.recordId)
+            : db.getLeadCampus(parsed.data.recordId);
+        if (campus && campus !== 'sg') {
+          res.status(403).json({
+            error: 'Singapore Admin access is limited to Singapore registrations only.',
+          });
+          return;
+        }
+      }
+      const result = db.recordFollowupAction(
+        parsed.data.source,
+        parsed.data.recordId,
+        parsed.data.actionType,
+        parsed.data.detail,
+        actor
+      );
+      if (!result.ok) {
+        res.status(result.status).json({ error: result.error });
+        return;
+      }
+      await db.flushPersistence();
+      res.json({ ok: true });
+    })
+  );
+
+  router.patch(
+    '/team/followup-record/:source/:id',
+    requireActiveTeamAuth,
+    asyncHandler(async (req, res) => {
+      const rawSource = req.params.source;
+      if (rawSource !== 'register' && rawSource !== 'arcade') {
+        res.status(400).json({ error: 'Invalid record source.' });
+        return;
+      }
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        res.status(400).json({ error: 'Invalid record ID.' });
+        return;
+      }
+      const parsed = FollowupRecordPatchSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Invalid follow-up update payload.' });
+        return;
+      }
+      const actor = res.locals.teamUser as TeamSessionUser;
+      if (actor.role === 'sg_admin') {
+        const campus =
+          rawSource === 'register' ? db.getSoulRegistrationCampus(id) : db.getLeadCampus(id);
+        if (campus && campus !== 'sg') {
+          res.status(403).json({
+            error: 'Singapore Admin access is limited to Singapore registrations only.',
+          });
+          return;
+        }
+      }
+      const result = db.updateFollowupRecord(rawSource, id, parsed.data, actor);
+      if (!result.ok) {
+        res.status(result.status).json({ error: result.error });
+        return;
+      }
+      await db.flushPersistence();
+      res.json({ ok: true });
+    })
+  );
 
   router.patch(
     '/team/soul-registrations/:id',
@@ -1447,6 +1614,12 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
       }
 
       const actor = res.locals.teamUser as TeamSessionUser | undefined;
+      if (actor?.role === 'followup') {
+        res.status(403).json({
+          error: 'Use the follow-up update endpoint to update your assigned guests.',
+        });
+        return;
+      }
       let patchPayload = parsed.data;
       if (actor?.role === 'sg_admin') {
         const campus = db.getSoulRegistrationCampus(id);
@@ -1617,6 +1790,10 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
 
   router.get('/team/admin-export.csv', requireActiveTeamAuth, (req, res) => {
     const actor = res.locals.teamUser as TeamSessionUser | undefined;
+    if (actor?.role === 'followup') {
+      res.status(403).json({ error: 'Follow-Up Team accounts cannot export full CSV.' });
+      return;
+    }
     const isSgOnly = actor?.role === 'sg_admin';
     const csv = db.exportAdminUnifiedCsv(getPublicBaseUrl(req), isSgOnly ? 'sg' : 'all');
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -1670,16 +1847,23 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
     const zone = typeof req.query.zone === 'string' ? req.query.zone.slice(0, 80) : 'ALL';
     const q = typeof req.query.q === 'string' ? req.query.q.slice(0, 120) : '';
 
-    const overview = db.getAdminOverview(getPublicBaseUrl(req), isSgOnly ? 'sg' : 'all');
+    const overview = db.getAdminOverview(getPublicBaseUrl(req), isSgOnly ? 'sg' : 'all', actor);
     const exported = buildAdminVcardExport(overview.records, {
-      campus,
+      campus: actor?.role === 'followup' ? 'all' : campus,
       role,
       attendance,
       zone,
       q,
     });
 
-    const campusSlug = campus === 'sg' ? 'cccsg' : campus === 'jb' ? 'cccjb' : 'ccc';
+    const campusSlug =
+      actor?.role === 'followup'
+        ? `followup-${(actor.name || 'team').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
+        : campus === 'sg'
+          ? 'cccsg'
+          : campus === 'jb'
+            ? 'cccjb'
+            : 'ccc';
     const roleSlug =
       role === 'all'
         ? 'contacts'

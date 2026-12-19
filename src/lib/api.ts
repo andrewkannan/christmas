@@ -19,6 +19,7 @@ import type {
   EvangelismSlotPublic,
   EventSettings,
   FullGameLeaderboard,
+  GuestFollowupOutcome,
   HockeyRoomSnapshot,
   HomeChurchAdminResponse,
   HomeChurchNewcomerInput,
@@ -677,6 +678,71 @@ export async function submitPersonalInviteRsvp(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
+  });
+  return parseJsonOrThrow(res);
+}
+
+// --- Follow-Up Team Assignment, Action Tracking & Inline Updates ---
+
+export async function assignFollowupRecords(
+  records: ReadonlyArray<{ source: 'register' | 'arcade'; recordId: number }>,
+  assigneeId: number | null
+): Promise<{ ok: true; updatedCount: number; assigneeName: string }> {
+  const res = await fetch('/api/team/followup-assign', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ records, assigneeId }),
+  });
+  return parseJsonOrThrow(res);
+}
+
+export async function autoSplitUnassignedFollowup(
+  guestsOnly = true
+): Promise<{
+  ok: true;
+  assignedCount: number;
+  breakdown: Array<{ name: string; added: number }>;
+}> {
+  const res = await fetch('/api/team/followup-auto-split', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ guestsOnly }),
+  });
+  return parseJsonOrThrow(res);
+}
+
+export async function recordFollowupAction(input: {
+  source: 'register' | 'arcade';
+  recordId: number;
+  actionType: 'card_wa_click' | 'wa_text_click';
+  detail?: string;
+}): Promise<{ ok: true }> {
+  const res = await fetch('/api/team/followup-action', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  return parseJsonOrThrow(res);
+}
+
+export async function patchFollowupRecord(
+  source: 'register' | 'arcade',
+  recordId: number,
+  patch: {
+    notes?: string;
+    followupOutcome?: GuestFollowupOutcome;
+    needsTransport?: boolean;
+    pickupArea?: string;
+  }
+): Promise<{ ok: true }> {
+  const res = await fetch(`/api/team/followup-record/${source}/${recordId}`, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch),
   });
   return parseJsonOrThrow(res);
 }

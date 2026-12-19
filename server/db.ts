@@ -39,10 +39,16 @@ import {
   type EvangelismTransportMode,
   type EventSettings,
   type FollowUpStatus,
+  type FollowupActionLogEntry,
+  type FollowupActionType,
+  type FollowupAssigneeOption,
+  type FollowupMonitorSummary,
+  type FollowupWorkerStat,
   type FullGameLeaderboard,
   type GameAnalyticsRow,
   type GameId,
   type GameLeaderboard,
+  type GuestFollowupOutcome,
   type GuestRsvpStatus,
   type PersonalInviteRecord,
   type GuestSignupInput,
@@ -128,6 +134,7 @@ import type {
   PersistedDeletedRecordBackupRow,
   PersistedEvangelismSignupRow,
   PersistedEvangelismSlotRow,
+  PersistedFollowupActionLogRow,
   PersistedHomeChurchNewcomerRow,
   PersistedGameRunRow,
   PersistedLeadRow,
@@ -145,6 +152,7 @@ const ACTIVE_GAMES: ActiveGameId[] = [
   'gift-slash',
   'candy-match',
 ];
+const DEFAULT_FOLLOWUP_HASH_CACHE = new Map<string, string>();
 const LEGACY_GAMES: GameId[] = [
   'gift-tetris',
   'ice-hockey',
@@ -202,6 +210,16 @@ interface RawLeadRow {
   is_church_member?: number;
   rsvp_status?: string;
   rsvp_confirmed_at?: string;
+  assigned_to_member_id?: number | null;
+  assigned_to_name?: string;
+  followup_outcome?: string;
+  card_wa_clicks?: number;
+  card_wa_last_at?: string;
+  card_wa_last_by?: string;
+  wa_text_clicks?: number;
+  wa_text_last_at?: string;
+  wa_text_last_by?: string;
+  notes_updated_by?: string;
 }
 
 interface LeadEventAggRow {
@@ -311,6 +329,7 @@ export class ArcadeDatabase {
     const snapEvangSlots = snap.evangelismSlots ?? [];
     const snapEvangSignups = snap.evangelismSignups ?? [];
     const snapHomeChurchNewcomers = snap.homeChurchNewcomers ?? [];
+    const snapFollowupActionLogs = snap.followupActionLogs ?? [];
     const remoteHasData = Boolean(
       snap.settings ||
         snap.leads.length > 0 ||
@@ -324,7 +343,8 @@ export class ArcadeDatabase {
         snapDeletedBackups.length > 0 ||
         snapEvangSlots.length > 0 ||
         snapEvangSignups.length > 0 ||
-        snapHomeChurchNewcomers.length > 0
+        snapHomeChurchNewcomers.length > 0 ||
+        snapFollowupActionLogs.length > 0
     );
 
     if (remoteHasData) {
@@ -343,8 +363,9 @@ export class ArcadeDatabase {
           DELETE FROM evangelism_signups;
           DELETE FROM evangelism_slots;
           DELETE FROM home_church_newcomers;
+          DELETE FROM followup_action_logs;
           DELETE FROM settings;
-          DELETE FROM sqlite_sequence WHERE name IN ('leads', 'analytics_events', 'team_users', 'booth_winners', 'soul_registrations', 'page_visits', 'deleted_records_backup', 'evangelism_slots', 'evangelism_signups', 'home_church_newcomers');
+          DELETE FROM sqlite_sequence WHERE name IN ('leads', 'analytics_events', 'team_users', 'booth_winners', 'soul_registrations', 'page_visits', 'deleted_records_backup', 'evangelism_slots', 'evangelism_signups', 'home_church_newcomers', 'followup_action_logs');
         `);
 
         if (snap.settings) {
@@ -363,8 +384,11 @@ export class ArcadeDatabase {
             name, raw_phone, normalized_phone, game_played, score, target_score,
             volunteer_name, gift_claimed, whatsapp_sent, followup_status,
             notes, notes_updated_at, created_at, attended, attended_at,
-            needs_transport, pickup_area, is_church_member, rsvp_status, rsvp_confirmed_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            needs_transport, pickup_area, is_church_member, rsvp_status, rsvp_confirmed_at,
+            assigned_to_member_id, assigned_to_name, followup_outcome,
+            card_wa_clicks, card_wa_last_at, card_wa_last_by,
+            wa_text_clicks, wa_text_last_at, wa_text_last_by, notes_updated_by
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
         for (const l of snap.leads) {
           insertLead.run(
@@ -392,7 +416,17 @@ export class ArcadeDatabase {
             l.pickup_area || '',
             l.is_church_member ? 1 : 0,
             l.rsvp_status || 'pending',
-            l.rsvp_confirmed_at || ''
+            l.rsvp_confirmed_at || '',
+            l.assigned_to_member_id ?? null,
+            l.assigned_to_name || '',
+            l.followup_outcome || 'pending',
+            l.card_wa_clicks ?? 0,
+            l.card_wa_last_at || '',
+            l.card_wa_last_by || '',
+            l.wa_text_clicks ?? 0,
+            l.wa_text_last_at || '',
+            l.wa_text_last_by || '',
+            l.notes_updated_by || ''
           );
         }
 
@@ -492,8 +526,12 @@ export class ArcadeDatabase {
             id, client_request_id, confirmation_code, person_type, member_name, member_phone,
             member_normalized_phone, church_zone, soul_name, member_count,
             soul_phone, soul_normalized_phone, address, needs_transport, pickup_area, attended,
-            attended_at, rsvp_status, rsvp_confirmed_at, whatsapp_sent, notes, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            attended_at, rsvp_status, rsvp_confirmed_at, whatsapp_sent, notes, created_at,
+            assigned_to_member_id, assigned_to_name, followup_outcome,
+            card_wa_clicks, card_wa_last_at, card_wa_last_by,
+            wa_text_clicks, wa_text_last_at, wa_text_last_by,
+            notes_updated_at, notes_updated_by
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
         for (const sr of snapSoulRegistrations) {
           insertSoulReg.run(
@@ -518,7 +556,18 @@ export class ArcadeDatabase {
             sr.rsvp_confirmed_at || '',
             sr.whatsapp_sent ? 1 : 0,
             sr.notes || '',
-            sr.created_at
+            sr.created_at,
+            sr.assigned_to_member_id ?? null,
+            sr.assigned_to_name || '',
+            sr.followup_outcome || 'pending',
+            sr.card_wa_clicks ?? 0,
+            sr.card_wa_last_at || '',
+            sr.card_wa_last_by || '',
+            sr.wa_text_clicks ?? 0,
+            sr.wa_text_last_at || '',
+            sr.wa_text_last_by || '',
+            sr.notes_updated_at || '',
+            sr.notes_updated_by || ''
           );
         }
 
@@ -633,6 +682,26 @@ export class ArcadeDatabase {
           );
         }
 
+        const insertFollowupLog = this.db.prepare(`
+          INSERT INTO followup_action_logs (
+            id, actor_member_id, actor_name, record_source, record_id,
+            guest_name, action_type, detail, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `);
+        for (const fl of snapFollowupActionLogs) {
+          insertFollowupLog.run(
+            fl.id,
+            fl.actor_member_id ?? null,
+            fl.actor_name || '',
+            fl.record_source || 'register',
+            fl.record_id,
+            fl.guest_name || '',
+            fl.action_type || '',
+            fl.detail || '',
+            fl.created_at || ''
+          );
+        }
+
         this.db.exec('COMMIT');
       } catch (err) {
         this.db.exec('ROLLBACK');
@@ -679,6 +748,14 @@ export class ArcadeDatabase {
           for (const row of syncedSignups) {
             await adapter.upsertEvangelismSignup(row);
           }
+        }
+      }
+
+      // Ensure default follow-up team accounts (Roshan, Paulina, Jesse) exist on live Postgres DB too
+      const newlySeededFollowups = this.ensureDefaultFollowupAccounts();
+      if (typeof adapter.upsertTeamUser === 'function') {
+        for (const fu of newlySeededFollowups) {
+          await adapter.upsertTeamUser(fu);
         }
       }
     } else {
@@ -1182,6 +1259,20 @@ export class ArcadeDatabase {
       );
 
       CREATE INDEX IF NOT EXISTS idx_hc_newcomers_slug ON home_church_newcomers(group_slug);
+
+      CREATE TABLE IF NOT EXISTS followup_action_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        actor_member_id INTEGER,
+        actor_name TEXT NOT NULL DEFAULT '',
+        record_source TEXT NOT NULL DEFAULT 'register',
+        record_id INTEGER NOT NULL,
+        guest_name TEXT NOT NULL DEFAULT '',
+        action_type TEXT NOT NULL DEFAULT '',
+        detail TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_followup_logs_created ON followup_action_logs(created_at DESC);
     `);
 
     const leadCols = this.db.prepare('PRAGMA table_info(leads)').all() as Array<{ name: string }>;
@@ -1199,6 +1290,36 @@ export class ArcadeDatabase {
     }
     if (!leadCols.some((c) => c.name === 'rsvp_confirmed_at')) {
       this.db.exec("ALTER TABLE leads ADD COLUMN rsvp_confirmed_at TEXT NOT NULL DEFAULT ''");
+    }
+    if (!leadCols.some((c) => c.name === 'assigned_to_member_id')) {
+      this.db.exec('ALTER TABLE leads ADD COLUMN assigned_to_member_id INTEGER');
+    }
+    if (!leadCols.some((c) => c.name === 'assigned_to_name')) {
+      this.db.exec("ALTER TABLE leads ADD COLUMN assigned_to_name TEXT NOT NULL DEFAULT ''");
+    }
+    if (!leadCols.some((c) => c.name === 'followup_outcome')) {
+      this.db.exec("ALTER TABLE leads ADD COLUMN followup_outcome TEXT NOT NULL DEFAULT 'pending'");
+    }
+    if (!leadCols.some((c) => c.name === 'card_wa_clicks')) {
+      this.db.exec('ALTER TABLE leads ADD COLUMN card_wa_clicks INTEGER NOT NULL DEFAULT 0');
+    }
+    if (!leadCols.some((c) => c.name === 'card_wa_last_at')) {
+      this.db.exec("ALTER TABLE leads ADD COLUMN card_wa_last_at TEXT NOT NULL DEFAULT ''");
+    }
+    if (!leadCols.some((c) => c.name === 'card_wa_last_by')) {
+      this.db.exec("ALTER TABLE leads ADD COLUMN card_wa_last_by TEXT NOT NULL DEFAULT ''");
+    }
+    if (!leadCols.some((c) => c.name === 'wa_text_clicks')) {
+      this.db.exec('ALTER TABLE leads ADD COLUMN wa_text_clicks INTEGER NOT NULL DEFAULT 0');
+    }
+    if (!leadCols.some((c) => c.name === 'wa_text_last_at')) {
+      this.db.exec("ALTER TABLE leads ADD COLUMN wa_text_last_at TEXT NOT NULL DEFAULT ''");
+    }
+    if (!leadCols.some((c) => c.name === 'wa_text_last_by')) {
+      this.db.exec("ALTER TABLE leads ADD COLUMN wa_text_last_by TEXT NOT NULL DEFAULT ''");
+    }
+    if (!leadCols.some((c) => c.name === 'notes_updated_by')) {
+      this.db.exec("ALTER TABLE leads ADD COLUMN notes_updated_by TEXT NOT NULL DEFAULT ''");
     }
 
     const evangSlotCols = this.db.prepare('PRAGMA table_info(evangelism_slots)').all() as Array<{
@@ -1247,6 +1368,41 @@ export class ArcadeDatabase {
     if (!soulCols.some((c) => c.name === 'rsvp_confirmed_at')) {
       this.db.exec("ALTER TABLE soul_registrations ADD COLUMN rsvp_confirmed_at TEXT NOT NULL DEFAULT ''");
     }
+    if (!soulCols.some((c) => c.name === 'assigned_to_member_id')) {
+      this.db.exec('ALTER TABLE soul_registrations ADD COLUMN assigned_to_member_id INTEGER');
+    }
+    if (!soulCols.some((c) => c.name === 'assigned_to_name')) {
+      this.db.exec("ALTER TABLE soul_registrations ADD COLUMN assigned_to_name TEXT NOT NULL DEFAULT ''");
+    }
+    if (!soulCols.some((c) => c.name === 'followup_outcome')) {
+      this.db.exec("ALTER TABLE soul_registrations ADD COLUMN followup_outcome TEXT NOT NULL DEFAULT 'pending'");
+    }
+    if (!soulCols.some((c) => c.name === 'card_wa_clicks')) {
+      this.db.exec('ALTER TABLE soul_registrations ADD COLUMN card_wa_clicks INTEGER NOT NULL DEFAULT 0');
+    }
+    if (!soulCols.some((c) => c.name === 'card_wa_last_at')) {
+      this.db.exec("ALTER TABLE soul_registrations ADD COLUMN card_wa_last_at TEXT NOT NULL DEFAULT ''");
+    }
+    if (!soulCols.some((c) => c.name === 'card_wa_last_by')) {
+      this.db.exec("ALTER TABLE soul_registrations ADD COLUMN card_wa_last_by TEXT NOT NULL DEFAULT ''");
+    }
+    if (!soulCols.some((c) => c.name === 'wa_text_clicks')) {
+      this.db.exec('ALTER TABLE soul_registrations ADD COLUMN wa_text_clicks INTEGER NOT NULL DEFAULT 0');
+    }
+    if (!soulCols.some((c) => c.name === 'wa_text_last_at')) {
+      this.db.exec("ALTER TABLE soul_registrations ADD COLUMN wa_text_last_at TEXT NOT NULL DEFAULT ''");
+    }
+    if (!soulCols.some((c) => c.name === 'wa_text_last_by')) {
+      this.db.exec("ALTER TABLE soul_registrations ADD COLUMN wa_text_last_by TEXT NOT NULL DEFAULT ''");
+    }
+    if (!soulCols.some((c) => c.name === 'notes_updated_at')) {
+      this.db.exec("ALTER TABLE soul_registrations ADD COLUMN notes_updated_at TEXT NOT NULL DEFAULT ''");
+    }
+    if (!soulCols.some((c) => c.name === 'notes_updated_by')) {
+      this.db.exec("ALTER TABLE soul_registrations ADD COLUMN notes_updated_by TEXT NOT NULL DEFAULT ''");
+    }
+
+    this.ensureDefaultFollowupAccounts();
 
     const dirCols = this.db.prepare('PRAGMA table_info(member_directory)').all() as Array<{ name: string }>;
     if (!dirCols.some((c) => c.name === 'default_seats')) {
@@ -2805,7 +2961,616 @@ export class ArcadeDatabase {
   private normalizeTeamRole(raw: string | undefined): TeamUserRole {
     if (raw === 'admin') return 'admin';
     if (raw === 'sg_admin') return 'sg_admin';
+    if (raw === 'followup') return 'followup';
     return 'member';
+  }
+
+  /**
+   * Idempotently ensures the 3 configured Follow-Up Team accounts (Roshan, Paulina, Jesse)
+   * exist with salted scrypt hashes. Never overwrites existing accounts or admin-edited passcodes.
+   */
+  ensureDefaultFollowupAccounts(): PersistedTeamUserRow[] {
+    const defaults: ReadonlyArray<{ name: string; passcode: string }> = [
+      { name: 'Roshan', passcode: process.env.FOLLOWUP_PIN_ROSHAN || 'RS2612' },
+      { name: 'Paulina', passcode: process.env.FOLLOWUP_PIN_PAULINA || 'PL2612' },
+      { name: 'Jesse', passcode: process.env.FOLLOWUP_PIN_JESSE || 'JS2612' },
+    ];
+    const inserted: PersistedTeamUserRow[] = [];
+    const nowIso = new Date(this.now()).toISOString();
+
+    for (const def of defaults) {
+      const digest = computePasscodeDigest(def.passcode);
+      const exists = this.db
+        .prepare(
+          'SELECT id FROM team_users WHERE LOWER(name) = LOWER(?) OR passcode_digest = ? LIMIT 1'
+        )
+        .get(def.name, digest) as { id: number } | undefined;
+      if (exists) continue;
+
+      const hash =
+        DEFAULT_FOLLOWUP_HASH_CACHE.get(digest) ??
+        (() => {
+          const computed = hashPasscodeScrypt(def.passcode);
+          DEFAULT_FOLLOWUP_HASH_CACHE.set(digest, computed);
+          return computed;
+        })();
+      const info = this.db
+        .prepare(
+          `INSERT INTO team_users (name, role, passcode_digest, passcode_hash, active, created_at, last_login_at)
+           VALUES (?, 'followup', ?, ?, 1, ?, '')`
+        )
+        .run(def.name, digest, hash, nowIso);
+      const row = this.db
+        .prepare('SELECT * FROM team_users WHERE id = ?')
+        .get(Number(info.lastInsertRowid)) as unknown as PersistedTeamUserRow | undefined;
+      if (row) {
+        inserted.push(row);
+      }
+    }
+    return inserted;
+  }
+
+  listFollowupTeam(): FollowupAssigneeOption[] {
+    const rows = this.db
+      .prepare(
+        `SELECT id, name, active, last_login_at
+         FROM team_users
+         WHERE role = 'followup'
+         ORDER BY id ASC`
+      )
+      .all() as Array<{ id: number; name: string; active: number; last_login_at: string }>;
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      active: Boolean(r.active),
+      lastLoginAt: r.last_login_at || '',
+    }));
+  }
+
+  private normalizeFollowupOutcome(raw: string | undefined): GuestFollowupOutcome {
+    if (
+      raw === 'sent_no_reply' ||
+      raw === 'will_come' ||
+      raw === 'needs_transport' ||
+      raw === 'declined'
+    ) {
+      return raw;
+    }
+    return 'pending';
+  }
+
+  private syncFollowupActionLogById(id: number): void {
+    if (!this.remote?.upsertFollowupActionLog) return;
+    const row = this.db
+      .prepare('SELECT * FROM followup_action_logs WHERE id = ?')
+      .get(id) as unknown as PersistedFollowupActionLogRow | undefined;
+    if (!row) return;
+    const upsert = this.remote.upsertFollowupActionLog.bind(this.remote);
+    this.enqueueRemote(() => upsert(row));
+  }
+
+  private insertFollowupActionLog(input: {
+    actor: TeamSessionUser;
+    recordSource: 'register' | 'arcade';
+    recordId: number;
+    guestName: string;
+    actionType: FollowupActionType;
+    detail?: string;
+  }): FollowupActionLogEntry {
+    const nowIso = new Date(this.now()).toISOString();
+    const cleanDetail = (input.detail || '').trim().slice(0, 220);
+    const info = this.db
+      .prepare(
+        `INSERT INTO followup_action_logs (
+           actor_member_id, actor_name, record_source, record_id,
+           guest_name, action_type, detail, created_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        input.actor.id ?? null,
+        input.actor.name,
+        input.recordSource,
+        input.recordId,
+        input.guestName,
+        input.actionType,
+        cleanDetail,
+        nowIso
+      );
+    const id = Number(info.lastInsertRowid);
+    this.syncFollowupActionLogById(id);
+    return {
+      id,
+      actorMemberId: input.actor.id ?? null,
+      actorName: input.actor.name,
+      recordSource: input.recordSource,
+      recordId: input.recordId,
+      guestName: input.guestName,
+      actionType: input.actionType,
+      detail: cleanDetail,
+      createdAt: nowIso,
+    };
+  }
+
+  assignAdminRecords(
+    targets: ReadonlyArray<{ source: 'register' | 'arcade'; recordId: number }>,
+    assigneeId: number | null,
+    actor: TeamSessionUser
+  ): { ok: true; updatedCount: number; assigneeName: string } | { ok: false; status: number; error: string } {
+    let assigneeName = '';
+    if (assigneeId !== null) {
+      const member = this.db
+        .prepare("SELECT id, name, role, active FROM team_users WHERE id = ? LIMIT 1")
+        .get(assigneeId) as { id: number; name: string; role: string; active: number } | undefined;
+      if (!member || member.role !== 'followup') {
+        return { ok: false, status: 400, error: 'Selected follow-up team member was not found.' };
+      }
+      assigneeName = member.name;
+    }
+
+    let updatedCount = 0;
+    for (const target of targets) {
+      if (target.source === 'register') {
+        const sr = this.db
+          .prepare('SELECT id, soul_name FROM soul_registrations WHERE id = ?')
+          .get(target.recordId) as { id: number; soul_name: string } | undefined;
+        if (!sr) continue;
+        this.db
+          .prepare(
+            'UPDATE soul_registrations SET assigned_to_member_id = ?, assigned_to_name = ? WHERE id = ?'
+          )
+          .run(assigneeId, assigneeName, sr.id);
+        this.syncSoulRegistrationById(sr.id);
+        this.insertFollowupActionLog({
+          actor,
+          recordSource: 'register',
+          recordId: sr.id,
+          guestName: sr.soul_name,
+          actionType: 'assigned',
+          detail: assigneeName ? `Assigned to ${assigneeName}` : 'Unassigned',
+        });
+        updatedCount += 1;
+      } else {
+        const lead = this.db
+          .prepare('SELECT id, name FROM leads WHERE id = ?')
+          .get(target.recordId) as { id: number; name: string } | undefined;
+        if (!lead) continue;
+        this.db
+          .prepare('UPDATE leads SET assigned_to_member_id = ?, assigned_to_name = ? WHERE id = ?')
+          .run(assigneeId, assigneeName, lead.id);
+        this.syncLeadById(lead.id);
+        this.insertFollowupActionLog({
+          actor,
+          recordSource: 'arcade',
+          recordId: lead.id,
+          guestName: lead.name,
+          actionType: 'assigned',
+          detail: assigneeName ? `Assigned to ${assigneeName}` : 'Unassigned',
+        });
+        updatedCount += 1;
+      }
+    }
+
+    return { ok: true, updatedCount, assigneeName };
+  }
+
+  autoSplitUnassignedFollowup(
+    publicBaseUrl: string,
+    actor: TeamSessionUser,
+    guestsOnly = true
+  ):
+    | { ok: true; assignedCount: number; breakdown: Array<{ name: string; added: number }> }
+    | { ok: false; status: number; error: string } {
+    const activeWorkers = this.listFollowupTeam().filter((w) => w.active);
+    if (activeWorkers.length === 0) {
+      return { ok: false, status: 400, error: 'No active follow-up team members available.' };
+    }
+
+    const overview = this.getAdminOverview(publicBaseUrl, 'all');
+    const jbRecords = overview.records.filter((r) => r.campus === 'jb');
+
+    // Count existing assigned workload per worker so we balance evenly!
+    const loadMap = new Map<number, number>();
+    const addedMap = new Map<number, number>();
+    for (const w of activeWorkers) {
+      loadMap.set(w.id, 0);
+      addedMap.set(w.id, 0);
+    }
+    for (const r of jbRecords) {
+      if (r.assignedToMemberId && loadMap.has(r.assignedToMemberId)) {
+        loadMap.set(r.assignedToMemberId, (loadMap.get(r.assignedToMemberId) ?? 0) + 1);
+      }
+    }
+
+    const unassigned = jbRecords.filter((r) => {
+      if (r.assignedToMemberId) return false;
+      if (guestsOnly && r.personType === 'church_member') return false;
+      return true;
+    });
+
+    let assignedCount = 0;
+    for (const rec of unassigned) {
+      // Pick worker with lowest current assigned count
+      let chosen = activeWorkers[0];
+      let minLoad = loadMap.get(chosen.id) ?? 0;
+      for (const w of activeWorkers) {
+        const cur = loadMap.get(w.id) ?? 0;
+        if (cur < minLoad) {
+          minLoad = cur;
+          chosen = w;
+        }
+      }
+
+      if (rec.source === 'register') {
+        this.db
+          .prepare(
+            'UPDATE soul_registrations SET assigned_to_member_id = ?, assigned_to_name = ? WHERE id = ?'
+          )
+          .run(chosen.id, chosen.name, rec.recordId);
+        this.syncSoulRegistrationById(rec.recordId);
+      } else {
+        this.db
+          .prepare('UPDATE leads SET assigned_to_member_id = ?, assigned_to_name = ? WHERE id = ?')
+          .run(chosen.id, chosen.name, rec.recordId);
+        this.syncLeadById(rec.recordId);
+      }
+
+      this.insertFollowupActionLog({
+        actor,
+        recordSource: rec.source,
+        recordId: rec.recordId,
+        guestName: rec.soulName,
+        actionType: 'assigned',
+        detail: `Auto-split to ${chosen.name}`,
+      });
+
+      loadMap.set(chosen.id, (loadMap.get(chosen.id) ?? 0) + 1);
+      addedMap.set(chosen.id, (addedMap.get(chosen.id) ?? 0) + 1);
+      assignedCount += 1;
+    }
+
+    return {
+      ok: true,
+      assignedCount,
+      breakdown: activeWorkers.map((w) => ({ name: w.name, added: addedMap.get(w.id) ?? 0 })),
+    };
+  }
+
+  recordFollowupAction(
+    source: 'register' | 'arcade',
+    recordId: number,
+    actionType: 'card_wa_click' | 'wa_text_click',
+    detail: string,
+    actor: TeamSessionUser
+  ): { ok: true } | { ok: false; status: number; error: string } {
+    const nowIso = new Date(this.now()).toISOString();
+
+    if (source === 'register') {
+      const sr = this.db
+        .prepare('SELECT * FROM soul_registrations WHERE id = ?')
+        .get(recordId) as unknown as PersistedSoulRegistrationRow | undefined;
+      if (!sr) return { ok: false, status: 404, error: 'Registration not found.' };
+      if (actor.role === 'followup' && sr.assigned_to_member_id !== actor.id) {
+        return { ok: false, status: 403, error: 'You can only update guests assigned to you.' };
+      }
+
+      const nextOutcome =
+        this.normalizeFollowupOutcome(sr.followup_outcome) === 'pending'
+          ? 'sent_no_reply'
+          : this.normalizeFollowupOutcome(sr.followup_outcome);
+
+      if (actionType === 'card_wa_click') {
+        this.db
+          .prepare(
+            `UPDATE soul_registrations
+             SET whatsapp_sent = 1,
+                 card_wa_clicks = COALESCE(card_wa_clicks, 0) + 1,
+                 card_wa_last_at = ?,
+                 card_wa_last_by = ?,
+                 followup_outcome = ?
+             WHERE id = ?`
+          )
+          .run(nowIso, actor.name, nextOutcome, sr.id);
+      } else {
+        this.db
+          .prepare(
+            `UPDATE soul_registrations
+             SET whatsapp_sent = 1,
+                 wa_text_clicks = COALESCE(wa_text_clicks, 0) + 1,
+                 wa_text_last_at = ?,
+                 wa_text_last_by = ?,
+                 followup_outcome = ?
+             WHERE id = ?`
+          )
+          .run(nowIso, actor.name, nextOutcome, sr.id);
+      }
+      this.syncSoulRegistrationById(sr.id);
+      this.insertFollowupActionLog({
+        actor,
+        recordSource: 'register',
+        recordId: sr.id,
+        guestName: sr.soul_name,
+        actionType,
+        detail: detail || (actionType === 'card_wa_click' ? 'Card + WA clicked' : 'WA Text clicked'),
+      });
+      return { ok: true };
+    }
+
+    const lead = this.db
+      .prepare('SELECT * FROM leads WHERE id = ?')
+      .get(recordId) as unknown as RawLeadRow | undefined;
+    if (!lead) return { ok: false, status: 404, error: 'Arcade lead not found.' };
+    if (actor.role === 'followup' && lead.assigned_to_member_id !== actor.id) {
+      return { ok: false, status: 403, error: 'You can only update guests assigned to you.' };
+    }
+
+    const nextOutcome =
+      this.normalizeFollowupOutcome(lead.followup_outcome) === 'pending'
+        ? 'sent_no_reply'
+        : this.normalizeFollowupOutcome(lead.followup_outcome);
+
+    if (actionType === 'card_wa_click') {
+      this.db
+        .prepare(
+          `UPDATE leads
+           SET whatsapp_sent = 1,
+               followup_status = CASE WHEN followup_status = 'new' THEN 'contacted' ELSE followup_status END,
+               card_wa_clicks = COALESCE(card_wa_clicks, 0) + 1,
+               card_wa_last_at = ?,
+               card_wa_last_by = ?,
+               followup_outcome = ?
+           WHERE id = ?`
+        )
+        .run(nowIso, actor.name, nextOutcome, lead.id);
+    } else {
+      this.db
+        .prepare(
+          `UPDATE leads
+           SET whatsapp_sent = 1,
+               followup_status = CASE WHEN followup_status = 'new' THEN 'contacted' ELSE followup_status END,
+               wa_text_clicks = COALESCE(wa_text_clicks, 0) + 1,
+               wa_text_last_at = ?,
+               wa_text_last_by = ?,
+               followup_outcome = ?
+           WHERE id = ?`
+        )
+        .run(nowIso, actor.name, nextOutcome, lead.id);
+    }
+    this.syncLeadById(lead.id);
+    this.insertFollowupActionLog({
+      actor,
+      recordSource: 'arcade',
+      recordId: lead.id,
+      guestName: lead.name,
+      actionType,
+      detail: detail || (actionType === 'card_wa_click' ? 'Card + WA clicked' : 'WA Text clicked'),
+    });
+    return { ok: true };
+  }
+
+  updateFollowupRecord(
+    source: 'register' | 'arcade',
+    recordId: number,
+    patch: {
+      notes?: string;
+      followupOutcome?: GuestFollowupOutcome;
+      needsTransport?: boolean;
+      pickupArea?: string;
+    },
+    actor: TeamSessionUser
+  ): { ok: true } | { ok: false; status: number; error: string } {
+    const nowIso = new Date(this.now()).toISOString();
+
+    if (source === 'register') {
+      const sr = this.db
+        .prepare('SELECT * FROM soul_registrations WHERE id = ?')
+        .get(recordId) as unknown as PersistedSoulRegistrationRow | undefined;
+      if (!sr) return { ok: false, status: 404, error: 'Registration not found.' };
+      if (actor.role === 'followup' && sr.assigned_to_member_id !== actor.id) {
+        return { ok: false, status: 403, error: 'You can only update guests assigned to you.' };
+      }
+
+      const prevNotes = sr.notes || '';
+      const nextNotes = patch.notes !== undefined ? patch.notes.trim().slice(0, 500) : prevNotes;
+      const notesChanged = patch.notes !== undefined && nextNotes !== prevNotes;
+
+      const prevOutcome = this.normalizeFollowupOutcome(sr.followup_outcome);
+      const nextOutcome =
+        patch.followupOutcome !== undefined
+          ? this.normalizeFollowupOutcome(patch.followupOutcome)
+          : prevOutcome;
+      const outcomeChanged = patch.followupOutcome !== undefined && nextOutcome !== prevOutcome;
+
+      let nextRsvp = this.normalizeRsvpStatus(sr.rsvp_status);
+      let nextRsvpAt = sr.rsvp_confirmed_at || '';
+      if (outcomeChanged) {
+        if (nextOutcome === 'will_come') {
+          nextRsvp = 'confirmed';
+          nextRsvpAt = nextRsvpAt || nowIso;
+        } else if (nextOutcome === 'declined') {
+          nextRsvp = 'declined';
+        } else if (prevOutcome === 'will_come' || prevOutcome === 'declined') {
+          nextRsvp = 'pending';
+        }
+      }
+
+      const prevTransport = Boolean(sr.needs_transport);
+      const nextTransport =
+        patch.needsTransport !== undefined
+          ? patch.needsTransport
+          : nextOutcome === 'needs_transport'
+            ? true
+            : prevTransport;
+      const nextPickup =
+        patch.pickupArea !== undefined
+          ? patch.pickupArea.trim().slice(0, 120)
+          : sr.pickup_area || '';
+      const transportChanged =
+        (patch.needsTransport !== undefined && nextTransport !== prevTransport) ||
+        (patch.pickupArea !== undefined && nextPickup !== (sr.pickup_area || ''));
+
+      this.db
+        .prepare(
+          `UPDATE soul_registrations
+           SET notes = ?,
+               notes_updated_at = ?,
+               notes_updated_by = ?,
+               followup_outcome = ?,
+               rsvp_status = ?,
+               rsvp_confirmed_at = ?,
+               needs_transport = ?,
+               pickup_area = ?
+           WHERE id = ?`
+        )
+        .run(
+          nextNotes,
+          notesChanged ? nowIso : sr.notes_updated_at || '',
+          notesChanged ? actor.name : sr.notes_updated_by || '',
+          nextOutcome,
+          nextRsvp,
+          nextRsvpAt,
+          nextTransport ? 1 : 0,
+          nextTransport ? nextPickup : '',
+          sr.id
+        );
+      this.syncSoulRegistrationById(sr.id);
+
+      if (outcomeChanged) {
+        this.insertFollowupActionLog({
+          actor,
+          recordSource: 'register',
+          recordId: sr.id,
+          guestName: sr.soul_name,
+          actionType: 'outcome_changed',
+          detail: nextOutcome,
+        });
+      }
+      if (notesChanged) {
+        this.insertFollowupActionLog({
+          actor,
+          recordSource: 'register',
+          recordId: sr.id,
+          guestName: sr.soul_name,
+          actionType: 'note_saved',
+          detail: nextNotes.slice(0, 140),
+        });
+      }
+      if (transportChanged) {
+        this.insertFollowupActionLog({
+          actor,
+          recordSource: 'register',
+          recordId: sr.id,
+          guestName: sr.soul_name,
+          actionType: 'transport_updated',
+          detail: nextTransport ? (nextPickup ? `Pickup: ${nextPickup}` : 'Needs transport') : 'Removed transport',
+        });
+      }
+      return { ok: true };
+    }
+
+    const lead = this.db
+      .prepare('SELECT * FROM leads WHERE id = ?')
+      .get(recordId) as unknown as RawLeadRow | undefined;
+    if (!lead) return { ok: false, status: 404, error: 'Arcade lead not found.' };
+    if (actor.role === 'followup' && lead.assigned_to_member_id !== actor.id) {
+      return { ok: false, status: 403, error: 'You can only update guests assigned to you.' };
+    }
+
+    const prevNotes = lead.notes || '';
+    const nextNotes = patch.notes !== undefined ? patch.notes.trim().slice(0, 500) : prevNotes;
+    const notesChanged = patch.notes !== undefined && nextNotes !== prevNotes;
+
+    const prevOutcome = this.normalizeFollowupOutcome(lead.followup_outcome);
+    const nextOutcome =
+      patch.followupOutcome !== undefined
+        ? this.normalizeFollowupOutcome(patch.followupOutcome)
+        : prevOutcome;
+    const outcomeChanged = patch.followupOutcome !== undefined && nextOutcome !== prevOutcome;
+
+    let nextRsvp = this.normalizeRsvpStatus(lead.rsvp_status);
+    let nextRsvpAt = lead.rsvp_confirmed_at || '';
+    if (outcomeChanged) {
+      if (nextOutcome === 'will_come') {
+        nextRsvp = 'confirmed';
+        nextRsvpAt = nextRsvpAt || nowIso;
+      } else if (nextOutcome === 'declined') {
+        nextRsvp = 'declined';
+      } else if (prevOutcome === 'will_come' || prevOutcome === 'declined') {
+        nextRsvp = 'pending';
+      }
+    }
+
+    const prevTransport = Boolean(lead.needs_transport);
+    const nextTransport =
+      patch.needsTransport !== undefined
+        ? patch.needsTransport
+        : nextOutcome === 'needs_transport'
+          ? true
+          : prevTransport;
+    const nextPickup =
+      patch.pickupArea !== undefined
+        ? patch.pickupArea.trim().slice(0, 120)
+        : lead.pickup_area || '';
+    const transportChanged =
+      (patch.needsTransport !== undefined && nextTransport !== prevTransport) ||
+      (patch.pickupArea !== undefined && nextPickup !== (lead.pickup_area || ''));
+
+    this.db
+      .prepare(
+        `UPDATE leads
+         SET notes = ?,
+             notes_updated_at = ?,
+             notes_updated_by = ?,
+             followup_outcome = ?,
+             rsvp_status = ?,
+             rsvp_confirmed_at = ?,
+             needs_transport = ?,
+             pickup_area = ?
+         WHERE id = ?`
+      )
+      .run(
+        nextNotes,
+        notesChanged ? nowIso : lead.notes_updated_at || '',
+        notesChanged ? actor.name : lead.notes_updated_by || '',
+        nextOutcome,
+        nextRsvp,
+        nextRsvpAt,
+        nextTransport ? 1 : 0,
+        nextTransport ? nextPickup : '',
+        lead.id
+      );
+    this.syncLeadById(lead.id);
+
+    if (outcomeChanged) {
+      this.insertFollowupActionLog({
+        actor,
+        recordSource: 'arcade',
+        recordId: lead.id,
+        guestName: lead.name,
+        actionType: 'outcome_changed',
+        detail: nextOutcome,
+      });
+    }
+    if (notesChanged) {
+      this.insertFollowupActionLog({
+        actor,
+        recordSource: 'arcade',
+        recordId: lead.id,
+        guestName: lead.name,
+        actionType: 'note_saved',
+        detail: nextNotes.slice(0, 140),
+      });
+    }
+    if (transportChanged) {
+      this.insertFollowupActionLog({
+        actor,
+        recordSource: 'arcade',
+        recordId: lead.id,
+        guestName: lead.name,
+        actionType: 'transport_updated',
+        detail: nextTransport ? (nextPickup ? `Pickup: ${nextPickup}` : 'Needs transport') : 'Removed transport',
+      });
+    }
+    return { ok: true };
   }
 
   createTeamUser(input: {
@@ -4983,10 +5748,13 @@ export class ArcadeDatabase {
       this.db
         .prepare(
           `UPDATE soul_registrations
-           SET rsvp_status = ?, rsvp_confirmed_at = ?, member_count = ?
+           SET rsvp_status = ?,
+               rsvp_confirmed_at = ?,
+               member_count = ?,
+               followup_outcome = CASE WHEN ? = 'confirmed' THEN 'will_come' WHEN ? = 'declined' THEN 'declined' ELSE followup_outcome END
            WHERE id = ?`
         )
-        .run(input.status, nowIso, nextSeats, sr.id);
+        .run(input.status, nowIso, nextSeats, input.status, input.status, sr.id);
       this.syncSoulRegistrationById(sr.id);
       return this.getPersonalInviteByCode(sr.confirmation_code);
     }
@@ -4998,10 +5766,12 @@ export class ArcadeDatabase {
       this.db
         .prepare(
           `UPDATE leads
-           SET rsvp_status = ?, rsvp_confirmed_at = ?
+           SET rsvp_status = ?,
+               rsvp_confirmed_at = ?,
+               followup_outcome = CASE WHEN ? = 'confirmed' THEN 'will_come' WHEN ? = 'declined' THEN 'declined' ELSE followup_outcome END
            WHERE id = ?`
         )
-        .run(input.status, nowIso, lead.id);
+        .run(input.status, nowIso, input.status, input.status, lead.id);
       this.syncLeadById(lead.id);
       return this.getPersonalInviteByCode(lead.redemption_code);
     }
@@ -5029,10 +5799,12 @@ export class ArcadeDatabase {
 
   getAdminOverview(
     publicBaseUrl: string,
-    campusScope: 'all' | 'sg' = 'all'
+    campusScope: 'all' | 'sg' = 'all',
+    actor?: TeamSessionUser
   ): AdminOverviewResponse {
+    const isFollowupWorker = actor?.role === 'followup';
     const settings = this.getSettings();
-    const crownStatus = campusScope === 'sg' ? null : this.getCrownStatus();
+    const crownStatus = campusScope === 'sg' || isFollowupWorker ? null : this.getCrownStatus();
 
     const soulRows = this.db
       .prepare('SELECT * FROM soul_registrations ORDER BY id DESC')
@@ -5092,6 +5864,25 @@ export class ArcadeDatabase {
         createdAt: rec.createdAt,
         soulWhatsappUrl: rec.soulWhatsappUrl,
         memberWhatsappUrl: rec.memberWhatsappUrl,
+        assignedToMemberId: sr.assigned_to_member_id ?? null,
+        assignedToName: sr.assigned_to_name || '',
+        followupOutcome: this.normalizeFollowupOutcome(
+          sr.followup_outcome && sr.followup_outcome !== 'pending'
+            ? sr.followup_outcome
+            : this.normalizeRsvpStatus(sr.rsvp_status) === 'confirmed'
+              ? 'will_come'
+              : this.normalizeRsvpStatus(sr.rsvp_status) === 'declined'
+                ? 'declined'
+                : 'pending'
+        ),
+        cardWaClicks: Math.max(0, Number(sr.card_wa_clicks ?? 0)),
+        cardWaLastAt: sr.card_wa_last_at || '',
+        cardWaLastBy: sr.card_wa_last_by || '',
+        waTextClicks: Math.max(0, Number(sr.wa_text_clicks ?? 0)),
+        waTextLastAt: sr.wa_text_last_at || '',
+        waTextLastBy: sr.wa_text_last_by || '',
+        notesUpdatedAt: sr.notes_updated_at || '',
+        notesUpdatedBy: sr.notes_updated_by || '',
       };
       unified.push(item);
       registerPhoneIndex(rec.soulNormalizedPhone, item);
@@ -5130,6 +5921,22 @@ export class ArcadeDatabase {
           matchedSoul.rsvpConfirmedAt = l.rsvp_confirmed_at || matchedSoul.rsvpConfirmedAt;
         }
         matchedSoul.whatsappSent = matchedSoul.whatsappSent || Boolean(l.whatsapp_sent);
+        if (!matchedSoul.assignedToMemberId && l.assigned_to_member_id) {
+          matchedSoul.assignedToMemberId = l.assigned_to_member_id;
+          matchedSoul.assignedToName = l.assigned_to_name || '';
+        }
+        matchedSoul.cardWaClicks =
+          (matchedSoul.cardWaClicks ?? 0) + Math.max(0, Number(l.card_wa_clicks ?? 0));
+        if ((l.card_wa_last_at || '') > (matchedSoul.cardWaLastAt || '')) {
+          matchedSoul.cardWaLastAt = l.card_wa_last_at || '';
+          matchedSoul.cardWaLastBy = l.card_wa_last_by || '';
+        }
+        matchedSoul.waTextClicks =
+          (matchedSoul.waTextClicks ?? 0) + Math.max(0, Number(l.wa_text_clicks ?? 0));
+        if ((l.wa_text_last_at || '') > (matchedSoul.waTextLastAt || '')) {
+          matchedSoul.waTextLastAt = l.wa_text_last_at || '';
+          matchedSoul.waTextLastBy = l.wa_text_last_by || '';
+        }
         if (!matchedSoul.needsTransport && Boolean(l.needs_transport)) {
           matchedSoul.needsTransport = true;
           matchedSoul.pickupArea = matchedSoul.pickupArea || l.pickup_area || '';
@@ -5194,16 +6001,46 @@ export class ArcadeDatabase {
         createdAt: l.created_at,
         soulWhatsappUrl: buildPersonalWhatsAppUrl(waParams),
         memberWhatsappUrl: '',
+        assignedToMemberId: l.assigned_to_member_id ?? null,
+        assignedToName: l.assigned_to_name || '',
+        followupOutcome: this.normalizeFollowupOutcome(
+          l.followup_outcome && l.followup_outcome !== 'pending'
+            ? l.followup_outcome
+            : this.normalizeRsvpStatus(l.rsvp_status) === 'confirmed'
+              ? 'will_come'
+              : this.normalizeRsvpStatus(l.rsvp_status) === 'declined'
+                ? 'declined'
+                : 'pending'
+        ),
+        cardWaClicks: Math.max(0, Number(l.card_wa_clicks ?? 0)),
+        cardWaLastAt: l.card_wa_last_at || '',
+        cardWaLastBy: l.card_wa_last_by || '',
+        waTextClicks: Math.max(0, Number(l.wa_text_clicks ?? 0)),
+        waTextLastAt: l.wa_text_last_at || '',
+        waTextLastBy: l.wa_text_last_by || '',
+        notesUpdatedAt: l.notes_updated_at || '',
+        notesUpdatedBy: l.notes_updated_by || '',
       });
     }
 
     unified.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-    // Strictly isolate records when caller is scoped to Singapore only (zero JB data leaves the server)
-    const scopedRecords =
-      campusScope === 'sg' ? unified.filter((r) => r.campus === 'sg') : unified;
-    const effectiveMergedArcadeLeadsCount =
-      campusScope === 'sg' ? sgMergedArcadeLeadsCount : mergedArcadeLeadsCount;
+    // Strictly isolate records when caller is scoped to Singapore only or a specific follow-up worker
+    const scopedRecords = isFollowupWorker
+      ? unified.filter(
+          (r) =>
+            actor?.id !== null &&
+            actor?.id !== undefined &&
+            r.assignedToMemberId === actor.id
+        )
+      : campusScope === 'sg'
+        ? unified.filter((r) => r.campus === 'sg')
+        : unified;
+    const effectiveMergedArcadeLeadsCount = isFollowupWorker
+      ? 0
+      : campusScope === 'sg'
+        ? sgMergedArcadeLeadsCount
+        : mergedArcadeLeadsCount;
 
     // Compute all summary and per-campus (JB vs SG) stats from the scoped deduplicated list
     let registerRecordsCount = 0;
@@ -5294,7 +6131,9 @@ export class ArcadeDatabase {
     const newGuestsTotalHeadcount =
       invitedGuestHeadcount + directGuestHeadcount + arcadeRecordsCount;
 
-    const fullPageVisits = this.getPageVisitSummary();
+    const fullPageVisits = isFollowupWorker
+      ? { totalVisits: 0, publicTotalVisits: 0, uniqueVisitors: 0, visitsToday: 0, pages: [] }
+      : this.getPageVisitSummary();
     const scopedPageVisits =
       campusScope === 'sg'
         ? (() => {
@@ -5345,6 +6184,119 @@ export class ArcadeDatabase {
         },
       };
 
+    let followupTeam: FollowupAssigneeOption[] | undefined;
+    let followupMonitor: FollowupMonitorSummary | undefined;
+
+    if (!isFollowupWorker && campusScope !== 'sg') {
+      followupTeam = this.listFollowupTeam();
+      const recentActionRows = this.db
+        .prepare('SELECT * FROM followup_action_logs ORDER BY id DESC LIMIT 50')
+        .all() as unknown as PersistedFollowupActionLogRow[];
+
+      const recentActions: FollowupActionLogEntry[] = recentActionRows.map((row) => ({
+        id: row.id,
+        actorMemberId: row.actor_member_id ?? null,
+        actorName: row.actor_name || '',
+        recordSource: row.record_source === 'arcade' ? 'arcade' : 'register',
+        recordId: row.record_id,
+        guestName: row.guest_name || '',
+        actionType: (row.action_type || 'note_saved') as FollowupActionType,
+        detail: row.detail || '',
+        createdAt: row.created_at || '',
+      }));
+
+      // Build per-worker last action timestamps from action logs (excluding admin-only assignments)
+      const lastActionByMemberId = new Map<number, string>();
+      const allActionLastRows = this.db
+        .prepare(
+          `SELECT actor_member_id, MAX(created_at) AS last_at
+           FROM followup_action_logs
+           WHERE actor_member_id IS NOT NULL AND action_type != 'assigned'
+           GROUP BY actor_member_id`
+        )
+        .all() as Array<{ actor_member_id: number; last_at: string }>;
+      for (const lr of allActionLastRows) {
+        if (lr.actor_member_id && lr.last_at) {
+          lastActionByMemberId.set(lr.actor_member_id, lr.last_at);
+        }
+      }
+
+      const workersMap = new Map<number, FollowupWorkerStat>();
+      for (const w of followupTeam) {
+        workersMap.set(w.id, {
+          memberId: w.id,
+          name: w.name,
+          active: w.active,
+          lastLoginAt: w.lastLoginAt,
+          lastActionAt: lastActionByMemberId.get(w.id) || '',
+          assignedCount: 0,
+          assignedSeats: 0,
+          cardWaClickedRecords: 0,
+          totalCardWaClicks: 0,
+          waTextClickedRecords: 0,
+          totalWaTextClicks: 0,
+          contactedCount: 0,
+          notesCount: 0,
+          willComeCount: 0,
+          willComeSeats: 0,
+          declinedCount: 0,
+          transportCount: 0,
+        });
+      }
+
+      let unassignedJbGuestsCount = 0;
+      let unassignedJbGuestsSeats = 0;
+
+      for (const r of scopedRecords) {
+        if (r.campus === 'jb' && r.personType !== 'church_member' && !r.assignedToMemberId) {
+          unassignedJbGuestsCount += 1;
+          unassignedJbGuestsSeats += r.memberCount;
+        }
+        if (r.assignedToMemberId && workersMap.has(r.assignedToMemberId)) {
+          const stat = workersMap.get(r.assignedToMemberId)!;
+          stat.assignedCount += 1;
+          stat.assignedSeats += r.memberCount;
+          const cardClicks = r.cardWaClicks ?? 0;
+          const waClicks = r.waTextClicks ?? 0;
+          if (cardClicks > 0) {
+            stat.cardWaClickedRecords += 1;
+            stat.totalCardWaClicks += cardClicks;
+          }
+          if (waClicks > 0) {
+            stat.waTextClickedRecords += 1;
+            stat.totalWaTextClicks += waClicks;
+          }
+          if (cardClicks > 0 || waClicks > 0 || r.whatsappSent) {
+            stat.contactedCount += 1;
+          }
+          const cleanNote = (r.notes || '').trim();
+          if (
+            cleanNote &&
+            cleanNote !== MEMBER_SELF_NOTE &&
+            cleanNote !== MEMBER_SOUL_NOTE
+          ) {
+            stat.notesCount += 1;
+          }
+          if (r.followupOutcome === 'will_come' || r.rsvpStatus === 'confirmed') {
+            stat.willComeCount += 1;
+            stat.willComeSeats += r.memberCount;
+          } else if (r.followupOutcome === 'declined' || r.rsvpStatus === 'declined') {
+            stat.declinedCount += 1;
+          }
+          if (r.needsTransport) {
+            stat.transportCount += 1;
+          }
+        }
+      }
+
+      followupMonitor = {
+        unassignedJbGuestsCount,
+        unassignedJbGuestsSeats,
+        workers: Array.from(workersMap.values()),
+        recentActions,
+      };
+    }
+
     return {
       stats: {
         crownTargetSouls: effectiveCrownStatus.targetSouls,
@@ -5385,8 +6337,11 @@ export class ArcadeDatabase {
       },
       crownStatus: effectiveCrownStatus,
       pageVisits: scopedPageVisits,
-      deletedBackups: campusScope === 'sg' ? [] : this.getDeletedRecordBackups(),
+      deletedBackups:
+        campusScope === 'sg' || isFollowupWorker ? [] : this.getDeletedRecordBackups(),
       records: scopedRecords,
+      followupTeam,
+      followupMonitor,
     };
   }
 

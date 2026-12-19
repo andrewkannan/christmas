@@ -520,7 +520,7 @@ export interface JoinHockeyRoomResponse {
   snapshot: HockeyRoomSnapshot;
 }
 
-export type TeamUserRole = 'admin' | 'member' | 'sg_admin';
+export type TeamUserRole = 'admin' | 'member' | 'sg_admin' | 'followup';
 
 export interface TeamSessionUser {
   id: number | null;
@@ -857,6 +857,17 @@ export interface SoulRegistrationRecord {
   createdAt: string;
   soulWhatsappUrl: string;
   memberWhatsappUrl: string;
+  assignedToMemberId?: number | null;
+  assignedToName?: string;
+  followupOutcome?: GuestFollowupOutcome;
+  cardWaClicks?: number;
+  cardWaLastAt?: string;
+  cardWaLastBy?: string;
+  waTextClicks?: number;
+  waTextLastAt?: string;
+  waTextLastBy?: string;
+  notesUpdatedAt?: string;
+  notesUpdatedBy?: string;
 }
 
 export interface CrownZoneStat {
@@ -938,6 +949,67 @@ export interface CrownSettingsPatchInput {
 
 export type GuestRsvpStatus = 'pending' | 'confirmed' | 'declined';
 
+export type GuestFollowupOutcome =
+  | 'pending'
+  | 'sent_no_reply'
+  | 'will_come'
+  | 'needs_transport'
+  | 'declined';
+
+export type FollowupActionType =
+  | 'card_wa_click'
+  | 'wa_text_click'
+  | 'note_saved'
+  | 'outcome_changed'
+  | 'transport_updated'
+  | 'assigned';
+
+export interface FollowupAssigneeOption {
+  id: number;
+  name: string;
+  active: boolean;
+  lastLoginAt: string;
+}
+
+export interface FollowupWorkerStat {
+  memberId: number;
+  name: string;
+  active: boolean;
+  lastLoginAt: string;
+  lastActionAt: string;
+  assignedCount: number;
+  assignedSeats: number;
+  cardWaClickedRecords: number;
+  totalCardWaClicks: number;
+  waTextClickedRecords: number;
+  totalWaTextClicks: number;
+  contactedCount: number;
+  notesCount: number;
+  willComeCount: number;
+  willComeSeats: number;
+  declinedCount: number;
+  transportCount: number;
+}
+
+export interface FollowupActionLogEntry {
+  id: number;
+  actorMemberId: number | null;
+  actorName: string;
+  recordSource: 'register' | 'arcade';
+  recordId: number;
+  guestName: string;
+  actionType: FollowupActionType;
+  detail: string;
+  createdAt: string;
+}
+
+export interface FollowupMonitorSummary {
+  unassignedJbGuestsCount: number;
+  unassignedJbGuestsSeats: number;
+  workers: FollowupWorkerStat[];
+  recentActions: FollowupActionLogEntry[];
+}
+
 export interface PersonalInviteRecord {
   code: string;
   guestName: string;
@@ -982,6 +1054,17 @@ export interface AdminUnifiedRecord {
   createdAt: string;
   soulWhatsappUrl: string;
   memberWhatsappUrl: string;
+  assignedToMemberId?: number | null;
+  assignedToName?: string;
+  followupOutcome?: GuestFollowupOutcome;
+  cardWaClicks?: number;
+  cardWaLastAt?: string;
+  cardWaLastBy?: string;
+  waTextClicks?: number;
+  waTextLastAt?: string;
+  waTextLastBy?: string;
+  notesUpdatedAt?: string;
+  notesUpdatedBy?: string;
 }
 
 export interface AdminOverviewStats {
@@ -1073,6 +1156,8 @@ export interface AdminOverviewResponse {
   pageVisits: PageVisitSummary;
   deletedBackups: DeletedRecordBackup[];
   records: AdminUnifiedRecord[];
+  followupTeam?: FollowupAssigneeOption[];
+  followupMonitor?: FollowupMonitorSummary;
 }
 
 export interface EvangelismMemberBadge {
