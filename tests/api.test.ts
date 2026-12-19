@@ -3392,7 +3392,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
           score: 0,
           notes: '',
           createdAt: '',
-          whatsappUrl: '',
+          soulWhatsappUrl: '',
           memberWhatsappUrl: '',
         },
         {
@@ -3423,7 +3423,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
           score: 0,
           notes: '',
           createdAt: '',
-          whatsappUrl: '',
+          soulWhatsappUrl: '',
           memberWhatsappUrl: '',
         },
       ]);
