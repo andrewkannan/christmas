@@ -936,6 +936,20 @@ export interface CrownSettingsPatchInput {
   churchZones?: string[];
 }
 
+export type GuestRsvpStatus = 'pending' | 'confirmed' | 'declined';
+
+export interface PersonalInviteRecord {
+  code: string;
+  guestName: string;
+  seats: number;
+  campus: 'jb' | 'sg';
+  source: 'register' | 'arcade';
+  rsvpStatus: GuestRsvpStatus;
+  rsvpConfirmedAt: string;
+  needsTransport: boolean;
+  pickupArea: string;
+}
+
 export interface AdminUnifiedRecord {
   uid: string;
   source: 'register' | 'arcade';
@@ -960,6 +974,8 @@ export interface AdminUnifiedRecord {
   mergedLeadId?: number;
   attended: boolean;
   attendedAt: string;
+  rsvpStatus: GuestRsvpStatus;
+  rsvpConfirmedAt: string;
   whatsappSent: boolean;
   giftClaimed: boolean;
   notes: string;
@@ -989,6 +1005,8 @@ export interface AdminOverviewStats {
   mergedArcadeLeadsCount: number;
   attendedRecordsCount: number;
   attendedHeadcount: number;
+  rsvpConfirmedRecordsCount: number;
+  rsvpConfirmedHeadcount: number;
   whatsappSentCount: number;
   jbRecordsCount: number;
   jbHeadcount: number;

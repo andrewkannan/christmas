@@ -31,6 +31,11 @@ import { ChristmasCrownArt } from '../crown/ChristmasCrownArt.tsx';
 import { AdminEvangelismPanel } from './AdminEvangelismPanel.tsx';
 import { AdminHomeChurchPanel } from './AdminHomeChurchPanel.tsx';
 import {
+  buildBilingualFollowUpMessage,
+  type FollowUpMessageStage,
+} from '../invite/kingOfGloryInvite.ts';
+import { renderBilingualInviteCardBlob } from '../lib/ticketCanvas.ts';
+import {
   CheckCircleIcon,
   CloseIcon,
   CrownIcon,
@@ -61,7 +66,7 @@ type RoleFilter =
   | 'new_guests'
   | 'needs_transport'
   | 'arcade_guest';
-type AttendanceFilter = 'all' | 'attended' | 'pending';
+type AttendanceFilter = 'all' | 'attended' | 'pending' | 'rsvp_confirmed' | 'rsvp_unconfirmed';
 type ListArrangement = 'grouped' | 'flat';
 
 function isSingaporeRecord(rec: AdminUnifiedRecord): boolean {
@@ -272,6 +277,7 @@ export function AdminConsolePage({
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
   const [arrangement, setArrangement] = useState<ListArrangement>('grouped');
   const [attendanceFilter, setAttendanceFilter] = useState<AttendanceFilter>('all');
+  const [followUpStage, setFollowUpStage] = useState<FollowUpMessageStage>('invite');
   const [zoneFilter, setZoneFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -797,6 +803,8 @@ export function AdminConsolePage({
 
       if (attendanceFilter === 'attended' && !r.attended) return false;
       if (attendanceFilter === 'pending' && r.attended) return false;
+      if (attendanceFilter === 'rsvp_confirmed' && r.rsvpStatus !== 'confirmed') return false;
+      if (attendanceFilter === 'rsvp_unconfirmed' && r.rsvpStatus === 'confirmed') return false;
       if (zoneFilter !== 'ALL' && r.churchZone !== zoneFilter) return false;
 
       if (q) {
@@ -868,6 +876,126 @@ export function AdminConsolePage({
     const pages = pageVisits?.pages ?? [];
     return Math.max(1, ...pages.map((p) => p.totalVisits));
   }, [pageVisits?.pages]);
+
+  const buildGuestInviteUrl = (rec: AdminUnifiedRecord): string => {
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'https://christmas.thisiscccbilingual.com';
+    return `${origin}/invite/${encodeURIComponent(rec.code)}`;
+  };
+
+  const buildGuestFollowUpWhatsapp = (rec: AdminUnifiedRecord) => {
+    const campus: 'jb' | 'sg' = isSingaporeRecord(rec) ? 'sg' : 'jb';
+    const inviteUrl = buildGuestInviteUrl(rec);
+    const stageToUse: FollowUpMessageStage =
+      followUpStage === 'transport' && campus === 'sg' ? 'invite' : followUpStage;
+    const message = buildBilingualFollowUpMessage({
+      stage: stageToUse,
+      guestName: rec.soulName,
+      seats: rec.memberCount,
+      inviteUrl,
+      campus,
+      pickupArea: rec.pickupArea || rec.address || '',
+    });
+    const digits = (rec.soulNormalizedPhone || rec.soulPhone || '').replace(/\D/g, '');
+    const waUrl = digits
+      ? `https://wa.me/${digits}?text=${encodeURIComponent(message)}`
+      : rec.soulWhatsappUrl;
+    return { message, waUrl, inviteUrl, campus };
+  };
+
+  /**
+   * Merged Option 1 + Option 2 action:
+   * - Mobile with Web Share Files: shares the personalized bilingual PNG card + message with RSVP link together!
+   * - Desktop / other browsers: copies the personalized bilingual PNG card straight to clipboard
+   *   (or downloads it as fallback) and opens the guest's WhatsApp chat pre-filled with the bilingual
+   *   message & 1-tap "Yes, I'm Coming!" link — just press Ctrl+V & Send!
+   */
+  const handleSendCardAndWhatsApp = async (rec: AdminUnifiedRecord) => {
+    setBusyUid(rec.uid);
+    try {
+      const { message, waUrl, campus } = buildGuestFollowUpWhatsapp(rec);
+      const blob = await renderBilingualInviteCardBlob({
+        guestName: rec.soulName,
+        seats: rec.memberCount,
+        campus,
+      });
+
+      const safeSlug =
+        rec.soulName
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '') || 'guest';
+      const fileName = `christmas-invite-${safeSlug}.png`;
+
+      const isTouch =
+        typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+
+      // 1. Mobile native share sheet: attaches BOTH the bilingual PNG image AND the message with RSVP link
+      if (
+        blob &&
+        isTouch &&
+        typeof navigator !== 'undefined' &&
+        typeof navigator.share === 'function' &&
+        typeof navigator.canShare === 'function'
+      ) {
+        const file = new File([blob], fileName, { type: 'image/png' });
+        if (navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({
+              files: [file],
+              text: message,
+              title: `Christmas Invitation for ${rec.soulName}`,
+            });
+            void handleMarkWhatsappSent(rec);
+            setActionToast(`🎟️ Shared bilingual card + RSVP link for ${rec.soulName}!`);
+            return;
+          } catch (err) {
+            if (err instanceof Error && err.name === 'AbortError') return;
+          }
+        }
+      }
+
+      // 2. Desktop / fallback: copy personalized PNG to clipboard (or download) + open WhatsApp chat
+      let copiedToClipboard = false;
+      if (
+        blob &&
+        typeof navigator !== 'undefined' &&
+        navigator.clipboard &&
+        typeof navigator.clipboard.write === 'function' &&
+        typeof ClipboardItem !== 'undefined'
+      ) {
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+          copiedToClipboard = true;
+        } catch {
+          copiedToClipboard = false;
+        }
+      }
+
+      if (blob && !copiedToClipboard) {
+        const dlUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = dlUrl;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.setTimeout(() => URL.revokeObjectURL(dlUrl), 1500);
+      }
+
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
+      void handleMarkWhatsappSent(rec);
+      setActionToast(
+        copiedToClipboard
+          ? `🎟️ Bilingual card for ${rec.soulName} copied! Press Ctrl+V in WhatsApp & hit Send!`
+          : `🎟️ Bilingual card downloaded & WhatsApp opened for ${rec.soulName} — attach the image & hit Send!`
+      );
+    } finally {
+      setBusyUid(null);
+    }
+  };
 
   const renderCampusTable = (
     items: DisplayTableItem[],
@@ -1127,12 +1255,32 @@ export function AdminConsolePage({
                         })}
                       </span>
                     )}
+                    {rec.rsvpStatus === 'confirmed' && (
+                      <span className="admin-rsvp-badge admin-rsvp-badge--confirmed">
+                        🎉 RSVP Confirmed
+                      </span>
+                    )}
+                    {rec.rsvpStatus === 'declined' && (
+                      <span className="admin-rsvp-badge admin-rsvp-badge--declined">
+                        ❌ Can’t Make It
+                      </span>
+                    )}
                   </td>
 
                   <td className="admin-cell-actions">
                     <div className="admin-action-stack">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        className="btn btn--sm admin-card-wa-btn"
+                        title="Copies/shares personalized EN + தமிழ் invitation PNG card AND opens WhatsApp with the Yes, I'm Coming! RSVP link"
+                        onClick={() => void handleSendCardAndWhatsApp(rec)}
+                      >
+                        <span>🎟️ Card + WA</span>
+                      </button>
+
                       <a
-                        href={rec.soulWhatsappUrl}
+                        href={buildGuestFollowUpWhatsapp(rec).waUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="btn btn--whatsapp btn--sm"
@@ -1145,8 +1293,18 @@ export function AdminConsolePage({
                             ? 'WA Again'
                             : isChurchMember
                               ? 'WA Member'
-                              : 'WA Guest'}
+                              : 'WA Text'}
                         </span>
+                      </a>
+
+                      <a
+                        href={buildGuestInviteUrl(rec)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn--ghost btn--sm"
+                        title="Preview this guest's personal bilingual invitation & RSVP link"
+                      >
+                        <span>🔗 Invite</span>
                       </a>
 
                       {rec.memberWhatsappUrl && !isChurchMember && (
@@ -1553,6 +1711,11 @@ export function AdminConsolePage({
               <span className="evang-hero-chip evang-hero-chip--gold">
                 👑 Total Combined: <strong>{(stats?.totalCombinedHeadcount ?? 0).toLocaleString()}</strong> seats
               </span>
+              {(stats?.rsvpConfirmedHeadcount ?? 0) > 0 && (
+                <span className="evang-hero-chip evang-hero-chip--guests">
+                  🎉 RSVP Confirmed: <strong>{(stats?.rsvpConfirmedHeadcount ?? 0).toLocaleString()}</strong> seats
+                </span>
+              )}
               <span className="evang-hero-chip">
                 ✅ Checked In: <strong>{(stats?.attendedHeadcount ?? 0).toLocaleString()}</strong>
               </span>
@@ -2120,8 +2283,10 @@ export function AdminConsolePage({
                 value={attendanceFilter}
                 onChange={(e) => setAttendanceFilter(e.target.value as AttendanceFilter)}
               >
-                <option value="all">All Attendance</option>
-                <option value="attended">✅ Checked In</option>
+                <option value="all">All Attendance &amp; RSVP</option>
+                <option value="rsvp_confirmed">🎉 RSVP Confirmed (Coming)</option>
+                <option value="rsvp_unconfirmed">📲 Unconfirmed RSVP</option>
+                <option value="attended">✅ Checked In at Door</option>
                 <option value="pending">⏳ Not Checked In</option>
               </select>
 
@@ -2143,6 +2308,48 @@ export function AdminConsolePage({
               )}
             </div>
           </search>
+
+          {/* Bilingual Follow-Up Stage Selector (applies to 🎟️ Card + WA & WA Text buttons) */}
+          <div className="adm-followup-bar" role="group" aria-label="WhatsApp follow-up message template">
+            <span className="adm-followup-bar__label">
+              📲 Bilingual Follow-Up (EN + தமிழ்):
+            </span>
+            <div className="adm-followup-bar__pills">
+              <button
+                type="button"
+                className={`adm-followup-pill${followUpStage === 'invite' ? ' is-active' : ''}`}
+                onClick={() => setFollowUpStage('invite')}
+              >
+                🎟️ Invite + RSVP Link
+              </button>
+              <button
+                type="button"
+                className={`adm-followup-pill${followUpStage === 'confirm' ? ' is-active' : ''}`}
+                onClick={() => setFollowUpStage('confirm')}
+              >
+                ✅ Seat Confirm
+              </button>
+              <button
+                type="button"
+                className={`adm-followup-pill${followUpStage === 'event_day' ? ' is-active' : ''}`}
+                onClick={() => setFollowUpStage('event_day')}
+              >
+                🎄 Event Day + Map
+              </button>
+              {!isSgAdmin && (
+                <button
+                  type="button"
+                  className={`adm-followup-pill${followUpStage === 'transport' ? ' is-active' : ''}`}
+                  onClick={() => setFollowUpStage('transport')}
+                >
+                  🚐 Transport Pickup
+                </button>
+              )}
+            </div>
+            <span className="adm-followup-bar__hint">
+              Tap <strong>🎟️ Card + WA</strong> on any row to attach their personalized EN + தமிழ் card PNG with their “Yes, I’m Coming!” link.
+            </span>
+          </div>
 
           {actionToast && (
             <div className="admin-save-feedback" role="status" aria-live="polite">

@@ -252,3 +252,114 @@ export function buildMemberFriendInviteMessage(args: {
     `🅿️ *Parking & Lift:* Drive into ${KING_OF_GLORY_INVITE.venue.building}, park after Level 3 (Level 4 & above), then take the car park lift to ${KING_OF_GLORY_INVITE.venue.floor} and follow the Christmas signs to ${KING_OF_GLORY_INVITE.venue.room}. Can’t wait to celebrate together! — ${args.memberName}`
   );
 }
+
+export type FollowUpMessageStage = 'invite' | 'confirm' | 'event_day' | 'transport';
+
+/**
+ * Builds a bilingual (English + தமிழ்) WhatsApp follow-up message personalized with
+ * the guest's name, reserved seats, and their 1-tap "Yes, I'm Coming!" /invite/<code> link.
+ */
+export function buildBilingualFollowUpMessage(args: {
+  stage: FollowUpMessageStage;
+  guestName: string;
+  seats: number;
+  inviteUrl: string;
+  campus?: 'jb' | 'sg';
+  pickupArea?: string;
+}): string {
+  const name = args.guestName.trim() || 'Friend';
+  const seats = Math.max(1, Math.round(args.seats || 1));
+  const seatEn = seats === 1 ? '1 seat' : `${seats} seats`;
+  const seatTa = seats === 1 ? '1 இருக்கை' : `${seats} இருக்கைகள்`;
+  const isSg = args.campus === 'sg';
+
+  if (isSg) {
+    if (args.stage === 'event_day') {
+      return (
+        `Hi ${name}! 🎄✨ Tonight is our *Christmas Celebration Service*!\n` +
+        `வணக்கம் ${name}! இன்றைய கிறிஸ்துமஸ் கொண்டாட்டத்திற்கு உங்களை அன்புடன் வரவேற்கிறோம்!\n\n` +
+        `🎟️ *Reserved:* ${seatEn} (${seatTa})\n` +
+        `📅 *Today · 19 Dec · 6:00 PM* (Arrive by 5:45 PM)\n` +
+        `📍 *Yuanju Wellness* — 12 Arumugam Road, #01-01A, Singapore 409958 (MacPherson MRT Exit B, 200 m)\n\n` +
+        `✅ *Tap to confirm “Yes, I’m Coming!” & view map:*\n${args.inviteUrl}\n\n` +
+        `See you tonight! ❤️`
+      );
+    }
+    if (args.stage === 'confirm') {
+      return (
+        `Hi ${name}! 🎄 Just checking in to confirm your *${seatEn}* for our Christmas Celebration!\n` +
+        `வணக்கம் ${name}! உங்களுக்காக ஒதுக்கப்பட்ட *${seatTa}* உறுதி செய்ய கீழே உள்ள இணைப்பைத் தட்டவும்:\n\n` +
+        `✅ *Tap “Yes, I’m Coming!” (ஆம், நான் வருகிறேன்!):*\n${args.inviteUrl}\n\n` +
+        `📅 Sat, 19 Dec 2026 · 6:00 PM\n` +
+        `📍 Yuanju Wellness, 12 Arumugam Rd #01-01A (MacPherson MRT)\n\n` +
+        `Looking forward to celebrating with you! ✨`
+      );
+    }
+    return (
+      `Hi ${name}! 🎄✨\n` +
+      `Here is your personal invitation to *A Christmas Celebration* — CCC SG Bilingual!\n` +
+      `வணக்கம் ${name}! கிறிஸ்துமஸ் கொண்டாட்டத்திற்கான உங்கள் சிறப்பு அழைப்பிதழ்!\n\n` +
+      `🎟️ *Reserved:* ${seatEn} (${seatTa})\n` +
+      `📅 *Sat, 19 December 2026 · 6:00 PM*\n` +
+      `📍 *Yuanju Wellness, Singapore* (12 Arumugam Road, #01-01A · MacPherson MRT)\n\n` +
+      `✅ *Tap here to confirm “Yes, I’m Coming!” & open directions:*\n${args.inviteUrl}\n\n` +
+      `See you there! ❤️`
+    );
+  }
+
+  // Johor Bahru (Thu 24 Dec 2026 · 7:30 PM · Menara Zurich Level 8)
+  if (args.stage === 'confirm') {
+    return (
+      `Hi ${name}! 🎄✨\n` +
+      `We’re so excited for this *Thursday, 24 Dec*! Just confirming your *${seatEn}* for *Jesus, the King of Glory* Christmas Celebration.\n\n` +
+      `வணக்கம் ${name}! இந்த வியாழன் (டிச 24) நடைபெறும் *இயேசு, மகிமையின் ராஜா* கிறிஸ்துமஸ் கொண்டாட்டத்தில் உங்களுக்கான *${seatTa}* முன்பதிவு செய்யப்பட்டுள்ளன.\n\n` +
+      `✅ *Tap to confirm “Yes, I’m Coming!” / “ஆம், நான் வருகிறேன்!”:*\n${args.inviteUrl}\n\n` +
+      `📅 *Thu, 24 Dec 2026 · 7:30 PM* (Arrive 7:15 PM)\n` +
+      `📍 *Menara Zurich, Level 8 · Auditorium 3*\n` +
+      `Let us know if you’re bringing more family or friends! ❤️`
+    );
+  }
+
+  if (args.stage === 'event_day') {
+    return (
+      `Hi ${name}! 🎄✨ *TONIGHT’S THE NIGHT!*\n` +
+      `வணக்கம் ${name}! இன்று மாலை *இயேசு, மகிமையின் ராஜா* கிறிஸ்துமஸ் கொண்டாட்டத்தில் உங்களை சந்திக்க ஆவலாக இருக்கிறோம்!\n\n` +
+      `🎟️ *Your Seats:* ${seatEn} (${seatTa})\n` +
+      `⏰ *Doors Open 7:15 PM · Starts 7:30 PM*\n` +
+      `📍 *Menara Zurich, Level 8 · Auditorium 3*, JB\n\n` +
+      `🅿️ *Easy Parking & Lift:* Drive in, park at *Level 4 & above*, then take the car park lift to *Level 8*.\n` +
+      `(நிலை 4-க்கு மேல் பார்க் செய்து → லிஃப்ட் மூலம் நிலை 8 செல்லவும்)\n\n` +
+      `🗺️ *Google Maps:* ${VENUE_NAV_LINKS.googleMaps}\n` +
+      `🚗 *Waze:* ${VENUE_NAV_LINKS.waze}\n\n` +
+      `✅ *Your VIP Pass & 3D Map:*\n${args.inviteUrl}\n\n` +
+      `Message us when you reach — our team will welcome you at Level 8! ❤️`
+    );
+  }
+
+  if (args.stage === 'transport') {
+    const areaLine = args.pickupArea?.trim()
+      ? `\n📍 *Pickup Area:* ${args.pickupArea.trim()}`
+      : '';
+    return (
+      `Hi ${name}! 🚐🎄\n` +
+      `We’re arranging transport for you (${seatEn}) to our *Jesus, the King of Glory* Christmas Celebration on *Thu, 24 Dec (7:30 PM)* at Menara Zurich!${areaLine}\n\n` +
+      `வணக்கம் ${name}! டிச 24 கிறிஸ்துமஸ் கொண்டாட்டத்திற்கு உங்கள் போக்குவரத்து (Transport) ஏற்பாடு செய்கிறோம்.\n\n` +
+      `Could you confirm your exact pickup location & confirm you’re coming here?\n` +
+      `✅ *Tap “Yes, I’m Coming!”:*\n${args.inviteUrl}\n\n` +
+      `See you soon! ✨`
+    );
+  }
+
+  // Default stage: 'invite' (Warm Bilingual Invitation + 1-Tap "Yes, I'm Coming!" Link)
+  return (
+    `Hi ${name}! 🎄✨\n` +
+    `Thank you for registering! Here is your personal invitation to *${KING_OF_GLORY_INVITE.title}* — ${KING_OF_GLORY_INVITE.tagline} (${KING_OF_GLORY_INVITE.churchShortName}).\n\n` +
+    `வணக்கம் ${name}! *இயேசு, மகிமையின் ராஜா* கிறிஸ்துமஸ் கொண்டாட்டத்திற்கு உங்களை அன்புடன் அழைக்கிறோம்!\n\n` +
+    `🎟️ *Reserved:* ${seatEn} (${seatTa})\n` +
+    `📅 *Thu, 24 Dec 2026 · 7:30 PM* (வியாழன், 24 டிச · மாலை 7:30)\n` +
+    `📍 *Menara Zurich, Level 8 · Auditorium 3*, JB\n` +
+    `🅿️ Park at Level 4+ → Car Park Lift to Level 8\n\n` +
+    `✅ *Tap here to view your invite & confirm “Yes, I’m Coming!” (ஆம், நான் வருகிறேன்!):*\n${args.inviteUrl}\n\n` +
+    `Let us know if you need transport or directions — can’t wait to see you! ❤️`
+  );
+}

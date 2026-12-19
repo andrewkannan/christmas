@@ -64,6 +64,44 @@ export function createApp(
       }
       res.setHeader('Cache-Control', 'no-cache');
       const lowerPath = req.path.toLowerCase();
+      const inviteMatch = /^\/invite\/([A-Za-z0-9_-]{3,32})\/?$/.exec(req.path);
+      if (inviteMatch && cachedIndexHtml) {
+        const invite = db.getPersonalInviteByCode(inviteMatch[1]);
+        if (invite) {
+          const escHtml = (s: string) =>
+            s
+              .replaceAll('&', '&amp;')
+              .replaceAll('<', '&lt;')
+              .replaceAll('>', '&gt;')
+              .replaceAll('"', '&quot;')
+              .replaceAll("'", '&#39;');
+          const safeName = escHtml(invite.guestName);
+          const seatWord = invite.seats === 1 ? '1 Seat Reserved' : `${invite.seats} Seats Reserved`;
+          const ogTitle =
+            invite.campus === 'sg'
+              ? `🎄 You’re Invited, ${safeName}! · A Christmas Celebration (Singapore)`
+              : `🎄 You’re Invited, ${safeName}! · Jesus, the King of Glory (இயேசு, மகிமையின் ராஜா)`;
+          const ogDesc =
+            invite.campus === 'sg'
+              ? `🎟️ ${seatWord} · Tap to confirm “Yes, I’m Coming!” · Sat, 19 Dec 2026, 6:00 PM at Yuanju Wellness, Singapore.`
+              : `🎟️ ${seatWord} · Tap to confirm “Yes, I’m Coming!” (ஆம், நான் வருகிறேன்!) · Thu, 24 Dec 2026, 7:30 PM at Menara Zurich, Level 8, Auditorium 3.`;
+          const inviteHtml = cachedIndexHtml
+            .replaceAll(
+              'Jesus, the King of Glory · A Bilingual Christmas Celebration | CCCJB Bilingual',
+              ogTitle
+            )
+            .replaceAll(
+              'Jesus, the King of Glory · A Bilingual Christmas Celebration',
+              ogTitle
+            )
+            .replaceAll(
+              'You’re warmly invited to our Bilingual Christmas Celebration on Thursday, 24 December 2026 at 7:30 PM — Menara Zurich, Level 8 (Auditorium 3), Johor Bahru.',
+              ogDesc
+            );
+          res.type('html').send(inviteHtml);
+          return;
+        }
+      }
       if (
         sgIndexHtml &&
         (lowerPath.startsWith('/sggame') || lowerPath.startsWith('/sgregister'))

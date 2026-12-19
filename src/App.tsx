@@ -56,6 +56,7 @@ import { ChristmasPosterPage } from './poster/ChristmasPosterPage.tsx';
 import { EvangelismPage } from './evangelism/EvangelismPage.tsx';
 import { HomeChurchSelesaJayaPage } from './homechurch/HomeChurchSelesaJayaPage.tsx';
 import { HomeChurchPosterPage } from './homechurch/HomeChurchPosterPage.tsx';
+import { PersonalInvitePage } from './invite/PersonalInvitePage.tsx';
 
 type RouteMode =
   | 'player'
@@ -63,6 +64,7 @@ type RouteMode =
   | 'sggame-poster'
   | 'sgregister'
   | 'sgregister-poster'
+  | 'invite'
   | 'team'
   | 'storyboard'
   | 'winners'
@@ -78,6 +80,7 @@ type RouteMode =
 
 function resolveRouteMode(pathname: string): RouteMode {
   const normalized = pathname.toLowerCase();
+  if (normalized.startsWith('/invite/')) return 'invite';
   if (normalized.startsWith('/sggame/poster')) return 'sggame-poster';
   if (normalized.startsWith('/sggame')) return 'sggame';
   if (normalized.startsWith('/sgregister/poster')) return 'sgregister-poster';
@@ -332,6 +335,7 @@ export function App() {
       routeMode === 'storyboard' ||
       routeMode === 'register' ||
       routeMode === 'sgregister' ||
+      routeMode === 'invite' ||
       routeMode === 'reserve' ||
       routeMode === 'evangelism' ||
       routeMode === 'poster' ||
@@ -477,6 +481,7 @@ export function App() {
     routeMode === 'winners' ||
     routeMode === 'register' ||
     routeMode === 'sgregister' ||
+    routeMode === 'invite' ||
     routeMode === 'reserve' ||
     routeMode === 'evangelism' ||
     routeMode === 'homechurchselesajaya' ||
@@ -490,6 +495,7 @@ export function App() {
   const isGuestInviteRoute =
     routeMode === 'register' ||
     routeMode === 'sgregister' ||
+    routeMode === 'invite' ||
     routeMode === 'reserve' ||
     routeMode === 'evangelism' ||
     routeMode === 'homechurchselesajaya' ||
@@ -656,6 +662,12 @@ export function App() {
           <GuestSignupPage campus="jb" />
         ) : routeMode === 'sgregister' ? (
           <GuestSignupPage campus="sg" />
+        ) : routeMode === 'invite' ? (
+          <PersonalInvitePage
+            code={decodeURIComponent(
+              window.location.pathname.replace(/^\/invite\//i, '').replace(/\/+$/, '')
+            )}
+          />
         ) : routeMode === 'reserve' ? (
           <MemberReservePage settings={settings} />
         ) : routeMode === 'evangelism' ? (

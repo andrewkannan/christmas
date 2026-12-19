@@ -1178,6 +1178,8 @@ describe('Christmas Pocket Arcade API & Security', () => {
       mergedArcadeLeadsCount: 0,
       attendedRecordsCount: 2,
       attendedHeadcount: 5,
+      rsvpConfirmedRecordsCount: 0,
+      rsvpConfirmedHeadcount: 0,
       whatsappSentCount: 2,
       jbRecordsCount: 2,
       jbHeadcount: 5,
@@ -3145,6 +3147,97 @@ describe('Christmas Pocket Arcade API & Security', () => {
         process.env.SG_ADMIN_PIN = prevSgPin;
       }
     }
+  });
+
+  it('serves privacy-safe /api/public/invite/:code and persists 1-tap RSVP confirmations (plus seat updates) into /admin', async () => {
+    // 1. Seed a JB /register guest and an Arcade guest
+    const regRes = await request(app)
+      .post('/api/public/guest-signup')
+      .set('X-Forwarded-For', '203.0.113.241')
+      .send({
+        guestName: 'Kavitha Family',
+        guestPhone: '012-444 9988',
+        seats: 2,
+        countryCode: '60',
+      })
+      .expect(201);
+    const regCode = regRes.body.guest.confirmationCode as string;
+
+    const leadRes = await request(app)
+      .post('/api/leads')
+      .set('X-Forwarded-For', '203.0.113.242')
+      .send({
+        clientRequestId: 'invite-rsvp-lead-1',
+        gamePlayed: 'santa-dash',
+        score: 42,
+        targetScore: 18,
+        name: 'Vikram S.',
+        phone: '016-888 7766',
+        countryCode: '60',
+        volunteerName: 'Andrew',
+        visitorId: 'vis-invite-rsvp-1',
+      })
+      .expect(201);
+    const leadCode = (leadRes.body.redemptionCode || leadRes.body.pass?.redemptionCode || leadRes.body.claim?.redemptionCode) as string;
+    const adminAgent = request.agent(app);
+    await adminAgent
+      .post('/api/team/login')
+      .set('X-Forwarded-For', '203.0.113.245')
+      .send({ pin: '7788' })
+      .expect(200);
+    const initialOverview = await adminAgent.get('/api/team/admin-overview').expect(200);
+    const resolvedLeadCode =
+      leadCode ||
+      (initialOverview.body.records.find((r: { soulName: string }) => r.soulName === 'Vikram S.')
+        .code as string);
+
+    // 2. Fetch personal invite publicly — must NOT leak phone number
+    const pubInvite = await request(app)
+      .get(`/api/public/invite/${encodeURIComponent(regCode)}`)
+      .expect(200);
+    expect(pubInvite.body.invite).toMatchObject({
+      code: regCode,
+      guestName: 'Kavitha Family',
+      seats: 2,
+      campus: 'jb',
+      rsvpStatus: 'pending',
+    });
+    expect(JSON.stringify(pubInvite.body)).not.toContain('444');
+    expect(JSON.stringify(pubInvite.body)).not.toContain('9988');
+
+    // 3. Guest taps "Yes, I'm Coming!" and updates seats 2 -> 4
+    const confirmReg = await request(app)
+      .post(`/api/public/invite/${encodeURIComponent(regCode)}/rsvp`)
+      .set('X-Forwarded-For', '203.0.113.243')
+      .send({ status: 'confirmed', seats: 4 })
+      .expect(200);
+    expect(confirmReg.body.invite).toMatchObject({
+      code: regCode,
+      seats: 4,
+      rsvpStatus: 'confirmed',
+    });
+    expect(confirmReg.body.invite.rsvpConfirmedAt).toBeTruthy();
+
+    // Arcade guest confirms too
+    const confirmLead = await request(app)
+      .post(`/api/public/invite/${encodeURIComponent(resolvedLeadCode)}/rsvp`)
+      .set('X-Forwarded-For', '203.0.113.244')
+      .send({ status: 'confirmed' })
+      .expect(200);
+    expect(confirmLead.body.invite).toMatchObject({
+      code: resolvedLeadCode,
+      guestName: 'Vikram S.',
+      rsvpStatus: 'confirmed',
+    });
+
+    // 4. Admin overview reflects confirmed RSVP status & total confirmed seats (4 + 1 = 5)
+    const overview = await adminAgent.get('/api/team/admin-overview').expect(200);
+    expect(overview.body.stats.rsvpConfirmedRecordsCount).toBe(2);
+    expect(overview.body.stats.rsvpConfirmedHeadcount).toBe(5);
+    const kavitha = overview.body.records.find(
+      (r: { soulName: string }) => r.soulName === 'Kavitha Family'
+    );
+    expect(kavitha).toMatchObject({ memberCount: 4, rsvpStatus: 'confirmed' });
   });
 });
 

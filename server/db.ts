@@ -43,6 +43,8 @@ import {
   type GameAnalyticsRow,
   type GameId,
   type GameLeaderboard,
+  type GuestRsvpStatus,
+  type PersonalInviteRecord,
   type GuestSignupInput,
   type GuestSignupResult,
   type HomeChurchAdminResponse,
@@ -198,6 +200,8 @@ interface RawLeadRow {
   needs_transport?: number;
   pickup_area?: string;
   is_church_member?: number;
+  rsvp_status?: string;
+  rsvp_confirmed_at?: string;
 }
 
 interface LeadEventAggRow {
@@ -359,8 +363,8 @@ export class ArcadeDatabase {
             name, raw_phone, normalized_phone, game_played, score, target_score,
             volunteer_name, gift_claimed, whatsapp_sent, followup_status,
             notes, notes_updated_at, created_at, attended, attended_at,
-            needs_transport, pickup_area, is_church_member
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            needs_transport, pickup_area, is_church_member, rsvp_status, rsvp_confirmed_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
         for (const l of snap.leads) {
           insertLead.run(
@@ -386,7 +390,9 @@ export class ArcadeDatabase {
             l.attended_at || '',
             l.needs_transport ? 1 : 0,
             l.pickup_area || '',
-            l.is_church_member ? 1 : 0
+            l.is_church_member ? 1 : 0,
+            l.rsvp_status || 'pending',
+            l.rsvp_confirmed_at || ''
           );
         }
 
@@ -486,8 +492,8 @@ export class ArcadeDatabase {
             id, client_request_id, confirmation_code, person_type, member_name, member_phone,
             member_normalized_phone, church_zone, soul_name, member_count,
             soul_phone, soul_normalized_phone, address, needs_transport, pickup_area, attended,
-            attended_at, whatsapp_sent, notes, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            attended_at, rsvp_status, rsvp_confirmed_at, whatsapp_sent, notes, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
         for (const sr of snapSoulRegistrations) {
           insertSoulReg.run(
@@ -508,6 +514,8 @@ export class ArcadeDatabase {
             sr.pickup_area || '',
             sr.attended ? 1 : 0,
             sr.attended_at || '',
+            sr.rsvp_status || 'pending',
+            sr.rsvp_confirmed_at || '',
             sr.whatsapp_sent ? 1 : 0,
             sr.notes || '',
             sr.created_at
@@ -1186,6 +1194,12 @@ export class ArcadeDatabase {
     if (!leadCols.some((c) => c.name === 'is_church_member')) {
       this.db.exec('ALTER TABLE leads ADD COLUMN is_church_member INTEGER NOT NULL DEFAULT 0');
     }
+    if (!leadCols.some((c) => c.name === 'rsvp_status')) {
+      this.db.exec("ALTER TABLE leads ADD COLUMN rsvp_status TEXT NOT NULL DEFAULT 'pending'");
+    }
+    if (!leadCols.some((c) => c.name === 'rsvp_confirmed_at')) {
+      this.db.exec("ALTER TABLE leads ADD COLUMN rsvp_confirmed_at TEXT NOT NULL DEFAULT ''");
+    }
 
     const evangSlotCols = this.db.prepare('PRAGMA table_info(evangelism_slots)').all() as Array<{
       name: string;
@@ -1226,6 +1240,12 @@ export class ArcadeDatabase {
     }
     if (!soulCols.some((c) => c.name === 'pickup_area')) {
       this.db.exec("ALTER TABLE soul_registrations ADD COLUMN pickup_area TEXT NOT NULL DEFAULT ''");
+    }
+    if (!soulCols.some((c) => c.name === 'rsvp_status')) {
+      this.db.exec("ALTER TABLE soul_registrations ADD COLUMN rsvp_status TEXT NOT NULL DEFAULT 'pending'");
+    }
+    if (!soulCols.some((c) => c.name === 'rsvp_confirmed_at')) {
+      this.db.exec("ALTER TABLE soul_registrations ADD COLUMN rsvp_confirmed_at TEXT NOT NULL DEFAULT ''");
     }
 
     const dirCols = this.db.prepare('PRAGMA table_info(member_directory)').all() as Array<{ name: string }>;
@@ -4882,6 +4902,113 @@ export class ArcadeDatabase {
     });
   }
 
+  private normalizeRsvpStatus(raw: string | undefined): GuestRsvpStatus {
+    if (raw === 'confirmed' || raw === 'declined') return raw;
+    return 'pending';
+  }
+
+  /**
+   * Privacy-safe lookup for a guest's personal VIP invitation & 1-tap RSVP page (/invite/:code).
+   * Returns ZERO phone numbers or private PII — only name, reserved seats, campus, and RSVP state.
+   */
+  getPersonalInviteByCode(rawCode: string): PersonalInviteRecord | null {
+    const clean = (rawCode || '').trim().toUpperCase();
+    if (!clean || clean.length < 3 || clean.length > 32) return null;
+
+    const sr = this.db
+      .prepare('SELECT * FROM soul_registrations WHERE UPPER(confirmation_code) = ? LIMIT 1')
+      .get(clean) as unknown as PersistedSoulRegistrationRow | undefined;
+    if (sr) {
+      const isSg =
+        sr.church_zone === SG_GUEST_SIGNUP_ZONE || /^SG-/i.test(sr.confirmation_code || '');
+      return {
+        code: sr.confirmation_code,
+        guestName: sr.soul_name,
+        seats: Math.max(1, Number(sr.member_count) || 1),
+        campus: isSg ? 'sg' : 'jb',
+        source: 'register',
+        rsvpStatus: this.normalizeRsvpStatus(sr.rsvp_status),
+        rsvpConfirmedAt: sr.rsvp_confirmed_at || '',
+        needsTransport: Boolean(sr.needs_transport),
+        pickupArea: sr.pickup_area || '',
+      };
+    }
+
+    const lead = this.db
+      .prepare('SELECT * FROM leads WHERE UPPER(redemption_code) = ? LIMIT 1')
+      .get(clean) as unknown as RawLeadRow | undefined;
+    if (lead) {
+      const isSg = /^singapore\b/i.test((lead.volunteer_name || '').trim());
+      return {
+        code: lead.redemption_code,
+        guestName: lead.name,
+        seats: 1,
+        campus: isSg ? 'sg' : 'jb',
+        source: 'arcade',
+        rsvpStatus: this.normalizeRsvpStatus(lead.rsvp_status),
+        rsvpConfirmedAt: lead.rsvp_confirmed_at || '',
+        needsTransport: Boolean(lead.needs_transport),
+        pickupArea: lead.pickup_area || '',
+      };
+    }
+
+    return null;
+  }
+
+  /**
+   * Saves a guest's 1-tap "Yes, I'm Coming!" (or "Can't Make It") RSVP response from /invite/:code,
+   * optionally updating their seat count if they are bringing more friends/family, and syncs to Postgres.
+   */
+  submitPersonalInviteRsvp(
+    rawCode: string,
+    input: { status: 'confirmed' | 'declined'; seats?: number }
+  ): PersonalInviteRecord | null {
+    const clean = (rawCode || '').trim().toUpperCase();
+    if (!clean || clean.length < 3 || clean.length > 32) return null;
+    const nowIso = new Date(this.now()).toISOString();
+
+    const sr = this.db
+      .prepare('SELECT * FROM soul_registrations WHERE UPPER(confirmation_code) = ? LIMIT 1')
+      .get(clean) as unknown as PersistedSoulRegistrationRow | undefined;
+    if (sr) {
+      const nextSeats =
+        input.status === 'confirmed' &&
+        typeof input.seats === 'number' &&
+        Number.isInteger(input.seats) &&
+        input.seats >= 1 &&
+        input.seats <= KING_OF_GLORY_INVITE.maxSeatsPerRegistration
+          ? input.seats
+          : Math.max(1, Number(sr.member_count) || 1);
+
+      this.db
+        .prepare(
+          `UPDATE soul_registrations
+           SET rsvp_status = ?, rsvp_confirmed_at = ?, member_count = ?
+           WHERE id = ?`
+        )
+        .run(input.status, nowIso, nextSeats, sr.id);
+      this.syncSoulRegistrationById(sr.id);
+      return this.getPersonalInviteByCode(sr.confirmation_code);
+    }
+
+    const lead = this.db
+      .prepare('SELECT * FROM leads WHERE UPPER(redemption_code) = ? LIMIT 1')
+      .get(clean) as unknown as RawLeadRow | undefined;
+    if (lead) {
+      this.db
+        .prepare(
+          `UPDATE leads
+           SET rsvp_status = ?, rsvp_confirmed_at = ?
+           WHERE id = ?`
+        )
+        .run(input.status, nowIso, lead.id);
+      this.syncLeadById(lead.id);
+      return this.getPersonalInviteByCode(lead.redemption_code);
+    }
+
+    return null;
+  }
+
   getSoulRegistrationCampus(id: number): 'sg' | 'jb' | null {
     const row = this.db
       .prepare('SELECT church_zone, confirmation_code FROM soul_registrations WHERE id = ?')
@@ -4957,6 +5084,8 @@ export class ArcadeDatabase {
         arcadeMerged: false,
         attended: rec.attended,
         attendedAt: rec.attendedAt,
+        rsvpStatus: this.normalizeRsvpStatus(sr.rsvp_status),
+        rsvpConfirmedAt: sr.rsvp_confirmed_at || '',
         whatsappSent: rec.whatsappSent,
         giftClaimed: false,
         notes: rec.notes,
@@ -4994,6 +5123,11 @@ export class ArcadeDatabase {
         if (!matchedSoul.attended && Boolean(l.attended)) {
           matchedSoul.attended = true;
           matchedSoul.attendedAt = l.attended_at || matchedSoul.attendedAt;
+        }
+        const leadRsvp = this.normalizeRsvpStatus(l.rsvp_status);
+        if (matchedSoul.rsvpStatus === 'pending' && leadRsvp !== 'pending') {
+          matchedSoul.rsvpStatus = leadRsvp;
+          matchedSoul.rsvpConfirmedAt = l.rsvp_confirmed_at || matchedSoul.rsvpConfirmedAt;
         }
         matchedSoul.whatsappSent = matchedSoul.whatsappSent || Boolean(l.whatsapp_sent);
         if (!matchedSoul.needsTransport && Boolean(l.needs_transport)) {
@@ -5052,6 +5186,8 @@ export class ArcadeDatabase {
         arcadeMerged: false,
         attended: isAttended,
         attendedAt: l.attended_at || '',
+        rsvpStatus: this.normalizeRsvpStatus(l.rsvp_status),
+        rsvpConfirmedAt: l.rsvp_confirmed_at || '',
         whatsappSent: isWaSent,
         giftClaimed: Boolean(l.gift_claimed),
         notes: l.notes || '',
@@ -5081,6 +5217,8 @@ export class ArcadeDatabase {
     let arcadeRecordsCount = 0;
     let attendedRecordsCount = 0;
     let attendedHeadcount = 0;
+    let rsvpConfirmedRecordsCount = 0;
+    let rsvpConfirmedHeadcount = 0;
     let whatsappSentCount = 0;
 
     let jbRecordsCount = 0;
@@ -5119,6 +5257,10 @@ export class ArcadeDatabase {
       if (r.attended) {
         attendedRecordsCount += 1;
         attendedHeadcount += r.memberCount;
+      }
+      if (r.rsvpStatus === 'confirmed') {
+        rsvpConfirmedRecordsCount += 1;
+        rsvpConfirmedHeadcount += r.memberCount;
       }
       if (r.whatsappSent) {
         whatsappSentCount += 1;
@@ -5225,6 +5367,8 @@ export class ArcadeDatabase {
         mergedArcadeLeadsCount: effectiveMergedArcadeLeadsCount,
         attendedRecordsCount,
         attendedHeadcount,
+        rsvpConfirmedRecordsCount,
+        rsvpConfirmedHeadcount,
         whatsappSentCount,
         jbRecordsCount,
         jbHeadcount,

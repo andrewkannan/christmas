@@ -782,6 +782,50 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
     })
   );
 
+  // --- /invite/:code Personalized Bilingual VIP Pass & 1-Tap RSVP Confirmation ---
+  const PersonalInviteRsvpSchema = z.object({
+    status: z.enum(['confirmed', 'declined']),
+    seats: z.coerce.number().int().min(1).max(20).optional(),
+  });
+
+  router.get('/public/invite/:code', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const invite = db.getPersonalInviteByCode(String(req.params.code || ''));
+    if (!invite) {
+      res.status(404).json({ error: 'Invitation not found. Please check your invitation link.' });
+      return;
+    }
+    res.json({ invite });
+  });
+
+  router.post(
+    '/public/invite/:code/rsvp',
+    asyncHandler(async (req, res) => {
+      const ip = getClientIp(req);
+      if (!leadLimiter.isAllowed(ip)) {
+        res.status(429).json({
+          error: 'Too many requests right now. Please wait a moment and try again.',
+        });
+        return;
+      }
+
+      const parsed = PersonalInviteRsvpSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Invalid RSVP response.' });
+        return;
+      }
+
+      const updated = db.submitPersonalInviteRsvp(String(req.params.code || ''), parsed.data);
+      if (!updated) {
+        res.status(404).json({ error: 'Invitation not found.' });
+        return;
+      }
+
+      await db.flushPersistence();
+      res.json({ invite: updated });
+    })
+  );
+
   // --- /register Guest Self Sign-up (physical "Jesus, the King of Glory" invitation card) ---
   router.post(
     '/public/guest-signup',

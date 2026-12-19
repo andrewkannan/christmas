@@ -32,6 +32,7 @@ import type {
   MemberLookupResult,
   MemberReserveInput,
   MemberReserveResult,
+  PersonalInviteRecord,
   PublicClaimResult,
   RunFinishResult,
   SoulRegistrationInput,
@@ -653,6 +654,29 @@ export async function deleteHomeChurchNewcomer(
   const res = await fetch(`/api/team/home-church/newcomers/${id}`, {
     method: 'DELETE',
     credentials: 'include',
+  });
+  return parseJsonOrThrow(res);
+}
+
+// --- Personal Bilingual VIP Invitation & 1-Tap RSVP (/invite/:code) ---
+
+export async function fetchPersonalInvite(
+  code: string
+): Promise<{ invite: PersonalInviteRecord }> {
+  const res = await fetch(`/api/public/invite/${encodeURIComponent(code)}`, {
+    cache: 'no-store',
+  });
+  return parseJsonOrThrow(res);
+}
+
+export async function submitPersonalInviteRsvp(
+  code: string,
+  input: { status: 'confirmed' | 'declined'; seats?: number }
+): Promise<{ invite: PersonalInviteRecord }> {
+  const res = await fetch(`/api/public/invite/${encodeURIComponent(code)}/rsvp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
   });
   return parseJsonOrThrow(res);
 }

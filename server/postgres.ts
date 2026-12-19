@@ -33,6 +33,8 @@ export interface PersistedLeadRow {
   needs_transport?: number;
   pickup_area?: string;
   is_church_member?: number;
+  rsvp_status?: string;
+  rsvp_confirmed_at?: string;
 }
 
 export interface PersistedAnalyticsEventRow {
@@ -110,6 +112,8 @@ export interface PersistedSoulRegistrationRow {
   pickup_area?: string;
   attended: number;
   attended_at: string;
+  rsvp_status?: string;
+  rsvp_confirmed_at?: string;
   whatsapp_sent: number;
   notes: string;
   created_at: string;
@@ -276,6 +280,8 @@ export const POSTGRES_SCHEMA_SQL = `
   ALTER TABLE leads ADD COLUMN IF NOT EXISTS needs_transport INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE leads ADD COLUMN IF NOT EXISTS pickup_area TEXT NOT NULL DEFAULT '';
   ALTER TABLE leads ADD COLUMN IF NOT EXISTS is_church_member INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE leads ADD COLUMN IF NOT EXISTS rsvp_status TEXT NOT NULL DEFAULT 'pending';
+  ALTER TABLE leads ADD COLUMN IF NOT EXISTS rsvp_confirmed_at TEXT NOT NULL DEFAULT '';
 
   CREATE INDEX IF NOT EXISTS idx_pg_leads_created_at ON leads(created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_pg_leads_volunteer ON leads(volunteer_name);
@@ -375,6 +381,8 @@ export const POSTGRES_SCHEMA_SQL = `
   ALTER TABLE soul_registrations ADD COLUMN IF NOT EXISTS person_type TEXT NOT NULL DEFAULT '';
   ALTER TABLE soul_registrations ADD COLUMN IF NOT EXISTS needs_transport INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE soul_registrations ADD COLUMN IF NOT EXISTS pickup_area TEXT NOT NULL DEFAULT '';
+  ALTER TABLE soul_registrations ADD COLUMN IF NOT EXISTS rsvp_status TEXT NOT NULL DEFAULT 'pending';
+  ALTER TABLE soul_registrations ADD COLUMN IF NOT EXISTS rsvp_confirmed_at TEXT NOT NULL DEFAULT '';
 
   CREATE INDEX IF NOT EXISTS idx_pg_soul_registrations_created_at ON soul_registrations(created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_pg_soul_registrations_zone ON soul_registrations(church_zone);
@@ -609,6 +617,8 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       needs_transport: r.needs_transport ? 1 : 0,
       pickup_area: String(r.pickup_area ?? ''),
       is_church_member: r.is_church_member ? 1 : 0,
+      rsvp_status: String(r.rsvp_status || 'pending'),
+      rsvp_confirmed_at: String(r.rsvp_confirmed_at ?? ''),
     }));
 
     const events: PersistedAnalyticsEventRow[] = eventsRes.rows.map((r) => ({
@@ -641,7 +651,7 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
     const teamUsers: PersistedTeamUserRow[] = teamUsersRes.rows.map((r) => ({
       id: Number(r.id),
       name: String(r.name),
-      role: (r.role === 'admin' ? 'admin' : 'member') as TeamUserRole,
+      role: (r.role === 'admin' ? 'admin' : r.role === 'sg_admin' ? 'sg_admin' : 'member') as TeamUserRole,
       passcode_digest: String(r.passcode_digest),
       passcode_hash: String(r.passcode_hash),
       active: r.active ? 1 : 0,
@@ -689,6 +699,8 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       pickup_area: String(r.pickup_area ?? ''),
       attended: r.attended ? 1 : 0,
       attended_at: String(r.attended_at ?? ''),
+      rsvp_status: String(r.rsvp_status || 'pending'),
+      rsvp_confirmed_at: String(r.rsvp_confirmed_at ?? ''),
       whatsapp_sent: r.whatsapp_sent ? 1 : 0,
       notes: String(r.notes ?? ''),
       created_at: String(r.created_at),
@@ -806,13 +818,13 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
          name, raw_phone, normalized_phone, game_played, score, target_score,
          volunteer_name, gift_claimed, whatsapp_sent, followup_status,
          notes, notes_updated_at, created_at, attended, attended_at,
-         needs_transport, pickup_area, is_church_member
+         needs_transport, pickup_area, is_church_member, rsvp_status, rsvp_confirmed_at
        ) VALUES (
          $1, $2, $3, $4, $5,
          $6, $7, $8, $9, $10, $11,
          $12, $13, $14, $15,
          $16, $17, $18, $19, $20,
-         $21, $22, $23
+         $21, $22, $23, $24, $25
        )
        ON CONFLICT (id) DO UPDATE SET
          visitor_id = EXCLUDED.visitor_id,
@@ -832,7 +844,9 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
          attended_at = EXCLUDED.attended_at,
          needs_transport = EXCLUDED.needs_transport,
          pickup_area = EXCLUDED.pickup_area,
-         is_church_member = EXCLUDED.is_church_member`,
+         is_church_member = EXCLUDED.is_church_member,
+         rsvp_status = EXCLUDED.rsvp_status,
+         rsvp_confirmed_at = EXCLUDED.rsvp_confirmed_at`,
       [
         row.id,
         row.client_request_id,
@@ -857,6 +871,8 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
         row.needs_transport ? 1 : 0,
         row.pickup_area ?? '',
         row.is_church_member ? 1 : 0,
+        row.rsvp_status || 'pending',
+        row.rsvp_confirmed_at ?? '',
       ]
     );
   }
@@ -995,12 +1011,12 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
          id, client_request_id, confirmation_code, person_type, member_name, member_phone,
          member_normalized_phone, church_zone, soul_name, member_count,
          soul_phone, soul_normalized_phone, address, needs_transport, pickup_area, attended,
-         attended_at, whatsapp_sent, notes, created_at
+         attended_at, rsvp_status, rsvp_confirmed_at, whatsapp_sent, notes, created_at
        ) VALUES (
          $1, $2, $3, $4, $5, $6,
          $7, $8, $9, $10,
          $11, $12, $13, $14, $15, $16,
-         $17, $18, $19, $20
+         $17, $18, $19, $20, $21, $22
        )
        ON CONFLICT (id) DO UPDATE SET
          person_type = EXCLUDED.person_type,
@@ -1017,6 +1033,8 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
          pickup_area = EXCLUDED.pickup_area,
          attended = EXCLUDED.attended,
          attended_at = EXCLUDED.attended_at,
+         rsvp_status = EXCLUDED.rsvp_status,
+         rsvp_confirmed_at = EXCLUDED.rsvp_confirmed_at,
          whatsapp_sent = EXCLUDED.whatsapp_sent,
          notes = EXCLUDED.notes`,
       [
@@ -1037,6 +1055,8 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
         row.pickup_area || '',
         row.attended,
         row.attended_at,
+        row.rsvp_status || 'pending',
+        row.rsvp_confirmed_at || '',
         row.whatsapp_sent,
         row.notes,
         row.created_at,
