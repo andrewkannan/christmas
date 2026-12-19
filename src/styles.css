@@ -20596,23 +20596,6 @@ body:has(.evang-page) {
   text-shadow: 0 12px 38px rgba(0, 0, 0, 0.45);
 }
 
-.cine-marquee-tags {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(0.5rem, 1.2vw, 1.1rem);
-  font-size: clamp(0.84rem, min(1.3vw, 2.2vh), 1.28rem);
-  font-weight: 900;
-  letter-spacing: 0.2em;
-  color: #fde68a;
-}
-
-.cine-marquee-tags i {
-  font-style: normal;
-  opacity: 0.65;
-}
-
 /* Scene 6 Staggered 4-Beat Mantra Finale */
 .cine-crest {
   inline-size: clamp(72px, 10vh, 104px);

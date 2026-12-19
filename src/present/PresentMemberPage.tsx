@@ -422,16 +422,7 @@ export function PresentMemberPage() {
               may be filled.”
             </h1>
             <div className="cine-divider cine-anim-3" aria-hidden="true" />
-            <div className="cine-marquee-tags cine-anim-4">
-              <span>FREE ENTRY</span>
-              <i>✦</i>
-              <span>FREE FOOD</span>
-              <i>✦</i>
-              <span>DRAMA &amp; DANCE</span>
-              <i>✦</i>
-              <span>LUCKY DRAW</span>
-            </div>
-            <p className="cine-tamil cine-anim-5">அனைவருக்கும் அன்பான வரவேற்பு</p>
+            <p className="cine-tamil cine-anim-4">என் வீடு நிறையும்படி அனைவரையும் அழைத்து வாருங்கள்</p>
           </section>
         )}
 
