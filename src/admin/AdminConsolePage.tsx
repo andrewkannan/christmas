@@ -1063,6 +1063,7 @@ export function AdminConsolePage({
       role: RoleFilter;
       attendance?: AttendanceFilter;
       zone?: string;
+      assignee?: string;
       q?: string;
     }) => {
       const params = new URLSearchParams();
@@ -1070,6 +1071,7 @@ export function AdminConsolePage({
       if (opts.role !== 'all') params.set('role', opts.role);
       if (opts.attendance && opts.attendance !== 'all') params.set('attendance', opts.attendance);
       if (opts.zone && opts.zone !== 'ALL') params.set('zone', opts.zone);
+      if (opts.assignee && opts.assignee !== 'ALL') params.set('assignee', opts.assignee);
       if (opts.q && opts.q.trim()) params.set('q', opts.q.trim());
       const qs = params.toString();
       return qs ? `/api/team/admin-export.vcf?${qs}` : '/api/team/admin-export.vcf';
@@ -1080,6 +1082,7 @@ export function AdminConsolePage({
       roleFilter !== 'all' ||
       attendanceFilter !== 'all' ||
       zoneFilter !== 'ALL' ||
+      (isAdminUser && assigneeFilter !== 'ALL') ||
       searchQuery.trim().length > 0;
 
     return {
@@ -1096,6 +1099,7 @@ export function AdminConsolePage({
         role: roleFilter,
         attendance: attendanceFilter,
         zone: zoneFilter,
+        assignee: isAdminUser ? assigneeFilter : 'ALL',
         q: searchQuery,
       }),
     };
@@ -1103,12 +1107,86 @@ export function AdminConsolePage({
     campusRecords,
     filteredRecords,
     isSgAdmin,
+    isAdminUser,
     effectiveCampusFilter,
     roleFilter,
     attendanceFilter,
     zoneFilter,
+    assigneeFilter,
     searchQuery,
   ]);
+
+  const [vcfExportBusy, setVcfExportBusy] = useState(false);
+
+  const handleVcfExport = async (url: string, fallbackFilename: string) => {
+    if (vcfExportBusy) return;
+    setVcfExportBusy(true);
+    setError('');
+    setActionToast('');
+    try {
+      const res = await fetch(url, { credentials: 'include', cache: 'no-store' });
+      if (!res.ok) {
+        throw new Error('Could not generate the iPhone contacts file right now.');
+      }
+      const vcfText = await res.text();
+      const countHeader = Number(res.headers.get('X-Exported-Contacts') || '0');
+      const cardMatches = vcfText.match(/BEGIN:VCARD/g);
+      const count = countHeader > 0 ? countHeader : cardMatches ? cardMatches.length : 0;
+      if (count === 0) {
+        setActionToast('No contacts with valid phone numbers matched this filter.');
+        return;
+      }
+
+      const disp = res.headers.get('Content-Disposition') || '';
+      const nameMatch = disp.match(/filename="([^"]+)"/i);
+      const filename = nameMatch?.[1] || fallbackFilename;
+      const blob = new Blob([vcfText], { type: 'text/vcard;charset=utf-8' });
+
+      // On iPhone/iPad Safari, opening a .vcf via native Share Sheet lets you tap "Contacts" -> "Add All X Contacts"
+      // directly (bypassing Safari's Quick Look bug which only previews the first contact!).
+      const isTouchApple =
+        typeof navigator !== 'undefined' &&
+        /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+      if (isTouchApple && typeof navigator.share === 'function' && typeof File !== 'undefined') {
+        try {
+          const vcfFile = new File([blob], filename, { type: 'text/vcard' });
+          const nav = navigator as Navigator & { canShare?: (d?: ShareData) => boolean };
+          if (!nav.canShare || nav.canShare({ files: [vcfFile] })) {
+            await navigator.share({
+              files: [vcfFile],
+              title: `CCC Christmas 2026 (${count} Contacts)`,
+            });
+            setActionToast(
+              `📇 Shared all ${count} contacts (.vcf)! In the iPhone sheet, tap "Contacts" → "Add All ${count} Contacts".`
+            );
+            return;
+          }
+        } catch (shareErr) {
+          if (shareErr instanceof DOMException && shareErr.name === 'AbortError') {
+            return;
+          }
+        }
+      }
+
+      // Desktop / fallback download
+      const dlUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = dlUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(dlUrl), 1500);
+
+      setActionToast(
+        `📇 Downloaded ${count} contacts in ${filename}! To import ALL ${count} onto iPhone: open icloud.com/contacts → Import vCard (or email/AirDrop to iPhone → Share → Contacts → "Add All ${count} Contacts").`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to export contacts right now.');
+    } finally {
+      setVcfExportBusy(false);
+    }
+  };
   const sgFilteredSeats = useMemo(
     () => sgFilteredRecords.reduce((s, r) => s + r.memberCount, 0),
     [sgFilteredRecords]
@@ -2065,20 +2143,29 @@ export function AdminConsolePage({
                   <span>{isSgAdmin ? 'SG CSV' : 'CSV'}</span>
                 </a>
               )}
-              <a
-                href={vcfExportMeta.filteredUrl}
+              <button
+                type="button"
+                disabled={vcfExportBusy}
+                onClick={() =>
+                  void handleVcfExport(
+                    vcfExportMeta.filteredUrl,
+                    'ccc-christmas-2026-contacts.vcf'
+                  )
+                }
                 className="adm-hero-btn adm-hero-btn--vcf"
-                title="Download iPhone Contacts (.vcf) — tagged as Name - G (Direct/Arcade Guest), Name - I (Invited Guest), Name - B (Church Member)"
+                title="Export iPhone Contacts (.vcf) — tagged as Name - G (Direct/Arcade Guest), Name - I (Invited Guest), Name - B (Church Member)"
               >
                 <DownloadIcon size={14} />
                 <span>
-                  {isFollowupUser
-                    ? `My iPhone VCF (${vcfExportMeta.filteredCount})`
-                    : isSgAdmin
-                      ? `SG iPhone VCF (${vcfExportMeta.filteredCount})`
-                      : `iPhone VCF (${vcfExportMeta.filteredCount})`}
+                  {vcfExportBusy
+                    ? 'Exporting…'
+                    : isFollowupUser
+                      ? `My iPhone VCF (${vcfExportMeta.filteredCount})`
+                      : isSgAdmin
+                        ? `SG iPhone VCF (${vcfExportMeta.filteredCount})`
+                        : `iPhone VCF (${vcfExportMeta.filteredCount})`}
                 </span>
-              </a>
+              </button>
               <button
                 type="button"
                 className="adm-hero-btn"
@@ -3089,8 +3176,12 @@ export function AdminConsolePage({
           <div className="adm-vcf-bar" role="group" aria-label="Export iPhone Contacts vCard">
             <span className="adm-vcf-bar__label">📇 iPhone Contacts (.vcf):</span>
             <div className="adm-followup-bar__pills">
-              <a
-                href={vcfExportMeta.allUrl}
+              <button
+                type="button"
+                disabled={vcfExportBusy}
+                onClick={() =>
+                  void handleVcfExport(vcfExportMeta.allUrl, 'ccc-christmas-2026-contacts.vcf')
+                }
                 className="adm-vcf-pill adm-vcf-pill--primary"
               >
                 <span>
@@ -3100,20 +3191,41 @@ export function AdminConsolePage({
                       ? `Export All SG (${vcfExportMeta.allCount})`
                       : `Export All (${vcfExportMeta.allCount})`}
                 </span>
-              </a>
+              </button>
               {!isSgAdmin && !isFollowupUser && (
-                <a href={vcfExportMeta.guestsOnlyUrl} className="adm-vcf-pill">
+                <button
+                  type="button"
+                  disabled={vcfExportBusy}
+                  onClick={() =>
+                    void handleVcfExport(
+                      vcfExportMeta.guestsOnlyUrl,
+                      'ccc-christmas-2026-guests-only.vcf'
+                    )
+                  }
+                  className="adm-vcf-pill"
+                >
                   <span>Guests Only - G &amp; - I ({vcfExportMeta.guestsOnlyCount})</span>
-                </a>
+                </button>
               )}
               {vcfExportMeta.isFiltered && (
-                <a href={vcfExportMeta.filteredUrl} className="adm-vcf-pill">
+                <button
+                  type="button"
+                  disabled={vcfExportBusy}
+                  onClick={() =>
+                    void handleVcfExport(
+                      vcfExportMeta.filteredUrl,
+                      'ccc-christmas-2026-filtered.vcf'
+                    )
+                  }
+                  className="adm-vcf-pill"
+                >
                   <span>Current Filter ({vcfExportMeta.filteredCount})</span>
-                </a>
+                </button>
               )}
             </div>
             <span className="adm-followup-bar__hint">
-              Tags: <strong>Name - G</strong> (Direct &amp; Arcade) · <strong>Name - I</strong> (Invited Guest) · <strong>Name - B</strong> (Church Member). Deduplicated by phone.
+              Tags: <strong>Name - G</strong> (Direct &amp; Arcade) · <strong>Name - I</strong> (Invited) · <strong>Name - B</strong> (Member).{' '}
+              <strong>iPhone tip:</strong> Tap <em>Share → Contacts → Add All</em> (or upload to <strong>icloud.com/contacts</strong>) — tapping the file preview alone only shows contact #1!
             </span>
           </div>
 

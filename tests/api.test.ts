@@ -3359,7 +3359,8 @@ describe('Christmas Pocket Arcade API & Security', () => {
       expect(vcf).toContain('\r\n');
       expect(vcf).toContain('FN:Andrew Member - B\r\n');
       expect(vcf).toContain('N:;Andrew Member - B;;;\r\n');
-      expect(vcf).toContain('TEL;TYPE=CELL,VOICE:+60127001111\r\n');
+      expect(vcf).toContain('TEL;TYPE=CELL;TYPE=VOICE;TYPE=pref:+60127001111\r\n');
+      expect(vcf).toContain('UID:xmas2026-60127001111@thisiscccbilingual.com\r\n');
       expect(vcf).not.toContain('FN:Andrew Member - G'); // Deduped to - B!
       expect(vcf).toContain('FN:Priya Invited - I\r\n');
       expect(vcf).toContain('Invited by: Andrew Member');
@@ -3367,8 +3368,8 @@ describe('Christmas Pocket Arcade API & Security', () => {
       expect(vcf).toContain('Transport: Yes (Skudai)');
       expect(vcf).toContain('FN:Daniel Arcade - G\r\n');
       expect(vcf).toContain('FN:Rachel SG - G\r\n');
-      expect(vcf).toContain('TEL;TYPE=CELL,VOICE:+6591234567\r\n');
-      expect(vcf).toContain('ORG:CCC SG Christmas 2026\r\n');
+      expect(vcf).toContain('TEL;TYPE=CELL;TYPE=VOICE;TYPE=pref:+6591234567\r\n');
+      expect(vcf).toContain('ORG:CCC SG Christmas 2026;\r\n');
       expect(vcf).toContain('FN:Marcus SG Arcade - G\r\n');
 
       // Pure builder unit check: skips blank phones & prevents double-suffix tagging

@@ -1845,6 +1845,12 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
       : 'all';
 
     const zone = typeof req.query.zone === 'string' ? req.query.zone.slice(0, 80) : 'ALL';
+    const assignee =
+      actor?.role === 'followup'
+        ? 'ALL'
+        : typeof req.query.assignee === 'string'
+          ? req.query.assignee.slice(0, 40)
+          : 'ALL';
     const q = typeof req.query.q === 'string' ? req.query.q.slice(0, 120) : '';
 
     const overview = db.getAdminOverview(getPublicBaseUrl(req), isSgOnly ? 'sg' : 'all', actor);
@@ -1853,6 +1859,7 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
       role,
       attendance,
       zone,
+      assignee,
       q,
     });
 

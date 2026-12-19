@@ -21,6 +21,7 @@ export interface VcardFilterOptions {
   role?: VcardRoleFilter;
   attendance?: VcardAttendanceFilter;
   zone?: string;
+  assignee?: string;
   q?: string;
 }
 
@@ -93,6 +94,36 @@ function escapeVcardValue(value: string): string {
 }
 
 /**
+ * Folds a vCard 3.0 content line to <= 75 UTF-8 octets per RFC 2426 Section 5.8.1
+ * without splitting multi-byte UTF-8 characters. Prevents strict iOS/iCloud parsers
+ * from aborting multi-contact imports on long NOTE lines.
+ */
+function foldVcardLine(line: string): string {
+  if (Buffer.byteLength(line, 'utf8') <= 75) return line;
+  const parts: string[] = [];
+  let current = '';
+  let currentBytes = 0;
+  let maxBytes = 75;
+
+  for (const ch of line) {
+    const chBytes = Buffer.byteLength(ch, 'utf8');
+    if (currentBytes + chBytes > maxBytes && current.length > 0) {
+      parts.push(current);
+      current = ch;
+      currentBytes = chBytes;
+      maxBytes = 74; // Account for leading single-space fold prefix
+    } else {
+      current += ch;
+      currentBytes += chBytes;
+    }
+  }
+  if (current.length > 0) {
+    parts.push(current);
+  }
+  return parts.join('\r\n ');
+}
+
+/**
  * Builds clean iPhone display name:
  *   - Church Member  -> "Andrew - B"
  *   - Invited Guest  -> "Andrew - I"
@@ -118,6 +149,7 @@ export function filterAdminRecordsForVcard(
   const role = filters.role ?? 'all';
   const attendance = filters.attendance ?? 'all';
   const zone = (filters.zone ?? 'ALL').trim();
+  const assignee = (filters.assignee ?? 'ALL').trim();
   const q = (filters.q ?? '').trim().toLowerCase();
 
   return records.filter((r) => {
@@ -137,6 +169,13 @@ export function filterAdminRecordsForVcard(
     if (attendance === 'rsvp_unconfirmed' && r.rsvpStatus === 'confirmed') return false;
 
     if (zone && zone !== 'ALL' && r.churchZone !== zone) return false;
+    if (assignee && assignee !== 'ALL') {
+      if (assignee === 'UNASSIGNED') {
+        if (r.assignedToMemberId) return false;
+      } else if (String(r.assignedToMemberId ?? '') !== assignee) {
+        return false;
+      }
+    }
 
     if (q) {
       const haystack = [
@@ -273,28 +312,25 @@ export function buildAdminVcardExport(
       noteParts.push(`Source: ${r.churchZone}`);
     }
 
-    const categories = [
-      isSg ? 'CCC SG Christmas 2026' : 'CCCJB Christmas 2026',
-      item.tag === 'B' ? 'Church Member' : item.tag === 'I' ? 'Invited Guest' : 'Direct Guest',
-    ]
-      .map(escapeVcardValue)
-      .join(',');
+    const uidKey = `xmas2026-${item.phone.replace(/\D/g, '')}@thisiscccbilingual.com`;
 
-    // Put displayName in Given Name slot (N:;DisplayName;;;) + FN so iPhone always displays
-    // "Andrew - G" verbatim without reversing First/Last name order.
-    cards.push(
-      [
-        'BEGIN:VCARD',
-        'VERSION:3.0',
-        `N:;${escapedFn};;;`,
-        `FN:${escapedFn}`,
-        `ORG:${escapeVcardValue(org)}`,
-        `TEL;TYPE=CELL,VOICE:${item.phone}`,
-        `NOTE:${escapeVcardValue(noteParts.join(' | '))}`,
-        `CATEGORIES:${categories}`,
-        'END:VCARD',
-      ].join('\r\n')
-    );
+    // Native Apple iOS / iCloud vCard 3.0 format:
+    // - Display name placed in Given Name slot (N:;DisplayName;;;) + FN so iPhone never flips "- G"
+    // - Unique UID + PRODID + RFC 2426 75-octet folding so iOS Contacts / iCloud imports ALL cards cleanly
+    const lines = [
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      'PRODID:-//CCCJB Bilingual//Christmas 2026//EN',
+      `UID:${uidKey}`,
+      `N:;${escapedFn};;;`,
+      `FN:${escapedFn}`,
+      `ORG:${escapeVcardValue(org)};`,
+      `TEL;TYPE=CELL;TYPE=VOICE;TYPE=pref:${item.phone}`,
+      `NOTE:${escapeVcardValue(noteParts.join(' | '))}`,
+      'END:VCARD',
+    ].map(foldVcardLine);
+
+    cards.push(lines.join('\r\n'));
   }
 
   return {
