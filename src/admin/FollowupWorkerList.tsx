@@ -1,0 +1,468 @@
+import { useMemo, useState } from 'react';
+import {
+  MEMBER_SELF_NOTE,
+  MEMBER_SOUL_NOTE,
+  type AdminUnifiedRecord,
+  type GuestFollowupOutcome,
+} from '../types.ts';
+import type { FollowUpMessageStage } from '../invite/kingOfGloryInvite.ts';
+import {
+  CheckCircleIcon,
+  DownloadIcon,
+  WhatsAppIcon,
+} from '../components/Icons.tsx';
+
+interface FollowupWorkerListProps {
+  records: ReadonlyArray<AdminUnifiedRecord>;
+  loading: boolean;
+  followUpStage: FollowUpMessageStage;
+  onChangeFollowUpStage: (stage: FollowUpMessageStage) => void;
+  busyUid: string | null;
+  actionToast: string;
+  error: string;
+  myContactsCount: number;
+  vcfExportBusy: boolean;
+  onExportMyContacts: () => void;
+  onSendCardAndWhatsApp: (rec: AdminUnifiedRecord) => Promise<void>;
+  onBuildWaUrl: (rec: AdminUnifiedRecord) => string;
+  onTrackWaTextClick: (rec: AdminUnifiedRecord) => Promise<void>;
+  onUpdateOutcome: (rec: AdminUnifiedRecord, next: GuestFollowupOutcome) => Promise<void>;
+  onSaveNote: (rec: AdminUnifiedRecord, noteText: string) => Promise<void>;
+  onSaveTransport: (
+    rec: AdminUnifiedRecord,
+    needsTransport: boolean,
+    pickupArea: string
+  ) => Promise<void>;
+}
+
+type WorkerFilter = 'all' | 'to_contact' | 'coming' | 'transport';
+
+function cleanUserNote(raw: string): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed || trimmed === MEMBER_SELF_NOTE || trimmed === MEMBER_SOUL_NOTE) return '';
+  return trimmed;
+}
+
+export function FollowupWorkerList({
+  records,
+  loading,
+  followUpStage,
+  onChangeFollowUpStage,
+  busyUid,
+  actionToast,
+  error,
+  myContactsCount,
+  vcfExportBusy,
+  onExportMyContacts,
+  onSendCardAndWhatsApp,
+  onBuildWaUrl,
+  onTrackWaTextClick,
+  onUpdateOutcome,
+  onSaveNote,
+  onSaveTransport,
+}: FollowupWorkerListProps) {
+  const [filter, setFilter] = useState<WorkerFilter>('all');
+  const [search, setSearch] = useState('');
+  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
+  const [transportOpenUid, setTransportOpenUid] = useState<string | null>(null);
+  const [pickupDraft, setPickupDraft] = useState('');
+
+  const counts = useMemo(() => {
+    let toContact = 0;
+    let coming = 0;
+    let transport = 0;
+    for (const r of records) {
+      const contacted = (r.cardWaClicks ?? 0) > 0 || (r.waTextClicks ?? 0) > 0 || r.whatsappSent;
+      const isComing = r.followupOutcome === 'will_come' || r.rsvpStatus === 'confirmed';
+      if (!contacted && !isComing) toContact += 1;
+      if (isComing) coming += 1;
+      if (r.needsTransport) transport += 1;
+    }
+    return { all: records.length, toContact, coming, transport };
+  }, [records]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return records
+      .filter((r) => {
+        const contacted = (r.cardWaClicks ?? 0) > 0 || (r.waTextClicks ?? 0) > 0 || r.whatsappSent;
+        const isComing = r.followupOutcome === 'will_come' || r.rsvpStatus === 'confirmed';
+        if (filter === 'to_contact' && (contacted || isComing)) return false;
+        if (filter === 'coming' && !isComing) return false;
+        if (filter === 'transport' && !r.needsTransport) return false;
+        if (q) {
+          const hay = [r.soulName, r.soulPhone, r.pickupArea || '', r.notes || '']
+            .join(' ')
+            .toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        // Put uncontacted guests at the top so the worker flows cleanly top-to-bottom!
+        const aDone =
+          a.followupOutcome === 'will_come' || a.rsvpStatus === 'confirmed'
+            ? 2
+            : (a.cardWaClicks ?? 0) > 0 || (a.waTextClicks ?? 0) > 0 || a.whatsappSent
+              ? 1
+              : 0;
+        const bDone =
+          b.followupOutcome === 'will_come' || b.rsvpStatus === 'confirmed'
+            ? 2
+            : (b.cardWaClicks ?? 0) > 0 || (b.waTextClicks ?? 0) > 0 || b.whatsappSent
+              ? 1
+              : 0;
+        if (aDone !== bDone) return aDone - bDone;
+        return b.createdAt.localeCompare(a.createdAt);
+      });
+  }, [records, filter, search]);
+
+  return (
+    <section className="fu-mobile-wrap" aria-label="My assigned follow-up guests">
+      {/* Compact Sticky-Friendly Controls Card */}
+      <div className="card-panel fu-controls-card">
+        <div className="fu-controls-top">
+          <div className="fu-filter-pills" role="group" aria-label="Filter my guests">
+            <button
+              type="button"
+              className={`fu-pill${filter === 'all' ? ' is-active' : ''}`}
+              onClick={() => setFilter('all')}
+            >
+              All <b>{counts.all}</b>
+            </button>
+            <button
+              type="button"
+              className={`fu-pill${filter === 'to_contact' ? ' is-active' : ''}`}
+              onClick={() => setFilter('to_contact')}
+            >
+              ⏳ To Contact <b>{counts.toContact}</b>
+            </button>
+            <button
+              type="button"
+              className={`fu-pill fu-pill--green${filter === 'coming' ? ' is-active' : ''}`}
+              onClick={() => setFilter('coming')}
+            >
+              ✅ Coming <b>{counts.coming}</b>
+            </button>
+            {counts.transport > 0 && (
+              <button
+                type="button"
+                className={`fu-pill fu-pill--amber${filter === 'transport' ? ' is-active' : ''}`}
+                onClick={() => setFilter('transport')}
+              >
+                🚐 Transport <b>{counts.transport}</b>
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            className="fu-vcf-btn"
+            disabled={vcfExportBusy || myContactsCount === 0}
+            onClick={onExportMyContacts}
+          >
+            <DownloadIcon size={14} />
+            <span>
+              {vcfExportBusy ? 'Exporting…' : `My Contacts .vcf (${myContactsCount})`}
+            </span>
+          </button>
+        </div>
+
+        <input
+          type="search"
+          className="form-input fu-search-input"
+          placeholder="Search assigned guest by name or phone…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+
+        {/* Compact 1-Row Message Template Picker */}
+        <div className="fu-stage-row" role="group" aria-label="WhatsApp message template">
+          <span className="fu-stage-label">Message:</span>
+          <button
+            type="button"
+            className={`fu-stage-chip${followUpStage === 'invite' ? ' is-active' : ''}`}
+            onClick={() => onChangeFollowUpStage('invite')}
+          >
+            🎟️ Invite
+          </button>
+          <button
+            type="button"
+            className={`fu-stage-chip${followUpStage === 'confirm' ? ' is-active' : ''}`}
+            onClick={() => onChangeFollowUpStage('confirm')}
+          >
+            ✅ Confirm
+          </button>
+          <button
+            type="button"
+            className={`fu-stage-chip${followUpStage === 'event_day' ? ' is-active' : ''}`}
+            onClick={() => onChangeFollowUpStage('event_day')}
+          >
+            🎄 Event Day
+          </button>
+          <button
+            type="button"
+            className={`fu-stage-chip${followUpStage === 'transport' ? ' is-active' : ''}`}
+            onClick={() => onChangeFollowUpStage('transport')}
+          >
+            🚐 Transport
+          </button>
+        </div>
+
+        {actionToast && (
+          <div className="admin-save-feedback" role="status" aria-live="polite">
+            {actionToast}
+          </div>
+        )}
+        {error && (
+          <div className="alert-error" role="alert">
+            {error}
+          </div>
+        )}
+      </div>
+
+      {/* Clean Mobile Guest Cards */}
+      {loading ? (
+        <div className="card-panel admin-empty-state" role="status">
+          Loading your assigned guests…
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="card-panel admin-empty-state" role="status">
+          <strong>
+            {records.length === 0
+              ? 'No guests assigned to you yet.'
+              : 'No guests match this filter.'}
+          </strong>
+          <span>
+            {records.length === 0
+              ? 'Once Admin assigns guests to you, they will appear right here.'
+              : 'Tap "All" above to see your full assigned list.'}
+          </span>
+        </div>
+      ) : (
+        <div className="fu-card-list">
+          {filtered.map((rec) => {
+            const isBusy = busyUid === rec.uid;
+            const isWillCome =
+              rec.followupOutcome === 'will_come' || rec.rsvpStatus === 'confirmed';
+            const isDeclined =
+              rec.followupOutcome === 'declined' || rec.rsvpStatus === 'declined';
+            const isContacted =
+              (rec.cardWaClicks ?? 0) > 0 || (rec.waTextClicks ?? 0) > 0 || rec.whatsappSent;
+            const savedNote = cleanUserNote(rec.notes);
+            const noteVal = noteDrafts[rec.uid] !== undefined ? noteDrafts[rec.uid] : savedNote;
+            const noteDirty = noteVal.trim() !== savedNote;
+            const cleanTel = (rec.soulNormalizedPhone || rec.soulPhone || '').replace(/\D/g, '');
+            const isTransportEditing = transportOpenUid === rec.uid;
+            const cardTone = isWillCome
+              ? 'coming'
+              : isDeclined
+                ? 'declined'
+                : isContacted
+                  ? 'contacted'
+                  : 'pending';
+
+            return (
+              <article key={rec.uid} className={`fu-card fu-card--${cardTone}`}>
+                {/* Card Header: Name + Seats + 1-Tap Call */}
+                <div className="fu-card__head">
+                  <div className="fu-card__title-block">
+                    <strong className="fu-card__name">{rec.soulName}</strong>
+                    <div className="fu-card__sub">
+                      {cleanTel ? (
+                        <a href={`tel:+${cleanTel}`} className="fu-phone-link">
+                          📞 {rec.soulPhone}
+                        </a>
+                      ) : (
+                        <span>📱 {rec.soulPhone || 'No phone'}</span>
+                      )}
+                      {rec.personType === 'invited_guest' && rec.memberName && (
+                        <span>· Invited by {rec.memberName}</span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="fu-card__badges">
+                    <span className="fu-seats-pill">
+                      {rec.memberCount} {rec.memberCount === 1 ? 'seat' : 'seats'}
+                    </span>
+                    {isContacted && <span className="fu-sent-pill">Sent ✓</span>}
+                  </div>
+                </div>
+
+                {/* Transport Summary Chip (only if needed) */}
+                {rec.needsTransport && (
+                  <div className="fu-transport-chip">
+                    🚐 Transport Needed
+                    {rec.pickupArea ? ` · ${rec.pickupArea}` : ''}
+                    {rec.transportPickupTime ? ` · ⏰ ${rec.transportPickupTime}` : ''}
+                    {rec.transportDriver ? ` · 🚗 ${rec.transportDriver}` : ''}
+                  </div>
+                )}
+
+                {/* Row 1: Two Big Thumb-Friendly Primary Buttons */}
+                <div className="fu-primary-actions">
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    className="fu-action-btn fu-action-btn--cardwa"
+                    onClick={() => void onSendCardAndWhatsApp(rec)}
+                  >
+                    <span>🎟️ Card + WA</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    aria-pressed={isWillCome}
+                    className={`fu-action-btn ${
+                      isWillCome ? 'fu-action-btn--coming-yes' : 'fu-action-btn--coming-no'
+                    }`}
+                    onClick={() =>
+                      void onUpdateOutcome(rec, isWillCome ? 'sent_no_reply' : 'will_come')
+                    }
+                  >
+                    <CheckCircleIcon size={17} />
+                    <span>{isWillCome ? 'Will Be Coming ✓' : 'Mark Will Come'}</span>
+                  </button>
+                </div>
+
+                {/* Row 2: Secondary Quick Actions (WA Text + Outcome + Transport) */}
+                <div className="fu-secondary-actions">
+                  <a
+                    href={onBuildWaUrl(rec)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="fu-mini-btn fu-mini-btn--wa"
+                    onClick={() => void onTrackWaTextClick(rec)}
+                  >
+                    <WhatsAppIcon size={14} />
+                    <span>WA Text</span>
+                  </a>
+
+                  <select
+                    aria-label={`Follow-up outcome for ${rec.soulName}`}
+                    className="fu-outcome-select"
+                    disabled={isBusy}
+                    value={rec.followupOutcome || (isWillCome ? 'will_come' : 'pending')}
+                    onChange={(e) =>
+                      void onUpdateOutcome(rec, e.target.value as GuestFollowupOutcome)
+                    }
+                  >
+                    <option value="pending">⏳ Pending</option>
+                    <option value="sent_no_reply">📲 No Reply Yet</option>
+                    <option value="will_come">✅ Will Be Coming</option>
+                    <option value="needs_transport">🚐 Needs Transport</option>
+                    <option value="declined">❌ Can’t Make It</option>
+                  </select>
+
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    className={`fu-mini-btn${rec.needsTransport ? ' fu-mini-btn--transport-on' : ''}`}
+                    onClick={() => {
+                      if (isTransportEditing) {
+                        setTransportOpenUid(null);
+                      } else {
+                        setTransportOpenUid(rec.uid);
+                        setPickupDraft(rec.pickupArea || rec.address || '');
+                      }
+                    }}
+                  >
+                    🚐 {rec.needsTransport ? 'Pickup' : '+ Ride'}
+                  </button>
+                </div>
+
+                {/* Expandable Transport Pickup Editor */}
+                {isTransportEditing && (
+                  <div className="fu-transport-box">
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="Pickup area (e.g. Tampoi, Skudai) — auto-notifies Roshan"
+                      value={pickupDraft}
+                      onChange={(e) => setPickupDraft(e.target.value)}
+                    />
+                    <div className="fu-transport-box__btns">
+                      <button
+                        type="button"
+                        className="btn btn--primary btn--sm"
+                        disabled={isBusy}
+                        onClick={async () => {
+                          await onSaveTransport(rec, true, pickupDraft);
+                          setTransportOpenUid(null);
+                        }}
+                      >
+                        Save Transport
+                      </button>
+                      {rec.needsTransport && (
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--sm"
+                          disabled={isBusy}
+                          onClick={async () => {
+                            await onSaveTransport(rec, false, '');
+                            setTransportOpenUid(null);
+                          }}
+                        >
+                          Remove
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn--ghost btn--sm"
+                        onClick={() => setTransportOpenUid(null)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Row 3: Always-Ready Inline Note Bar */}
+                <div className="fu-note-row">
+                  <input
+                    type="text"
+                    className="form-input fu-note-input"
+                    aria-label={`Follow-up note for ${rec.soulName}`}
+                    placeholder="Add note (e.g. coming with family, call at 5pm)…"
+                    value={noteVal}
+                    onChange={(e) =>
+                      setNoteDrafts((prev) => ({ ...prev, [rec.uid]: e.target.value }))
+                    }
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && noteDirty && !isBusy) {
+                        e.preventDefault();
+                        void onSaveNote(rec, noteVal).then(() => {
+                          setNoteDrafts((prev) => {
+                            const copy = { ...prev };
+                            delete copy[rec.uid];
+                            return copy;
+                          });
+                        });
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={isBusy || !noteDirty}
+                    className={`fu-note-save${noteDirty ? ' is-dirty' : ''}`}
+                    onClick={async () => {
+                      await onSaveNote(rec, noteVal);
+                      setNoteDrafts((prev) => {
+                        const copy = { ...prev };
+                        delete copy[rec.uid];
+                        return copy;
+                      });
+                    }}
+                  >
+                    Save
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}

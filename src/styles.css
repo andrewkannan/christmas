@@ -21501,3 +21501,380 @@ body:has(.evang-page) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---- Clean Mobile-First Follow-Up Worker Workspace (Roshan, Paulina, Jesse) ---- */
+.adm-fu-hero-summary-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.35rem;
+}
+
+.adm-fu-hero-summary-pills span {
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(253, 230, 138, 0.3);
+  color: #fffbeb;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.adm-fu-hero-summary-pills span.is-green {
+  background: rgba(16, 185, 129, 0.24);
+  border-color: rgba(110, 231, 183, 0.55);
+}
+
+.adm-fu-hero-summary-pills span.is-amber {
+  background: rgba(245, 158, 11, 0.24);
+  border-color: rgba(252, 211, 77, 0.55);
+}
+
+.fu-mobile-wrap {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.fu-controls-card {
+  padding: 0.85rem 0.9rem;
+  display: grid;
+  gap: 0.6rem;
+  background: #fffdf9;
+  border: 1.5px solid rgba(180, 128, 36, 0.28);
+}
+
+.fu-controls-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.fu-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.fu-pill {
+  padding: 0.35rem 0.72rem;
+  border-radius: 999px;
+  border: 1px solid #d6ccbc;
+  background: #ffffff;
+  color: #292524;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fu-pill b {
+  margin-left: 0.2rem;
+  font-weight: 800;
+}
+
+.fu-pill.is-active {
+  background: #8b0e15;
+  border-color: #8b0e15;
+  color: #ffffff;
+}
+
+.fu-pill--green.is-active {
+  background: #065f46;
+  border-color: #065f46;
+}
+
+.fu-pill--amber.is-active {
+  background: #b45309;
+  border-color: #b45309;
+}
+
+.fu-vcf-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.38rem 0.78rem;
+  border-radius: 999px;
+  border: 1px solid #047857;
+  background: #065f46;
+  color: #ffffff;
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.fu-vcf-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.fu-search-input {
+  inline-size: 100%;
+  font-size: 0.9rem;
+}
+
+.fu-stage-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.32rem;
+}
+
+.fu-stage-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #57534e;
+  margin-right: 0.1rem;
+}
+
+.fu-stage-chip {
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fu-stage-chip.is-active {
+  background: #065f46;
+  border-color: #065f46;
+  color: #ffffff;
+}
+
+.fu-card-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 0.7rem;
+}
+
+.fu-card {
+  padding: 0.9rem 0.95rem;
+  border-radius: 1.05rem;
+  background: #ffffff;
+  border: 1.5px solid #e2d6c4;
+  border-left: 5px solid #f59e0b;
+  box-shadow: 0 5px 14px rgba(35, 18, 10, 0.06);
+  display: grid;
+  gap: 0.65rem;
+}
+
+.fu-card--contacted {
+  border-left-color: #2563eb;
+}
+
+.fu-card--coming {
+  border-left-color: #059669;
+  background: #f7fef9;
+}
+
+.fu-card--declined {
+  border-left-color: #94a3b8;
+  opacity: 0.84;
+}
+
+.fu-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.55rem;
+}
+
+.fu-card__title-block {
+  min-inline-size: 0;
+  display: grid;
+  gap: 0.16rem;
+}
+
+.fu-card__name {
+  font-size: 1.04rem;
+  font-weight: 800;
+  color: #181412;
+  line-height: 1.22;
+}
+
+.fu-card__sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  color: #57534e;
+}
+
+.fu-phone-link {
+  color: #065f46;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.fu-card__badges {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.22rem;
+  flex-shrink: 0;
+}
+
+.fu-seats-pill {
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+.fu-sent-pill {
+  padding: 0.14rem 0.48rem;
+  border-radius: 999px;
+  background: #dbeafe;
+  color: #1e40af;
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.fu-transport-chip {
+  padding: 0.38rem 0.65rem;
+  border-radius: 0.65rem;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.fu-primary-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.48rem;
+}
+
+.fu-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-block-size: 44px;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.8rem;
+  border: 1.5px solid transparent;
+  font-size: 0.84rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.fu-action-btn--cardwa {
+  background: linear-gradient(135deg, #8b1015 0%, #b91c1c 100%);
+  color: #fef3c7;
+  border-color: #d97706;
+}
+
+.fu-action-btn--coming-yes {
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  color: #ffffff;
+  border-color: #047857;
+}
+
+.fu-action-btn--coming-no {
+  background: #ecfdf5;
+  color: #065f46;
+  border-color: #34d399;
+}
+
+.fu-secondary-actions {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.fu-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28rem;
+  min-block-size: 36px;
+  padding: 0.35rem 0.65rem;
+  border-radius: 0.65rem;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #1e293b;
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.fu-mini-btn--wa {
+  background: #dcfce7;
+  border-color: #4ade80;
+  color: #166534;
+}
+
+.fu-mini-btn--transport-on {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+.fu-outcome-select {
+  min-block-size: 36px;
+  padding: 0.3rem 0.5rem;
+  border-radius: 0.65rem;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 0.76rem;
+  font-weight: 700;
+  inline-size: 100%;
+}
+
+.fu-transport-box {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.6rem;
+  border-radius: 0.75rem;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+}
+
+.fu-transport-box__btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.38rem;
+}
+
+.fu-note-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.fu-note-input {
+  min-block-size: 38px;
+  padding: 0.42rem 0.68rem;
+  font-size: 0.82rem;
+}
+
+.fu-note-save {
+  min-block-size: 38px;
+  padding: 0.4rem 0.8rem;
+  border-radius: 0.65rem;
+  border: 1px solid #cbd5e1;
+  background: #f1f5f9;
+  color: #64748b;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.fu-note-save.is-dirty {
+  background: #065f46;
+  border-color: #065f46;
+  color: #ffffff;
+}

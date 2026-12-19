@@ -37,6 +37,7 @@ import { ChristmasCrownArt } from '../crown/ChristmasCrownArt.tsx';
 import { AdminEvangelismPanel } from './AdminEvangelismPanel.tsx';
 import { AdminHomeChurchPanel } from './AdminHomeChurchPanel.tsx';
 import { AdminTransportBoard } from './AdminTransportBoard.tsx';
+import { FollowupWorkerList } from './FollowupWorkerList.tsx';
 import {
   buildBilingualFollowUpMessage,
   buildChurchMemberReminderMessage,
@@ -571,11 +572,11 @@ export function AdminConsolePage({
     }
   };
 
-  const handleSaveNote = async (rec: AdminUnifiedRecord) => {
+  const handleSaveNoteText = async (rec: AdminUnifiedRecord, nextText: string) => {
     setBusyUid(rec.uid);
     setError('');
     try {
-      await patchFollowupRecord(rec.source, rec.recordId, { notes: noteDraft });
+      await patchFollowupRecord(rec.source, rec.recordId, { notes: nextText });
       setEditingNoteUid(null);
       await loadOverview();
       setActionToast(`📝 Saved follow-up note for ${rec.soulName}.`);
@@ -584,6 +585,10 @@ export function AdminConsolePage({
     } finally {
       setBusyUid(null);
     }
+  };
+
+  const handleSaveNote = async (rec: AdminUnifiedRecord) => {
+    await handleSaveNoteText(rec, noteDraft);
   };
 
   const handleUpdateOutcome = async (
@@ -2282,39 +2287,29 @@ export function AdminConsolePage({
 
             return (
               <div className="adm-fu-hero-wrap">
-                <div className="adm-fu-worker-kpis" aria-label="Your follow-up progress">
-                  <div className="adm-fu-kpi">
-                    <span>Assigned to Me</span>
-                    <strong>{myTotal}</strong>
-                    <small>{myTotalSeats} seats total</small>
-                  </div>
-                  <div className="adm-fu-kpi adm-fu-kpi--amber">
-                    <span>Card + WA Contacted</span>
-                    <strong>{myContacted}</strong>
-                    <small>of {myTotal} assigned ({contactedPct}%)</small>
-                  </div>
-                  <div className="adm-fu-kpi adm-fu-kpi--green">
-                    <span>Will Be Coming ✓</span>
-                    <strong>{myComingList.length}</strong>
-                    <small>{myComingSeats} seats confirmed</small>
-                  </div>
-                  <div className="adm-fu-kpi">
-                    <span>Needs Transport</span>
-                    <strong>{myTransportList.length}</strong>
-                    <small>
-                      {isTransportCoordinator
-                        ? `${myTransportArranged} arranged`
-                        : 'tap 🚐 Transport if needed'}
-                    </small>
-                  </div>
+                <div className="adm-fu-hero-summary-pills" aria-label="Your follow-up counts">
+                  <span>
+                    👥 <b>{myTotal}</b> Assigned ({myTotalSeats} seats)
+                  </span>
+                  <span>
+                    📲 <b>{myContacted}</b> Sent
+                  </span>
+                  <span className="is-green">
+                    ✅ <b>{myComingList.length}</b> Coming ({myComingSeats} seats)
+                  </span>
+                  {myTransportList.length > 0 && (
+                    <span className="is-amber">
+                      🚐 <b>{myTransportList.length}</b> Transport
+                    </span>
+                  )}
                 </div>
 
                 <div className="adm-fu-hero-bars" aria-label="Follow-up completion progress bars">
                   <div className="adm-fu-hero-bar-item">
                     <div className="adm-fu-hero-bar-head">
-                      <span>📲 Follow-Up Contacted</span>
+                      <span>📲 Contacted</span>
                       <strong>
-                        {myContacted} / {myTotal} ({contactedPct}%)
+                        {myContacted}/{myTotal} ({contactedPct}%)
                       </strong>
                     </div>
                     <div className="adm-fu-hero-bar-track">
@@ -2327,9 +2322,9 @@ export function AdminConsolePage({
 
                   <div className="adm-fu-hero-bar-item">
                     <div className="adm-fu-hero-bar-head">
-                      <span>✅ Confirmed Will Be Coming</span>
+                      <span>✅ Will Be Coming</span>
                       <strong>
-                        {myComingList.length} / {myTotal} ({comingPct}%) · {myComingSeats} seats
+                        {myComingList.length}/{myTotal} ({comingPct}%)
                       </strong>
                     </div>
                     <div className="adm-fu-hero-bar-track">
@@ -2343,9 +2338,9 @@ export function AdminConsolePage({
                   {isTransportCoordinator && (
                     <div className="adm-fu-hero-bar-item">
                       <div className="adm-fu-hero-bar-head">
-                        <span>🚐 Transport Pickups Arranged</span>
+                        <span>🚐 Transport Arranged</span>
                         <strong>
-                          {myTransportArranged} / {myTransportList.length} ({transportPct}%)
+                          {myTransportArranged}/{myTransportList.length} ({transportPct}%)
                         </strong>
                       </div>
                       <div className="adm-fu-hero-bar-track">
@@ -2905,8 +2900,33 @@ export function AdminConsolePage({
         </section>
       )}
 
-      {/* TAB: Registrations — Follow-Up Team Monitor + Filter Deck + Split Campus Panels */}
-      {effectiveTab === 'registrations' && (
+      {/* TAB: Registrations — Clean Mobile Workspace for Follow-Up Team, Full Console for Admin/SG Admin */}
+      {effectiveTab === 'registrations' && isFollowupUser && (
+        <FollowupWorkerList
+          records={data?.records ?? []}
+          loading={loading}
+          followUpStage={followUpStage}
+          onChangeFollowUpStage={setFollowUpStage}
+          busyUid={busyUid}
+          actionToast={actionToast}
+          error={error}
+          myContactsCount={vcfExportMeta.allCount}
+          vcfExportBusy={vcfExportBusy}
+          onExportMyContacts={() =>
+            void handleVcfExport(vcfExportMeta.allUrl, 'my-assigned-contacts.vcf')
+          }
+          onSendCardAndWhatsApp={handleSendCardAndWhatsApp}
+          onBuildWaUrl={(rec) => buildGuestFollowUpWhatsapp(rec).waUrl}
+          onTrackWaTextClick={(rec) =>
+            handleTrackWhatsappClick(rec, 'wa_text_click', followUpStage)
+          }
+          onUpdateOutcome={handleUpdateOutcome}
+          onSaveNote={handleSaveNoteText}
+          onSaveTransport={handleSaveTransport}
+        />
+      )}
+
+      {effectiveTab === 'registrations' && !isFollowupUser && (
       <div className="adm-reg-workspace">
         {/* Admin-Only Follow-Up Team Monitor & Auto-Split Deck */}
         {isAdminUser && data?.followupMonitor && (
