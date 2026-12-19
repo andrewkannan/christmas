@@ -1,57 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import QRCode from 'qrcode';
-import type { CrownStatusResponse, TvBoardData } from '../types.ts';
-import { fetchCrownStatus, fetchEvangelismSlots } from '../lib/api.ts';
-import { isSoundMuted, playArcadeTone } from '../lib/sound.ts';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
-const RESERVE_PUBLIC_URL = 'https://christmas.thisiscccbilingual.com/reserve';
 const EVENT_TARGET_ISO = '2026-12-24T19:30:00+08:00';
-const SLIDE_ROTATE_MS = 11000;
-const PROMPT_ROTATE_MS = 6500;
-const FAMILY_PAGE_SIZE = 24;
-
-const BILINGUAL_PROMPTS: ReadonlyArray<{ en: string; ta: string }> = [
-  {
-    en: 'Who’s sitting beside you this Thursday? One warm invite can brighten someone’s Christmas forever.',
-    ta: 'இந்த வியாழன் உங்கள் அருகில் யார் அமரப்போகிறார்கள்? உங்கள் அன்பான அழைப்பு ஒருவரின் கிறிஸ்துமஸை மாற்றும்!',
-  },
-  {
-    en: 'Have you messaged your invited guest today? Check in with them & come celebrate together at 7:15 PM!',
-    ta: 'நீங்கள் அழைத்த விருந்தினருக்கு இன்று செய்தி அனுப்பினீர்களா? ஒன்றாக வந்து கொண்டாடுவோம்!',
-  },
-  {
-    en: 'One friend. One neighbour. One colleague. Every seat you reserve is a warm welcome into God’s love.',
-    ta: 'ஒரு நண்பர். ஒரு அண்டை வீட்டார். ஒரு சக ஊழியர். இயேசுவின் அன்பை அனைவருக்கும் பகிர்வோம்!',
-  },
-  {
-    en: 'Christmas joy multiplies when shared — scan the QR and add one more loved one in 10 seconds!',
-    ta: 'கிறிஸ்துமஸ் மகிழ்ச்சி பகிரும்போது பெருகும் — QR ஸ்கேன் செய்து 10 வினாடிகளில் விருந்தினரைச் சேர்க்கவும்!',
-  },
-];
-
-const PM_SNOW = [
-  { left: 4, size: 11, dur: 17, delay: -2 },
-  { left: 14, size: 8, dur: 21, delay: -9 },
-  { left: 26, size: 12, dur: 16, delay: -5 },
-  { left: 41, size: 9, dur: 20, delay: -12 },
-  { left: 55, size: 12, dur: 18, delay: -4 },
-  { left: 69, size: 8, dur: 22, delay: -10 },
-  { left: 82, size: 13, dur: 17, delay: -6 },
-  { left: 94, size: 9, dur: 19, delay: -8 },
-] as const;
-
-const PM_FAIRY = [
-  { left: 4, drop: 22, delay: 0.2 },
-  { left: 13, drop: 34, delay: 1.0 },
-  { left: 23, drop: 20, delay: 0.5 },
-  { left: 34, drop: 38, delay: 1.5 },
-  { left: 45, drop: 26, delay: 0.3 },
-  { left: 56, drop: 36, delay: 1.3 },
-  { left: 67, drop: 22, delay: 0.8 },
-  { left: 78, drop: 34, delay: 1.8 },
-  { left: 89, drop: 24, delay: 0.6 },
-  { left: 96, drop: 30, delay: 1.1 },
-] as const;
+const SLIDE_DURATION_MS = 10000;
 
 interface CountdownParts {
   days: number;
@@ -75,165 +25,138 @@ function computeCountdown(nowMs: number): CountdownParts {
   return { days, hours, minutes, seconds, started: false };
 }
 
-type UnifiedFamilyPill = {
-  key: string;
-  name: string;
-  familySeats: number;
-  invitedGuestSeats: number;
-  hasGuests: boolean;
-};
+type SlideTheme = 'crimson' | 'gold' | 'prayer' | 'emerald' | 'mission' | 'finale';
+
+interface SlideMeta {
+  id: string;
+  label: string;
+  theme: SlideTheme;
+}
+
+const SLIDES: ReadonlyArray<SlideMeta> = [
+  { id: 'countdown', label: 'Countdown', theme: 'crimson' },
+  { id: 'invite', label: 'Invite One More', theme: 'gold' },
+  { id: 'pray', label: 'Pray Together', theme: 'prayer' },
+  { id: 'experience', label: 'Highlights', theme: 'emerald' },
+  { id: 'mission', label: 'This Week', theme: 'mission' },
+  { id: 'finale', label: 'Bring Them Home', theme: 'finale' },
+];
+
+const PM_SNOW = [
+  { left: 5, size: 12, dur: 18, delay: -2 },
+  { left: 16, size: 9, dur: 22, delay: -9 },
+  { left: 28, size: 13, dur: 17, delay: -5 },
+  { left: 42, size: 10, dur: 21, delay: -12 },
+  { left: 56, size: 12, dur: 19, delay: -4 },
+  { left: 70, size: 9, dur: 23, delay: -10 },
+  { left: 83, size: 13, dur: 17, delay: -6 },
+  { left: 94, size: 10, dur: 20, delay: -8 },
+] as const;
+
+const PM_STARS = [
+  { left: 8, top: 18, size: 18, delay: 0.2 },
+  { left: 22, top: 76, size: 13, delay: 1.1 },
+  { left: 37, top: 24, size: 11, delay: 0.7 },
+  { left: 64, top: 19, size: 15, delay: 1.6 },
+  { left: 79, top: 78, size: 14, delay: 0.5 },
+  { left: 91, top: 28, size: 17, delay: 1.3 },
+] as const;
 
 export function PresentMemberPage() {
-  const [status, setStatus] = useState<CrownStatusResponse | null>(null);
-  const [outreachGuests, setOutreachGuests] = useState<number>(0);
-  const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
-  const [activeSlide, setActiveSlide] = useState<0 | 1>(0);
-  const [promptIdx, setPromptIdx] = useState<number>(0);
-  const [familyPage, setFamilyPage] = useState<number>(0);
+  const [slideIdx, setSlideIdx] = useState<number>(0);
   const [paused, setPaused] = useState<boolean>(false);
-  const [celebrationMsg, setCelebrationMsg] = useState<string>('');
-
-  const prevTotalRef = useRef<number | null>(null);
-
-  const loadData = useCallback(async () => {
-    try {
-      const [crownRes, evangRes] = await Promise.all([
-        fetchCrownStatus(),
-        fetchEvangelismSlots().catch(() => null),
-      ]);
-      setStatus(crownRes);
-      if (evangRes?.slots) {
-        const totalOutreach = evangRes.slots.reduce(
-          (sum, s) => sum + (s.guestSeatsCount || 0),
-          0
-        );
-        setOutreachGuests(totalOutreach);
-      }
-
-      const nextSeats = crownRes.tvBoard?.totalSeatsReserved ?? crownRes.totalProgressSouls ?? 0;
-      if (prevTotalRef.current !== null && nextSeats > prevTotalRef.current) {
-        const diff = nextSeats - prevTotalRef.current;
-        setCelebrationMsg(
-          diff === 1
-            ? '🎉 Praise God! Another seat was just added for Christmas Celebration!'
-            : `🎉 Praise God! +${diff} new seats were just added for Christmas Celebration!`
-        );
-        if (!isSoundMuted()) {
-          playArcadeTone('fanfare');
-        }
-        window.setTimeout(() => setCelebrationMsg(''), 6000);
-      }
-      prevTotalRef.current = nextSeats;
-    } catch {
-      // Keep last known live numbers on brief network hiccup
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadData();
-    const poll = window.setInterval(() => void loadData(), 10000);
-    return () => window.clearInterval(poll);
-  }, [loadData]);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
 
   useEffect(() => {
     const tick = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(tick);
   }, []);
 
+  const goNext = useCallback(() => {
+    setSlideIdx((i) => (i + 1) % SLIDES.length);
+  }, []);
+
+  const goPrev = useCallback(() => {
+    setSlideIdx((i) => (i - 1 + SLIDES.length) % SLIDES.length);
+  }, []);
+
+  const toggleFullscreen = useCallback(() => {
+    if (typeof document === 'undefined') return;
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  }, []);
+
   useEffect(() => {
-    QRCode.toDataURL(RESERVE_PUBLIC_URL, {
-      width: 440,
-      margin: 2,
-      errorCorrectionLevel: 'H',
-      color: { dark: '#4a070a', light: '#ffffff' },
-    })
-      .then(setQrDataUrl)
-      .catch(() => {});
+    if (typeof document === 'undefined') return;
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
 
   useEffect(() => {
     if (paused) return;
-    const t = window.setInterval(() => {
-      setActiveSlide((s) => (s === 0 ? 1 : 0));
-    }, SLIDE_ROTATE_MS);
-    return () => window.clearInterval(t);
-  }, [paused]);
+    const timer = window.setInterval(() => {
+      setSlideIdx((i) => (i + 1) % SLIDES.length);
+    }, SLIDE_DURATION_MS);
+    return () => window.clearInterval(timer);
+  }, [paused, slideIdx]);
 
   useEffect(() => {
-    const t = window.setInterval(() => {
-      setPromptIdx((i) => (i + 1) % BILINGUAL_PROMPTS.length);
-    }, PROMPT_ROTATE_MS);
-    return () => window.clearInterval(t);
-  }, []);
-
-  const tvBoard: TvBoardData | undefined = status?.tvBoard;
-
-  const familyPills = useMemo<UnifiedFamilyPill[]>(() => {
-    if (!tvBoard) return [];
-    const gold: UnifiedFamilyPill[] = (tvBoard.goldMembers ?? []).map((m, idx) => ({
-      key: `g-${idx}-${m.key}`,
-      name: m.memberName,
-      familySeats: m.familySeats,
-      invitedGuestSeats: m.invitedGuestSeats,
-      hasGuests: m.invitedGuestSeats > 0,
-    }));
-    const red: UnifiedFamilyPill[] = (tvBoard.redMembers ?? []).map((m, idx) => ({
-      key: `r-${idx}-${m.key}`,
-      name: m.memberName,
-      familySeats: m.familySeats,
-      invitedGuestSeats: 0,
-      hasGuests: false,
-    }));
-    return [...gold, ...red];
-  }, [tvBoard]);
-
-  const totalFamilyPages = Math.max(1, Math.ceil(familyPills.length / FAMILY_PAGE_SIZE));
-
-  useEffect(() => {
-    if (activeSlide !== 1 || totalFamilyPages <= 1 || paused) return;
-    const t = window.setInterval(() => {
-      setFamilyPage((p) => (p + 1) % totalFamilyPages);
-    }, 5500);
-    return () => window.clearInterval(t);
-  }, [activeSlide, totalFamilyPages, paused]);
-
-  const visibleFamilies = useMemo(() => {
-    const safePage = familyPage % totalFamilyPages;
-    const start = safePage * FAMILY_PAGE_SIZE;
-    return familyPills.slice(start, start + FAMILY_PAGE_SIZE);
-  }, [familyPills, familyPage, totalFamilyPages]);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        goNext();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        goPrev();
+      } else if (e.key === ' ') {
+        e.preventDefault();
+        setPaused((p) => !p);
+      } else if (e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        toggleFullscreen();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [goNext, goPrev, toggleFullscreen]);
 
   const countdown = useMemo(() => computeCountdown(nowMs), [nowMs]);
-  const prompt = BILINGUAL_PROMPTS[promptIdx];
-
-  const totalSeats = tvBoard?.totalSeatsReserved ?? status?.totalProgressSouls ?? 0;
-  const familyInvitedGuests = tvBoard?.invitedGuestSeats ?? 0;
-  const outreachGuestsCount = Math.max(
-    outreachGuests,
-    (tvBoard?.directGuestSeats ?? 0) + (tvBoard?.arcadeGuestCount ?? 0)
-  );
-  const totalFamilies = tvBoard?.churchMemberCount ?? familyPills.length;
+  const currentSlide = SLIDES[slideIdx];
 
   return (
-    <div className="pm-screen">
-      {/* Ambient Christmas snowfall & champagne-gold fairy light canopy */}
-      <div className="pm-atmosphere" aria-hidden="true">
-        <div className="evang-fairy-canopy">
-          {PM_FAIRY.map((f, idx) => (
-            <span
-              key={idx}
-              className="evang-fairy-strand"
-              style={{ left: `${f.left}%`, height: `${f.drop}px` }}
-            >
-              <i style={{ animationDelay: `${f.delay}s` }} />
-            </span>
-          ))}
-        </div>
+    <div
+      className={`pms-screen pms-theme--${currentSlide.theme}`}
+      role="region"
+      aria-roledescription="carousel"
+      aria-label="Christmas Final Week Church Encouragement Slideshow"
+    >
+      {/* Ambient twinkling stars & gentle snowfall */}
+      <div className="pms-atmosphere" aria-hidden="true">
+        <div className="pms-halo pms-halo--left" />
+        <div className="pms-halo pms-halo--right" />
+        {PM_STARS.map((st, idx) => (
+          <span
+            key={`star-${idx}`}
+            className="pms-star"
+            style={{
+              left: `${st.left}%`,
+              top: `${st.top}%`,
+              fontSize: `${st.size}px`,
+              animationDelay: `${st.delay}s`,
+            }}
+          >
+            ✦
+          </span>
+        ))}
         {PM_SNOW.map((s, idx) => (
           <span
-            key={idx}
-            className="evang-snow"
+            key={`snow-${idx}`}
+            className="pms-snow"
             style={{
               left: `${s.left}%`,
               fontSize: `${s.size}px`,
@@ -241,230 +164,377 @@ export function PresentMemberPage() {
               animationDelay: `${s.delay}s`,
             }}
           >
-            {idx % 2 === 0 ? '✦' : '❄'}
+            {idx % 2 === 0 ? '❄' : '•'}
           </span>
         ))}
       </div>
 
-      {/* Live Fellowship Celebration Toast when a new guest is added */}
-      {celebrationMsg && (
-        <div className="pm-toast" role="status" aria-live="polite">
-          {celebrationMsg}
-        </div>
-      )}
-
-      <div className="pm-shell">
-        {/* Top TV Header Strip: Brand + Event Info + Sleek Countdown & Total Seats */}
-        <header className="pm-topbar">
-          <div className="pm-brand">
-            <span className="pm-logo-ring" aria-hidden="true">
-              <img src="/favicon.svg" alt="" width="44" height="44" />
+      <div className="pms-shell">
+        {/* Sleek Top Cinema Bar: Church Identity + Always-On Live Countdown */}
+        <header className="pms-topbar">
+          <div className="pms-brand">
+            <span className="pms-logo-ring" aria-hidden="true">
+              <img src="/favicon.svg" alt="" width="40" height="40" />
             </span>
             <div>
-              <span className="pm-eyebrow">CCCJB BILINGUAL · FELLOWSHIP REMINDER</span>
-              <h1 className="pm-title">
-                Jesus, the King of Glory ·{' '}
-                <span className="pm-title-sub">Thu, 24 Dec · 7:30 PM · Menara Zurich Lvl 8</span>
-              </h1>
+              <span className="pms-brand__eyebrow">CCCJB BILINGUAL · FINAL COUNTDOWN WEEK</span>
+              <span className="pms-brand__title">
+                Jesus, the King of Glory · Thu, 24 Dec · 7:30 PM · Menara Zurich Lvl 8
+              </span>
             </div>
           </div>
 
-          <div className="pm-hud">
-            <div className="pm-countdown" aria-label="Countdown to Christmas Celebration">
-              {countdown.started ? (
-                <strong className="pm-countdown__live">🎄 CELEBRATING TONIGHT!</strong>
-              ) : (
-                <>
-                  <div className="pm-cd-unit">
+          <div className="pms-mini-cd" aria-label="Countdown to Christmas Celebration">
+            {countdown.started ? (
+              <strong className="pms-mini-cd__live">🎄 CELEBRATING TONIGHT!</strong>
+            ) : (
+              <>
+                <span className="pms-mini-cd__tag">COUNTDOWN</span>
+                <div className="pms-mini-cd__grid">
+                  <div className="pms-mini-cd__unit">
                     <strong>{countdown.days}</strong>
                     <span>{countdown.days === 1 ? 'DAY' : 'DAYS'}</span>
                   </div>
-                  <span className="pm-cd-sep">:</span>
-                  <div className="pm-cd-unit">
+                  <i>:</i>
+                  <div className="pms-mini-cd__unit">
                     <strong>{String(countdown.hours).padStart(2, '0')}</strong>
                     <span>HRS</span>
                   </div>
-                  <span className="pm-cd-sep">:</span>
-                  <div className="pm-cd-unit">
+                  <i>:</i>
+                  <div className="pms-mini-cd__unit">
                     <strong>{String(countdown.minutes).padStart(2, '0')}</strong>
                     <span>MIN</span>
                   </div>
-                  <span className="pm-cd-sep">:</span>
-                  <div className="pm-cd-unit">
+                  <i>:</i>
+                  <div className="pms-mini-cd__unit">
                     <strong>{String(countdown.seconds).padStart(2, '0')}</strong>
                     <span>SEC</span>
                   </div>
-                </>
-              )}
-            </div>
-
-            <div className="pm-total-pill">
-              <strong>{totalSeats.toLocaleString()}</strong>
-              <span>SEATS RESERVED</span>
-            </div>
+                </div>
+              </>
+            )}
           </div>
         </header>
 
-        {/* Main 2-Column TV Layout: Rotating Encouragement/Wall + Big /reserve QR */}
-        <main className="pm-grid">
-          <section className="pm-stage" aria-live="polite">
-            <div className="pm-stage__controls">
-              <div className="pm-slide-tabs" role="tablist" aria-label="Fellowship TV slides">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeSlide === 0}
-                  className={`pm-slide-tab${activeSlide === 0 ? ' is-active' : ''}`}
-                  onClick={() => setActiveSlide(0)}
-                >
-                  ✨ Bring Your Guest
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeSlide === 1}
-                  className={`pm-slide-tab${activeSlide === 1 ? ' is-active' : ''}`}
-                  onClick={() => setActiveSlide(1)}
-                >
-                  ⛪ Church Families ({totalFamilies})
-                </button>
-              </div>
-              <button
-                type="button"
-                className="pm-pause-btn"
-                onClick={() => setPaused((p) => !p)}
-              >
-                {paused ? '▶ Auto' : '⏸ Pause'}
-              </button>
-            </div>
+        {/* Full-Width Center Cinema Stage */}
+        <main className="pms-stage" aria-live="polite">
+          {slideIdx === 0 && (
+            <section className="pms-slide pms-slide--hero" key="slide-0">
+              <span className="pms-pill-badge">🔥 FINAL WEEK · CHRISTMAS EVE 2026</span>
+              <h1 className="pms-display-title">
+                This Thursday, Let’s Fill Every Seat for the{' '}
+                <span className="pms-gold-text">King of Glory!</span>
+              </h1>
+              <p className="pms-tamil-lead">
+                இந்த வியாழன், மகிமையின் ராஜாவிற்காக ஒவ்வொரு இருக்கையையும் நிரப்புவோம்!
+              </p>
 
-            {activeSlide === 0 ? (
-              <div className="pm-slide pm-slide--inspire" key="slide-inspire">
-                <div className="pm-inspire-hero">
-                  <span className="pm-script">Bring Someone Home This Thursday!</span>
-                  <h2 className="pm-prompt-en" key={`en-${promptIdx}`}>
-                    {prompt.en}
-                  </h2>
-                  <p className="pm-prompt-ta" key={`ta-${promptIdx}`}>
-                    {prompt.ta}
-                  </p>
-                </div>
-
-                {/* 3 Celebratory Live Impact Counters */}
-                <div className="pm-impact-cards">
-                  <div className="pm-impact-card pm-impact-card--seats">
-                    <strong>{totalSeats.toLocaleString()}</strong>
-                    <span>Total Seats Reserved</span>
-                    <small>{totalFamilies} church families celebrating</small>
-                  </div>
-                  <div className="pm-impact-card pm-impact-card--gold">
-                    <strong>+{familyInvitedGuests.toLocaleString()}</strong>
-                    <span>Guests Invited by Families</span>
-                    <small>Let’s welcome even more loved ones!</small>
-                  </div>
-                  <div className="pm-impact-card pm-impact-card--emerald">
-                    <strong>+{outreachGuestsCount.toLocaleString()}</strong>
-                    <span>Outreach Guests Coming</span>
-                    <small>God is moving across Johor Bahru!</small>
-                  </div>
-                </div>
-
-                {/* 3 Simple Steps for Members After Service */}
-                <div className="pm-steps">
-                  <div className="pm-step">
-                    <span className="pm-step__num">1</span>
-                    <div>
-                      <strong>Message Your Guest Today</strong>
-                      <span>Confirm they’re coming Thu 7:30 PM &amp; come together!</span>
-                    </div>
-                  </div>
-                  <div className="pm-step">
-                    <span className="pm-step__num">2</span>
-                    <div>
-                      <strong>Scan QR to Add 1 More</strong>
-                      <span>Takes 10 seconds — your details auto-fill!</span>
-                    </div>
-                  </div>
-                  <div className="pm-step">
-                    <span className="pm-step__num">3</span>
-                    <div>
-                      <strong>Arrive Together · 7:15 PM</strong>
-                      <span>Menara Zurich · Park Lvl 4+ → Lift to Level 8</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="pm-slide pm-slide--families" key="slide-families">
-                <div className="pm-families-head">
-                  <div>
-                    <span className="pm-script">Celebrating Together · Thu 24 Dec</span>
-                    <h2>Church Families &amp; Guests Reserved</h2>
-                  </div>
-                  {totalFamilyPages > 1 && (
-                    <span className="pm-page-pill">
-                      {(familyPage % totalFamilyPages) + 1} / {totalFamilyPages}
-                    </span>
-                  )}
-                </div>
-
-                {visibleFamilies.length === 0 ? (
-                  <div className="pm-empty">
-                    Scan the QR code on the right to be the first family on the board!
-                  </div>
+              {/* Giant Centerpiece Countdown */}
+              <div className="pms-big-cd" aria-label="Live countdown clock">
+                {countdown.started ? (
+                  <div className="pms-big-cd__celebrate">🎄 TONIGHT IS THE NIGHT! WELCOME HOME!</div>
                 ) : (
-                  <div className="pm-family-grid">
-                    {visibleFamilies.map((fam) => (
-                      <div
-                        key={fam.key}
-                        className={`pm-fam-pill${fam.hasGuests ? ' pm-fam-pill--gold' : ''}`}
-                      >
-                        <span className="pm-fam-dot" aria-hidden="true" />
-                        <strong className="pm-fam-name">{fam.name}</strong>
-                        <span className="pm-fam-badges">
-                          <span className="pm-fam-count">{fam.familySeats}</span>
-                          {fam.hasGuests && (
-                            <span className="pm-fam-guest">Guest +{fam.invitedGuestSeats}</span>
-                          )}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+                  <>
+                    <div className="pms-big-cd__box">
+                      <strong>{countdown.days}</strong>
+                      <span>{countdown.days === 1 ? 'DAY' : 'DAYS'}</span>
+                    </div>
+                    <span className="pms-big-cd__colon" aria-hidden="true">:</span>
+                    <div className="pms-big-cd__box">
+                      <strong>{String(countdown.hours).padStart(2, '0')}</strong>
+                      <span>HOURS</span>
+                    </div>
+                    <span className="pms-big-cd__colon" aria-hidden="true">:</span>
+                    <div className="pms-big-cd__box">
+                      <strong>{String(countdown.minutes).padStart(2, '0')}</strong>
+                      <span>MINUTES</span>
+                    </div>
+                    <span className="pms-big-cd__colon" aria-hidden="true">:</span>
+                    <div className="pms-big-cd__box pms-big-cd__box--sec">
+                      <strong>{String(countdown.seconds).padStart(2, '0')}</strong>
+                      <span>SECONDS</span>
+                    </div>
+                  </>
                 )}
               </div>
-            )}
-          </section>
 
-          {/* Right Column: Big High-Contrast /reserve QR Panel */}
-          <aside className="pm-qr-panel" aria-label="Scan to add your guest">
-            <span className="pm-qr-eyebrow">✨ 10-SECOND RESERVATION</span>
-            <h2 className="pm-qr-heading">Add Your Guest Now</h2>
-            <p className="pm-qr-heading-ta">உங்கள் விருந்தினரைச் சேர்க்கவும்</p>
+              <div className="pms-event-ribbon">
+                <span>📅 Thu, 24 December 2026</span>
+                <span>•</span>
+                <span>⏰ 7:30 PM (Doors Open 7:15 PM)</span>
+                <span>•</span>
+                <span>📍 Menara Zurich, Level 8 · Auditorium 3</span>
+              </div>
+            </section>
+          )}
 
-            <div className="pm-qr-frame">
-              {qrDataUrl ? (
-                <img
-                  src={qrDataUrl}
-                  alt="QR code to reserve Christmas seats and add guests at /reserve"
-                  className="pm-qr-img"
-                />
-              ) : (
-                <div className="pm-qr-placeholder">Generating QR…</div>
-              )}
-            </div>
+          {slideIdx === 1 && (
+            <section className="pms-slide" key="slide-1">
+              <span className="pms-pill-badge">✨ ONE INVITE CAN CHANGE A LIFE FOREVER</span>
+              <h1 className="pms-display-title">
+                Who’s Sitting Beside You{' '}
+                <span className="pms-gold-text">This Thursday?</span>
+              </h1>
+              <p className="pms-tamil-lead">
+                இந்த வியாழன் உங்கள் அருகில் யார் அமரப்போகிறார்கள்? உங்கள் ஒரு அன்பான அழைப்பு ஒரு வாழ்வை மாற்றும்!
+              </p>
 
-            <div className="pm-qr-tip">
-              <strong>✨ Enter your phone number — your family seats auto-fill!</strong>
-              <span>Update seats or add a friend in seconds · English &amp; தமிழ்</span>
-            </div>
+              <div className="pms-cards-3">
+                <article className="pms-card">
+                  <span className="pms-card__icon" aria-hidden="true">🤝</span>
+                  <h2>A Friend or Colleague</h2>
+                  <p>
+                    People are more open to a Christmas invitation than any other week of the year.
+                    Send that warm personal message today!
+                  </p>
+                  <span className="pms-card__ta">உங்கள் நண்பர் அல்லது சக ஊழியருக்கு இன்று செய்தி அனுப்புங்கள்</span>
+                </article>
 
-            <div className="pm-qr-venue">
-              <span>📅 Thu, 24 Dec 2026 · 7:30 PM (Doors 7:15 PM)</span>
-              <span>📍 Menara Zurich, Level 8 · Auditorium 3</span>
-              <span>🅿️ Park Level 4 &amp; above → Car Park Lift to Level 8</span>
-            </div>
-          </aside>
+                <article className="pms-card pms-card--highlight">
+                  <span className="pms-card__icon" aria-hidden="true">🏠</span>
+                  <h2>Family &amp; Neighbours</h2>
+                  <p>
+                    Don’t just invite them — offer to pick them up or meet them at the lobby so
+                    they walk in feeling loved and welcomed.
+                  </p>
+                  <span className="pms-card__ta">குடும்பத்தினர் &amp; அண்டை வீட்டாரை உங்களோடு அழைத்து வாருங்கள்</span>
+                </article>
+
+                <article className="pms-card">
+                  <span className="pms-card__icon" aria-hidden="true">🎁</span>
+                  <h2>Everything Is Ready</h2>
+                  <p>
+                    Free entry, free festive dinner, inspiring drama &amp; dance, and exciting lucky
+                    draw — just bring them, God will do the rest!
+                  </p>
+                  <span className="pms-card__ta">இலவச அனுமதி · இலவச உணவு · நாடகம் · நடனம் · அதிர்ஷ்டக் குலுக்கல்</span>
+                </article>
+              </div>
+            </section>
+          )}
+
+          {slideIdx === 2 && (
+            <section className="pms-slide pms-slide--prayer" key="slide-2">
+              <span className="pms-pill-badge pms-pill-badge--prayer">🙏 CHURCH-WIDE CALL TO PRAYER</span>
+              <h1 className="pms-display-title">
+                Pray Before You Invite.{' '}
+                <span className="pms-gold-text">Pray Until They Arrive.</span>
+              </h1>
+              <p className="pms-tamil-lead">
+                அழைப்பதற்கு முன் ஜெபியுங்கள். அவர்கள் வரும் வரை ஜெபியுங்கள்.
+              </p>
+
+              <div className="pms-cards-3">
+                <article className="pms-card pms-card--prayer">
+                  <span className="pms-card__icon" aria-hidden="true">❤️</span>
+                  <h2>1. Open &amp; Receptive Hearts</h2>
+                  <p>
+                    Pray by name for every friend, family member, and outreach guest — that God
+                    stirs their hearts to say <strong>YES</strong> this week.
+                  </p>
+                  <span className="pms-card__ta">ஒவ்வொரு விருந்தினரின் உள்ளமும் இயேசுவின் அன்பிற்குத் திறக்கப்பட ஜெபியுங்கள்</span>
+                </article>
+
+                <article className="pms-card pms-card--prayer">
+                  <span className="pms-card__icon" aria-hidden="true">🛡️</span>
+                  <h2>2. Clear Road &amp; Protection</h2>
+                  <p>
+                    Pray against heavy rain, traffic delays, sickness, or last-minute excuses — let
+                    every invited guest arrive safely and joyfully.
+                  </p>
+                  <span className="pms-card__ta">மழை, தடைகள் நீங்கி அனைவரும் பாதுகாப்பாக வந்து சேர ஜெபியுங்கள்</span>
+                </article>
+
+                <article className="pms-card pms-card--prayer">
+                  <span className="pms-card__icon" aria-hidden="true">🔥</span>
+                  <h2>3. Glory of Jesus in the Room</h2>
+                  <p>
+                    Pray for our worship, drama, dance, hospitality, and Word — that every person
+                    encounters Jesus, the King of Glory.
+                  </p>
+                  <span className="pms-card__ta">மகிமையின் ராஜா இயேசுவின் பிரசன்னம் அன்று இரவு நிரம்ப ஜெபியுங்கள்</span>
+                </article>
+              </div>
+
+              <blockquote className="pms-verse-bar">
+                “Who is this King of glory? The Lord of hosts, He is the King of glory.”
+                <cite>— Psalm 24:10</cite>
+              </blockquote>
+            </section>
+          )}
+
+          {slideIdx === 3 && (
+            <section className="pms-slide" key="slide-3">
+              <span className="pms-pill-badge">🎄 AN UNFORGETTABLE CHRISTMAS EVE</span>
+              <h1 className="pms-display-title">
+                Bring Them Ready for{' '}
+                <span className="pms-gold-text">Joy, Wonder &amp; Grace!</span>
+              </h1>
+              <p className="pms-tamil-lead">
+                மகிழ்ச்சி, அற்புதம் மற்றும் கிருபை நிறைந்த மறக்க முடியாத கிறிஸ்துமஸ் கொண்டாட்டம்!
+              </p>
+
+              <div className="pms-cards-4">
+                <article className="pms-feature-tile">
+                  <span className="pms-feature-tile__icon" aria-hidden="true">🍽️</span>
+                  <h2>Free Festive Food</h2>
+                  <p>Delicious Christmas fellowship meal prepared with love for every guest.</p>
+                </article>
+                <article className="pms-feature-tile">
+                  <span className="pms-feature-tile__icon" aria-hidden="true">🎭</span>
+                  <h2>Drama &amp; Dance</h2>
+                  <p>Vibrant live creative performances celebrating the true story of Christmas.</p>
+                </article>
+                <article className="pms-feature-tile">
+                  <span className="pms-feature-tile__icon" aria-hidden="true">🎉</span>
+                  <h2>Exciting Lucky Draw</h2>
+                  <p>Fun Christmas surprises and special gifts waiting to bless our guests.</p>
+                </article>
+                <article className="pms-feature-tile pms-feature-tile--gold">
+                  <span className="pms-feature-tile__icon" aria-hidden="true">👑</span>
+                  <h2>Worship &amp; Word</h2>
+                  <p>Lifting up Jesus, the King of Glory — hope, peace, and joy for every home.</p>
+                </article>
+              </div>
+
+              <div className="pms-free-banner">
+                ✨ FREE ENTRY FOR ALL · ENGLISH &amp; தமிழ் · EVERYONE IS WELCOME! ✨
+              </div>
+            </section>
+          )}
+
+          {slideIdx === 4 && (
+            <section className="pms-slide" key="slide-4">
+              <span className="pms-pill-badge">🚀 YOUR FINAL WEEK MISSION</span>
+              <h1 className="pms-display-title">
+                Text Today. Remind Wednesday.{' '}
+                <span className="pms-gold-text">Bring Them Thursday!</span>
+              </h1>
+              <p className="pms-tamil-lead">
+                இன்று தொடர்பு கொள்ளுங்கள். புதன் நினைவூட்டுங்கள். வியாழன் ஒன்றாக அழைத்து வாருங்கள்!
+              </p>
+
+              <div className="pms-timeline">
+                <article className="pms-step-card">
+                  <div className="pms-step-card__day">STEP 1 · TODAY</div>
+                  <h2>💌 Reach Out Personally</h2>
+                  <p>
+                    Message or call the friend, family member, or colleague on your heart. A warm
+                    personal invite beats a forwarded poster every time!
+                  </p>
+                </article>
+
+                <article className="pms-step-card pms-step-card--mid">
+                  <div className="pms-step-card__day">STEP 2 · WED, 23 DEC</div>
+                  <h2>🙏 Confirm, Offer a Ride &amp; Pray</h2>
+                  <p>
+                    Send a friendly reminder: <em>“Can’t wait to see you tomorrow at 7:15 PM!”</em>{' '}
+                    Check if they need transport and lift them up in prayer.
+                  </p>
+                </article>
+
+                <article className="pms-step-card pms-step-card--final">
+                  <div className="pms-step-card__day">STEP 3 · THU, 24 DEC</div>
+                  <h2>🎄 Walk In Together · 7:15 PM</h2>
+                  <p>
+                    Arrive early at Menara Zurich (Park Level 4+ → Lift to Level 8, Auditorium 3)
+                    and welcome them like VIPs!
+                  </p>
+                </article>
+              </div>
+            </section>
+          )}
+
+          {slideIdx === 5 && (
+            <section className="pms-slide pms-slide--finale" key="slide-5">
+              <span className="pms-pill-badge">👑 CCCJB BILINGUAL · ONE CHURCH, ONE HEART</span>
+              <h1 className="pms-display-title pms-display-title--xl">
+                Let’s Bring Them <span className="pms-gold-text">ALL Home</span> for Christmas!
+              </h1>
+              <p className="pms-tamil-lead">
+                அனைவரையும் கிறிஸ்துமஸ் கொண்டாட்டத்திற்கு அன்புடன் அழைத்து வருவோம்!
+              </p>
+
+              <div className="pms-scripture-hero">
+                <p>
+                  “Go out to the highways and hedges and compel people to come in, that{' '}
+                  <span>My house may be filled.</span>”
+                </p>
+                <cite>— LUKE 14:23</cite>
+              </div>
+
+              <div className="pms-finale-pillars">
+                <span>🙏 PRAY BOLDLY</span>
+                <span>💌 INVITE WARMLY</span>
+                <span>🤝 BRING THEM TOGETHER</span>
+                <span>👑 CELEBRATE JESUS</span>
+              </div>
+            </section>
+          )}
         </main>
+
+        {/* Subtle Bottom TV Progress & Navigation Controls */}
+        <footer className="pms-footer">
+          <div className="pms-progress-track" aria-hidden="true">
+            <div
+              key={`prog-${slideIdx}-${paused ? 'p' : 'r'}`}
+              className={`pms-progress-fill${paused ? ' is-paused' : ''}`}
+              style={{ animationDuration: `${SLIDE_DURATION_MS}ms` }}
+            />
+          </div>
+
+          <div className="pms-controls">
+            <div className="pms-dots" role="tablist" aria-label="Choose slideshow slide">
+              {SLIDES.map((s, idx) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={idx === slideIdx}
+                  className={`pms-dot${idx === slideIdx ? ' is-active' : ''}`}
+                  onClick={() => setSlideIdx(idx)}
+                >
+                  <span className="pms-dot__num">{idx + 1}</span>
+                  <span className="pms-dot__label">{s.label}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="pms-nav-btns">
+              <button
+                type="button"
+                className="pms-ctrl-btn"
+                aria-label="Previous slide"
+                onClick={goPrev}
+              >
+                ‹ Prev
+              </button>
+              <button
+                type="button"
+                className="pms-ctrl-btn pms-ctrl-btn--primary"
+                onClick={() => setPaused((p) => !p)}
+              >
+                {paused ? '▶ Play' : '⏸ Pause'}
+              </button>
+              <button
+                type="button"
+                className="pms-ctrl-btn"
+                aria-label="Next slide"
+                onClick={goNext}
+              >
+                Next ›
+              </button>
+              <button
+                type="button"
+                className="pms-ctrl-btn"
+                aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+                onClick={toggleFullscreen}
+              >
+                {isFullscreen ? '⤢ Exit' : '⛶ Fullscreen'}
+              </button>
+            </div>
+          </div>
+        </footer>
       </div>
     </div>
   );
