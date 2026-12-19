@@ -345,9 +345,11 @@ export function PresentMemberPage() {
               FINAL COUNTDOWN · THU, 24 DEC · 7:30 PM
             </span>
             <h1 className="cine-headline cine-headline--gold cine-anim-2">
-              THE KING IS COMING
+              JESUS, THE KING OF GLORY
+              <br />
+              IS COMING
             </h1>
-            <p className="cine-tamil cine-anim-3">மகிமையின் ராஜா வருகிறார்</p>
+            <p className="cine-tamil cine-anim-3">மகிமையின் ராஜாவாகிய இயேசு வருகிறார்</p>
 
             <div className="cine-clock cine-anim-4" aria-label="Live countdown to Christmas Celebration">
               {countdown.started ? (

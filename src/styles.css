@@ -20477,10 +20477,10 @@ body:has(.evang-page) {
 .cine-headline {
   margin: 0;
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: clamp(2.6rem, min(6.6vw, 10.5vh), 6.8rem);
+  font-size: clamp(2.1rem, min(5.1vw, 8.2vh), 5.6rem);
   font-weight: 800;
   letter-spacing: 0.06em;
-  line-height: 1.02;
+  line-height: 1.06;
 }
 
 /* Giant Movie-Poster Single Word (PRAY. / INVITE. / BRING ALONG.) */
