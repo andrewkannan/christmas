@@ -458,6 +458,8 @@ function paintBilingualInviteCardCanvas(params: {
   guestName: string;
   seats: number;
   campus?: 'jb' | 'sg';
+  invitedByName?: string;
+  memberInvitedGuests?: ReadonlyArray<{ name: string; seats: number }>;
 }): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null;
 
@@ -591,9 +593,10 @@ function paintBilingualInviteCardCanvas(params: {
   ctx.font = `600 21px ${sansFont}`;
   ctx.fillText('A Bilingual Christmas Celebration (English & தமிழ்)', W / 2, cardY + 340);
 
-  // 4. Personalized Guest Spotlight Box
-  const guestBoxY = cardY + 392;
-  const guestBoxH = 264;
+  // 4. Personalized Guest / Church Family Spotlight Box
+  const hasMemberGuests = Boolean(params.memberInvitedGuests && params.memberInvitedGuests.length > 0);
+  const guestBoxY = cardY + 388;
+  const guestBoxH = hasMemberGuests ? 306 : 264;
   ctx.fillStyle = '#ffffff';
   ctx.strokeStyle = '#d49d35';
   ctx.lineWidth = 3;
@@ -604,39 +607,66 @@ function paintBilingualInviteCardCanvas(params: {
 
   ctx.fillStyle = '#9a6714';
   ctx.font = `800 22px ${sansFont}`;
-  ctx.fillText('SPECIALLY INVITED  ·  அன்புடன் அழைக்கிறோம்', W / 2, guestBoxY + 52);
+  ctx.fillText(
+    hasMemberGuests
+      ? 'CHURCH FAMILY & INVITED GUESTS  ·  சபை குடும்ப அழைப்பிதழ்'
+      : params.invitedByName
+        ? `SPECIALLY INVITED BY ${params.invitedByName.toUpperCase()}  ·  அன்புடன் அழைக்கிறோம்`
+        : 'SPECIALLY INVITED  ·  அன்புடன் அழைக்கிறோம்',
+    W / 2,
+    guestBoxY + 48
+  );
 
-  // Guest name (auto-scale to fit gracefully)
+  // Guest or Member name (auto-scale to fit gracefully)
   const cleanName = (params.guestName || 'Valued Guest').trim();
-  let nameSize = 58;
+  let nameSize = hasMemberGuests ? 52 : 58;
   ctx.font = `800 ${nameSize}px ${serifFont}`;
-  while (ctx.measureText(cleanName).width > cardW - 180 && nameSize > 32) {
+  while (ctx.measureText(cleanName).width > cardW - 180 && nameSize > 30) {
     nameSize -= 3;
     ctx.font = `800 ${nameSize}px ${serifFont}`;
   }
   ctx.fillStyle = accentDark;
-  ctx.fillText(cleanName, W / 2, guestBoxY + 132);
+  ctx.fillText(cleanName, W / 2, guestBoxY + (hasMemberGuests ? 114 : 130));
 
   // Reserved Seats Pill (English + Tamil)
   const seats = Math.max(1, Math.round(params.seats || 1));
-  const seatsText =
-    seats === 1
+  const totalInvitedSeats = (params.memberInvitedGuests ?? []).reduce(
+    (sum, g) => sum + Math.max(1, g.seats || 1),
+    0
+  );
+  const seatsText = hasMemberGuests
+    ? `⛪  ${seats} Family  +  ✨ ${totalInvitedSeats} Invited ${totalInvitedSeats === 1 ? 'Guest' : 'Guests'}`
+    : seats === 1
       ? '🎟️  1 Seat Reserved  ·  1 இருக்கை முன்பதிவு'
       : `🎟️  ${seats} Seats Reserved  ·  ${seats} இருக்கைகள் முன்பதிவு`;
-  ctx.font = `800 25px ${sansFont}`;
-  const pillW = Math.min(cardW - 160, Math.max(540, ctx.measureText(seatsText).width + 72));
+  ctx.font = `800 24px ${sansFont}`;
+  const pillW = Math.min(cardW - 150, Math.max(540, ctx.measureText(seatsText).width + 68));
   const pillX = (W - pillW) / 2;
-  const pillY = guestBoxY + 168;
+  const pillY = guestBoxY + (hasMemberGuests ? 142 : 166);
   ctx.fillStyle = accentMid;
   ctx.beginPath();
-  ctx.roundRect(pillX, pillY, pillW, 64, 999);
+  ctx.roundRect(pillX, pillY, pillW, 58, 999);
   ctx.fill();
 
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(seatsText, W / 2, pillY + 41);
+  ctx.fillText(seatsText, W / 2, pillY + 37);
+
+  if (hasMemberGuests && params.memberInvitedGuests) {
+    const guestSummary = params.memberInvitedGuests
+      .map((g) => `${g.name.trim()} (${g.seats})`)
+      .join('  ·  ');
+    ctx.fillStyle = '#065f46';
+    ctx.font = `800 22px ${sansFont}`;
+    const gLines = wrapLines(ctx, `✨ Bringing: ${guestSummary}`, cardW - 170);
+    let gy = pillY + 92;
+    for (const line of gLines.slice(0, 2)) {
+      ctx.fillText(line, W / 2, gy);
+      gy += 30;
+    }
+  }
 
   // 5. Bible Verse (Psalm 24:10)
-  const verseY = guestBoxY + guestBoxH + 54;
+  const verseY = guestBoxY + guestBoxH + (hasMemberGuests ? 42 : 54);
   ctx.fillStyle = '#5c4333';
   ctx.font = `italic 600 24px ${serifFont}`;
   ctx.fillText(
@@ -746,6 +776,8 @@ export function renderBilingualInviteCardBlob(params: {
   guestName: string;
   seats: number;
   campus?: 'jb' | 'sg';
+  invitedByName?: string;
+  memberInvitedGuests?: ReadonlyArray<{ name: string; seats: number }>;
 }): Promise<Blob | null> {
   const canvas = paintBilingualInviteCardCanvas(params);
   if (!canvas) return Promise.resolve(null);

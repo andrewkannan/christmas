@@ -48,6 +48,7 @@ import { PromoStoryboard } from './storyboard/PromoStoryboard.tsx';
 import { ChurchBoothPage } from './winners/ChurchBoothPage.tsx';
 import { GuestSignupPage } from './register/GuestSignupPage.tsx';
 import { PresentCrownPage } from './present/PresentCrownPage.tsx';
+import { PresentMemberPage } from './present/PresentMemberPage.tsx';
 import { AdminConsolePage } from './admin/AdminConsolePage.tsx';
 import { ChristmasCastleMagic } from './components/ChristmasCastleMagic.tsx';
 import { OpeningLabPage } from './opening/OpeningLabPage.tsx';
@@ -75,6 +76,7 @@ type RouteMode =
   | 'homechurchselesajaya-poster'
   | 'opening'
   | 'present'
+  | 'presentmember'
   | 'poster'
   | 'admin';
 
@@ -94,6 +96,7 @@ function resolveRouteMode(pathname: string): RouteMode {
   if (pathname.startsWith('/reserve')) return 'reserve';
   if (pathname.startsWith('/evangelism')) return 'evangelism';
   if (pathname.startsWith('/opening')) return 'opening';
+  if (normalized.startsWith('/presentmember')) return 'presentmember';
   if (pathname.startsWith('/present')) return 'present';
   if (pathname.startsWith('/poster')) return 'poster';
   if (pathname.startsWith('/admin')) return 'admin';
@@ -341,7 +344,8 @@ export function App() {
       routeMode === 'poster' ||
       routeMode === 'sggame-poster' ||
       routeMode === 'sgregister-poster' ||
-      routeMode === 'present'
+      routeMode === 'present' ||
+      routeMode === 'presentmember'
     ) {
       setMusicScene('none');
       return;
@@ -488,6 +492,7 @@ export function App() {
     routeMode === 'homechurchselesajaya-poster' ||
     routeMode === 'opening' ||
     routeMode === 'present' ||
+    routeMode === 'presentmember' ||
     routeMode === 'poster' ||
     routeMode === 'sggame-poster' ||
     routeMode === 'sgregister-poster';
@@ -508,7 +513,7 @@ export function App() {
   return (
     <div
       className={`app-shell ${isWideRoute ? 'app-shell--wide' : ''} ${
-        routeMode === 'present' ? 'app-shell--present' : ''
+        routeMode === 'present' || routeMode === 'presentmember' ? 'app-shell--present' : ''
       } ${isGuestInviteRoute ? 'app-shell--invite' : ''} ${
         routeMode === 'sggame' ? 'app-shell--sg-arcade' : ''
       }`}
@@ -517,8 +522,8 @@ export function App() {
         Skip to main content
       </a>
 
-      {/* /register, /reserve, /poster, /present, and /admin own their full-bleed header/chrome. */}
-      {!isGuestInviteRoute && routeMode !== 'present' && routeMode !== 'admin' && (
+      {/* /register, /reserve, /poster, /present, /presentmember, and /admin own their full-bleed header/chrome. */}
+      {!isGuestInviteRoute && routeMode !== 'present' && routeMode !== 'presentmember' && routeMode !== 'admin' && (
       <header className="top-bar no-print">
         <a
           href={`${routeMode === 'sggame' ? '/sggame' : '/'}${window.location.search}`}
@@ -700,6 +705,8 @@ export function App() {
             onBackHome={() => navigateMode('sgregister')}
             onOpenAdmin={() => navigateMode('admin')}
           />
+        ) : routeMode === 'presentmember' ? (
+          <PresentMemberPage />
         ) : routeMode === 'present' ? (
           <PresentCrownPage
             settings={settings}

@@ -32,6 +32,8 @@ import { AdminEvangelismPanel } from './AdminEvangelismPanel.tsx';
 import { AdminHomeChurchPanel } from './AdminHomeChurchPanel.tsx';
 import {
   buildBilingualFollowUpMessage,
+  buildChurchMemberReminderMessage,
+  buildForwardGuestCardToMemberMessage,
   type FollowUpMessageStage,
 } from '../invite/kingOfGloryInvite.ts';
 import { renderBilingualInviteCardBlob } from '../lib/ticketCanvas.ts';
@@ -694,19 +696,24 @@ export function AdminConsolePage({
     return Array.from(set).sort();
   }, [data?.records]);
 
-  /** Map from Church Member key → how many invited friends & seats they are bringing. */
-  const memberGuestTotals = useMemo(() => {
-    const map = new Map<string, { guestEntries: number; guestSeats: number }>();
+  /** Map from Church Member key → how many invited friends & seats they are bringing + their names. */
+  const { memberGuestTotals, memberInvitedGuestsMap } = useMemo(() => {
+    const totals = new Map<string, { guestEntries: number; guestSeats: number }>();
+    const listMap = new Map<string, Array<{ name: string; seats: number; code: string }>>();
     for (const r of data?.records ?? []) {
       if (r.personType !== 'invited_guest') continue;
       const key = getMemberGroupKey(r);
       if (!key) continue;
-      const cur = map.get(key) ?? { guestEntries: 0, guestSeats: 0 };
+      const cur = totals.get(key) ?? { guestEntries: 0, guestSeats: 0 };
       cur.guestEntries += 1;
       cur.guestSeats += r.memberCount;
-      map.set(key, cur);
+      totals.set(key, cur);
+
+      const list = listMap.get(key) ?? [];
+      list.push({ name: r.soulName, seats: r.memberCount, code: r.code });
+      listMap.set(key, list);
     }
-    return map;
+    return { memberGuestTotals: totals, memberInvitedGuestsMap: listMap };
   }, [data?.records]);
 
   const campusRecords = useMemo(() => {
@@ -885,9 +892,35 @@ export function AdminConsolePage({
     return `${origin}/invite/${encodeURIComponent(rec.code)}`;
   };
 
+  const buildReserveUrl = (): string => {
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'https://christmas.thisiscccbilingual.com';
+    return `${origin}/reserve`;
+  };
+
   const buildGuestFollowUpWhatsapp = (rec: AdminUnifiedRecord) => {
     const campus: 'jb' | 'sg' = isSingaporeRecord(rec) ? 'sg' : 'jb';
     const inviteUrl = buildGuestInviteUrl(rec);
+    const reserveUrl = buildReserveUrl();
+
+    if (rec.personType === 'church_member') {
+      const invitedGuests = memberInvitedGuestsMap.get(getMemberGroupKey(rec)) ?? [];
+      const message = buildChurchMemberReminderMessage({
+        stage: followUpStage,
+        memberName: rec.soulName,
+        familySeats: rec.memberCount,
+        invitedGuests,
+        reserveUrl,
+      });
+      const digits = (rec.soulNormalizedPhone || rec.soulPhone || '').replace(/\D/g, '');
+      const waUrl = digits
+        ? `https://wa.me/${digits}?text=${encodeURIComponent(message)}`
+        : rec.soulWhatsappUrl;
+      return { message, waUrl, inviteUrl: reserveUrl, campus, invitedGuests };
+    }
+
     const stageToUse: FollowUpMessageStage =
       followUpStage === 'transport' && campus === 'sg' ? 'invite' : followUpStage;
     const message = buildBilingualFollowUpMessage({
@@ -902,24 +935,102 @@ export function AdminConsolePage({
     const waUrl = digits
       ? `https://wa.me/${digits}?text=${encodeURIComponent(message)}`
       : rec.soulWhatsappUrl;
-    return { message, waUrl, inviteUrl, campus };
+    return { message, waUrl, inviteUrl, campus, invitedGuests: [] };
+  };
+
+  const shareOrCopyCardAndOpenWhatsApp = async (args: {
+    blob: Blob | null;
+    fileName: string;
+    message: string;
+    waUrl: string;
+    title: string;
+    recipientLabel: string;
+    onSuccess?: () => void;
+  }) => {
+    const isTouch =
+      typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+
+    if (
+      args.blob &&
+      isTouch &&
+      typeof navigator !== 'undefined' &&
+      typeof navigator.share === 'function' &&
+      typeof navigator.canShare === 'function'
+    ) {
+      const file = new File([args.blob], args.fileName, { type: 'image/png' });
+      if (navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({
+            files: [file],
+            text: args.message,
+            title: args.title,
+          });
+          args.onSuccess?.();
+          setActionToast(`🎟️ Shared bilingual card + message for ${args.recipientLabel}!`);
+          return;
+        } catch (err) {
+          if (err instanceof Error && err.name === 'AbortError') return;
+        }
+      }
+    }
+
+    let copiedToClipboard = false;
+    if (
+      args.blob &&
+      typeof navigator !== 'undefined' &&
+      navigator.clipboard &&
+      typeof navigator.clipboard.write === 'function' &&
+      typeof ClipboardItem !== 'undefined'
+    ) {
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': args.blob })]);
+        copiedToClipboard = true;
+      } catch {
+        copiedToClipboard = false;
+      }
+    }
+
+    if (args.blob && !copiedToClipboard) {
+      const dlUrl = URL.createObjectURL(args.blob);
+      const a = document.createElement('a');
+      a.href = dlUrl;
+      a.download = args.fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(dlUrl), 1500);
+    }
+
+    window.open(args.waUrl, '_blank', 'noopener,noreferrer');
+    args.onSuccess?.();
+    setActionToast(
+      copiedToClipboard
+        ? `🎟️ Bilingual card for ${args.recipientLabel} copied! Press Ctrl+V in WhatsApp & hit Send!`
+        : `🎟️ Bilingual card downloaded & WhatsApp opened for ${args.recipientLabel} — attach the image & hit Send!`
+    );
   };
 
   /**
    * Merged Option 1 + Option 2 action:
-   * - Mobile with Web Share Files: shares the personalized bilingual PNG card + message with RSVP link together!
-   * - Desktop / other browsers: copies the personalized bilingual PNG card straight to clipboard
-   *   (or downloads it as fallback) and opens the guest's WhatsApp chat pre-filled with the bilingual
-   *   message & 1-tap "Yes, I'm Coming!" link — just press Ctrl+V & Send!
+   * - For Church Members: renders EN + தமிழ் Member Reminder Card (including their invited guests' names)
+   *   + opens WhatsApp with the reminder & /reserve link to add more guests!
+   * - For Guests: renders EN + தமிழ் Invitation Card with the guest's name
+   *   + opens WhatsApp with their personal /invite/<code> "Yes, I'm Coming!" link!
    */
   const handleSendCardAndWhatsApp = async (rec: AdminUnifiedRecord) => {
     setBusyUid(rec.uid);
     try {
-      const { message, waUrl, campus } = buildGuestFollowUpWhatsapp(rec);
+      const { message, waUrl, campus, invitedGuests } = buildGuestFollowUpWhatsapp(rec);
       const blob = await renderBilingualInviteCardBlob({
         guestName: rec.soulName,
         seats: rec.memberCount,
         campus,
+        invitedByName:
+          rec.personType === 'invited_guest' && rec.memberName ? rec.memberName : undefined,
+        memberInvitedGuests:
+          rec.personType === 'church_member' && invitedGuests.length > 0
+            ? invitedGuests
+            : undefined,
       });
 
       const safeSlug =
@@ -927,71 +1038,64 @@ export function AdminConsolePage({
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, '-')
           .replace(/^-|-$/g, '') || 'guest';
-      const fileName = `christmas-invite-${safeSlug}.png`;
 
-      const isTouch =
-        typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+      await shareOrCopyCardAndOpenWhatsApp({
+        blob,
+        fileName: `christmas-invite-${safeSlug}.png`,
+        message,
+        waUrl,
+        title: `Christmas Invitation for ${rec.soulName}`,
+        recipientLabel: rec.soulName,
+        onSuccess: () => void handleMarkWhatsappSent(rec),
+      });
+    } finally {
+      setBusyUid(null);
+    }
+  };
 
-      // 1. Mobile native share sheet: attaches BOTH the bilingual PNG image AND the message with RSVP link
-      if (
-        blob &&
-        isTouch &&
-        typeof navigator !== 'undefined' &&
-        typeof navigator.share === 'function' &&
-        typeof navigator.canShare === 'function'
-      ) {
-        const file = new File([blob], fileName, { type: 'image/png' });
-        if (navigator.canShare({ files: [file] })) {
-          try {
-            await navigator.share({
-              files: [file],
-              text: message,
-              title: `Christmas Invitation for ${rec.soulName}`,
-            });
-            void handleMarkWhatsappSent(rec);
-            setActionToast(`🎟️ Shared bilingual card + RSVP link for ${rec.soulName}!`);
-            return;
-          } catch (err) {
-            if (err instanceof Error && err.name === 'AbortError') return;
-          }
-        }
-      }
+  /**
+   * Sends the guest's personalized EN + தமிழ் invitation card PNG + RSVP link + /reserve link
+   * directly to the inviting Church Member so they can forward it to their guest & add more guests!
+   */
+  const handleSendGuestCardToMember = async (rec: AdminUnifiedRecord) => {
+    setBusyUid(rec.uid);
+    try {
+      const campus: 'jb' | 'sg' = isSingaporeRecord(rec) ? 'sg' : 'jb';
+      const guestInviteUrl = buildGuestInviteUrl(rec);
+      const reserveUrl = buildReserveUrl();
+      const message = buildForwardGuestCardToMemberMessage({
+        memberName: rec.memberName,
+        guestName: rec.soulName,
+        guestSeats: rec.memberCount,
+        guestInviteUrl,
+        reserveUrl,
+      });
+      const memberDigits = (rec.memberNormalizedPhone || rec.memberPhone || '').replace(/\D/g, '');
+      const waUrl = memberDigits
+        ? `https://wa.me/${memberDigits}?text=${encodeURIComponent(message)}`
+        : rec.memberWhatsappUrl;
 
-      // 2. Desktop / fallback: copy personalized PNG to clipboard (or download) + open WhatsApp chat
-      let copiedToClipboard = false;
-      if (
-        blob &&
-        typeof navigator !== 'undefined' &&
-        navigator.clipboard &&
-        typeof navigator.clipboard.write === 'function' &&
-        typeof ClipboardItem !== 'undefined'
-      ) {
-        try {
-          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-          copiedToClipboard = true;
-        } catch {
-          copiedToClipboard = false;
-        }
-      }
+      const blob = await renderBilingualInviteCardBlob({
+        guestName: rec.soulName,
+        seats: rec.memberCount,
+        campus,
+        invitedByName: rec.memberName || undefined,
+      });
 
-      if (blob && !copiedToClipboard) {
-        const dlUrl = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = dlUrl;
-        a.download = fileName;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        window.setTimeout(() => URL.revokeObjectURL(dlUrl), 1500);
-      }
+      const safeSlug =
+        rec.soulName
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '') || 'guest';
 
-      window.open(waUrl, '_blank', 'noopener,noreferrer');
-      void handleMarkWhatsappSent(rec);
-      setActionToast(
-        copiedToClipboard
-          ? `🎟️ Bilingual card for ${rec.soulName} copied! Press Ctrl+V in WhatsApp & hit Send!`
-          : `🎟️ Bilingual card downloaded & WhatsApp opened for ${rec.soulName} — attach the image & hit Send!`
-      );
+      await shareOrCopyCardAndOpenWhatsApp({
+        blob,
+        fileName: `christmas-invite-${safeSlug}.png`,
+        message,
+        waUrl,
+        title: `${rec.soulName}'s Christmas Invitation (for ${rec.memberName})`,
+        recipientLabel: `${rec.memberName} (for guest ${rec.soulName})`,
+      });
     } finally {
       setBusyUid(null);
     }
@@ -1273,10 +1377,14 @@ export function AdminConsolePage({
                         type="button"
                         disabled={isBusy}
                         className="btn btn--sm admin-card-wa-btn"
-                        title="Copies/shares personalized EN + தமிழ் invitation PNG card AND opens WhatsApp with the Yes, I'm Coming! RSVP link"
+                        title={
+                          isChurchMember
+                            ? 'Copies/shares EN + தமிழ் Church Member Reminder card (listing their invited guests) + opens WhatsApp with /reserve link'
+                            : 'Copies/shares personalized EN + தமிழ் invitation PNG card AND opens WhatsApp with the Yes, I’m Coming! RSVP link'
+                        }
                         onClick={() => void handleSendCardAndWhatsApp(rec)}
                       >
-                        <span>🎟️ Card + WA</span>
+                        <span>{isChurchMember ? '🎟️ Reminder + WA' : '🎟️ Card + WA'}</span>
                       </button>
 
                       <a
@@ -1297,27 +1405,29 @@ export function AdminConsolePage({
                         </span>
                       </a>
 
-                      <a
-                        href={buildGuestInviteUrl(rec)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn btn--ghost btn--sm"
-                        title="Preview this guest's personal bilingual invitation & RSVP link"
-                      >
-                        <span>🔗 Invite</span>
-                      </a>
-
-                      {rec.memberWhatsappUrl && !isChurchMember && (
+                      {!isChurchMember && (
                         <a
-                          href={rec.memberWhatsappUrl}
+                          href={buildGuestInviteUrl(rec)}
                           target="_blank"
                           rel="noopener noreferrer"
+                          className="btn btn--ghost btn--sm"
+                          title="Preview this guest's personal bilingual invitation & RSVP link"
+                        >
+                          <span>🔗 Invite</span>
+                        </a>
+                      )}
+
+                      {rec.memberWhatsappUrl && !isChurchMember && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
                           className="btn btn--subtle btn--sm"
-                          aria-label={`WhatsApp Inviting Member ${rec.memberName}`}
+                          title={`Send ${rec.soulName}'s personalized EN + தமிழ் card & /reserve link to ${rec.memberName} on WhatsApp`}
+                          onClick={() => void handleSendGuestCardToMember(rec)}
                         >
                           <WhatsAppIcon size={14} />
-                          <span>WA Inviter</span>
-                        </a>
+                          <span>📤 Card to Member</span>
+                        </button>
                       )}
 
                       {!isSgAdmin && (
@@ -1631,6 +1741,7 @@ export function AdminConsolePage({
                 <a href="/reserve" target="_blank" rel="noopener noreferrer">/reserve</a>
                 <a href="/register" target="_blank" rel="noopener noreferrer">/register</a>
                 <a href="/evangelism" target="_blank" rel="noopener noreferrer">/evangelism</a>
+                <a href="/presentmember" target="_blank" rel="noopener noreferrer">📺 /presentmember</a>
                 <a href="/poster" target="_blank" rel="noopener noreferrer">/poster</a>
               </>
             )}

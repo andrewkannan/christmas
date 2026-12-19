@@ -363,3 +363,85 @@ export function buildBilingualFollowUpMessage(args: {
     `Let us know if you need transport or directions — can’t wait to see you! ❤️`
   );
 }
+
+/**
+ * Bilingual (English + தமிழ்) WhatsApp reminder sent to a Church Member reminding them
+ * to bring their invited guest(s) (listing each guest's name & seats) and giving them
+ * the /reserve link to add even more guests before Thursday 24 Dec.
+ */
+export function buildChurchMemberReminderMessage(args: {
+  stage: FollowUpMessageStage;
+  memberName: string;
+  familySeats: number;
+  invitedGuests: ReadonlyArray<{ name: string; seats: number }>;
+  reserveUrl: string;
+}): string {
+  const name = args.memberName.trim() || 'Church Family';
+  const famSeats = Math.max(1, Math.round(args.familySeats || 1));
+  const totalGuestSeats = args.invitedGuests.reduce((sum, g) => sum + Math.max(1, g.seats || 1), 0);
+  const guestListLines = args.invitedGuests
+    .map((g) => `• *${g.name.trim()}* (${g.seats} ${g.seats === 1 ? 'seat' : 'seats'})`)
+    .join('\n');
+
+  if (args.invitedGuests.length > 0) {
+    if (args.stage === 'event_day') {
+      return (
+        `Hi ${name}! 🎄✨ *TONIGHT’S THE NIGHT!*\n` +
+        `வணக்கம் ${name}! இன்று மாலை *இயேசு, மகிமையின் ராஜா* கிறிஸ்துமஸ் கொண்டாட்டத்திற்கு உங்கள் குடும்பம் & விருந்தினர்களை அழைத்து வர மறவாதீர்கள்!\n\n` +
+        `⛪ *Your Family:* ${famSeats} ${famSeats === 1 ? 'seat' : 'seats'}\n` +
+        `✨ *Guests You’re Bringing (${totalGuestSeats} ${totalGuestSeats === 1 ? 'seat' : 'seats'}):*\n${guestListLines}\n\n` +
+        `⏰ *Doors Open 7:15 PM · Starts 7:30 PM*\n` +
+        `📍 *Menara Zurich, Level 8 · Auditorium 3*\n` +
+        `🅿️ Park at Level 4+ → Car Park Lift to Level 8\n\n` +
+        `➕ *Bringing anyone else tonight? Add them here (10 secs):*\n${args.reserveUrl}\n\n` +
+        `Let’s celebrate Jesus together tonight! ❤️`
+      );
+    }
+    return (
+      `Hi ${name}! 🎄✨\n` +
+      `Thank you for inviting your loved ones to *${KING_OF_GLORY_INVITE.title}* this *Thursday, 24 Dec (7:30 PM)*!\n` +
+      `வணக்கம் ${name}! இந்த வியாழன் (டிச 24) நடைபெறும் *இயேசு, மகிமையின் ராஜா* கிறிஸ்துமஸ் கொண்டாட்டத்திற்கு உங்கள் விருந்தினர்களை அன்புடன் அழைத்து வர நினைவூட்டுகிறோம்!\n\n` +
+      `⛪ *Your Family Seats:* ${famSeats}\n` +
+      `✨ *Your Invited Guests (${totalGuestSeats} ${totalGuestSeats === 1 ? 'seat' : 'seats'}):*\n${guestListLines}\n\n` +
+      `💬 *Quick reminder:* Send them a warm message today to confirm & come together at *7:15 PM*!\n` +
+      `📍 *Menara Zurich, Level 8 · Auditorium 3* (Park Level 4+ → Lift Level 8)\n\n` +
+      `➕ *Want to add more guests? Tap here (your details auto-fill!):*\n${args.reserveUrl}\n\n` +
+      `Can’t wait to celebrate together! ❤️`
+    );
+  }
+
+  // Church member with family seats only (0 guests added yet)
+  return (
+    `Hi ${name}! 🎄✨\n` +
+    `We can’t wait to celebrate *${KING_OF_GLORY_INVITE.title}* with you & your family (${famSeats} ${famSeats === 1 ? 'seat' : 'seats'} reserved) this *Thursday, 24 Dec at 7:30 PM*!\n\n` +
+    `வணக்கம் ${name}! இந்த வியாழன் (டிச 24, மாலை 7:30) நடைபெறும் *இயேசு, மகிமையின் ராஜா* கிறிஸ்துமஸ் கொண்டாட்டத்தில் உங்களுடன் கொண்டாட ஆவலாக இருக்கிறோம்!\n\n` +
+    `✨ *Who’s one friend, neighbour, or colleague you can bring along?* One warm invite can brighten someone’s Christmas forever!\n` +
+    `ஒரு நண்பர் அல்லது அண்டை வீட்டாரை உங்களுடன் அழைத்து வாருங்கள்!\n\n` +
+    `➕ *Add a guest in 10 seconds here (your details auto-fill!):*\n${args.reserveUrl}\n\n` +
+    `📍 *Menara Zurich, Level 8 · Auditorium 3* (Doors 7:15 PM · Park Level 4+ → Lift Level 8) ❤️`
+  );
+}
+
+/**
+ * Bilingual WhatsApp message sent to the inviting Church Member along with their guest's
+ * personalized bilingual invitation card PNG — so the member can easily forward it to their guest
+ * and also add more guests via /reserve.
+ */
+export function buildForwardGuestCardToMemberMessage(args: {
+  memberName: string;
+  guestName: string;
+  guestSeats: number;
+  guestInviteUrl: string;
+  reserveUrl: string;
+}): string {
+  const mName = args.memberName.trim() || 'Friend';
+  const gName = args.guestName.trim() || 'your guest';
+  const seats = Math.max(1, Math.round(args.guestSeats || 1));
+  return (
+    `Hi ${mName}! 🎄✨\n` +
+    `Here is the personalized Christmas invitation card for *${gName}* (${seats} ${seats === 1 ? 'seat' : 'seats'}) — please forward this card & link to them so they can confirm!\n\n` +
+    `வணக்கம் ${mName}! *${gName}* அவர்களுக்கான சிறப்பு கிறிஸ்துமஸ் அழைப்பிதழ் இதோ — இதனை அவர்களுக்கு அனுப்பி வியாழன் (டிச 24, மாலை 7:30) உங்களுடன் அழைத்து வாருங்கள்!\n\n` +
+    `🎟️ *${gName}’s Invitation & “Yes, I’m Coming!” Link:*\n${args.guestInviteUrl}\n\n` +
+    `➕ *Want to add more guests? Tap here:*\n${args.reserveUrl}`
+  );
+}
