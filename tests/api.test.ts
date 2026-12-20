@@ -1888,35 +1888,34 @@ describe('Christmas Pocket Arcade API & Security', () => {
   });
 
   it('supports /evangelism multi-select volunteer sign-up, idempotent re-sign-up, zero public PII, and admin slot CRUD', async () => {
-    // 1. Public slots list comes pre-seeded with the 9 merged Dec 14–21 slots & initial confirmed team members
+    // 1. Public slots list comes pre-seeded with the 9 confirmed Dec 14–20 slots & group rosters
     const slotsRes = await request(app).get('/api/public/evangelism/slots').expect(200);
     expect(slotsRes.body.slots).toHaveLength(9);
     expect(
       slotsRes.body.slots.some(
-        (s: { dayDate: string }) => s.dayDate === '2026-12-22' || s.dayDate === '2026-12-23'
+        (s: { dayDate: string }) =>
+          s.dayDate === '2026-12-21' || s.dayDate === '2026-12-22' || s.dayDate === '2026-12-23'
       )
     ).toBe(false);
-    const sundaySlot = slotsRes.body.slots.find(
+    const sundaySlots = slotsRes.body.slots.filter(
       (s: { dayDate: string }) => s.dayDate === '2026-12-20'
     );
-    expect(sundaySlot).toMatchObject({
+    expect(sundaySlots).toHaveLength(2);
+    expect(sundaySlots[0]).toMatchObject({
       dayLabel: 'Sunday Night · 20 Dec',
-      location: 'Mid Valley',
+      location: 'Beletime · Team A',
       timeLabel: '7:00 PM',
       leaderName: 'Andrew',
-      volunteerCount: 2,
-      members: [{ name: 'Andrew' }, { name: 'Keshwin Logaraja' }],
+      meetingPoint: 'Beletime Entrance',
+      volunteerCount: 12,
     });
-    const monday21Slot = slotsRes.body.slots.find(
-      (s: { dayDate: string }) => s.dayDate === '2026-12-21'
-    );
-    expect(monday21Slot).toMatchObject({
-      dayLabel: 'Monday · 21 Dec',
-      location: 'Paradigm Mall',
-      timeLabel: '7:30 PM',
-      leaderName: 'Andrew',
-      volunteerCount: 2,
-      members: [{ name: 'Andrew' }, { name: 'Keshwin Logaraja' }],
+    expect(sundaySlots[1]).toMatchObject({
+      dayLabel: 'Sunday Night · 20 Dec',
+      location: 'Kip Mall Tampoi · Team B',
+      timeLabel: '7:00 PM',
+      leaderName: 'Jesse',
+      meetingPoint: 'Mall Entrance',
+      volunteerCount: 11,
     });
     const tampoi = slotsRes.body.slots.find(
       (s: { dayDate: string; location: string }) => s.dayDate === '2026-12-14' && s.location === 'Tampoi'
@@ -1934,10 +1933,10 @@ describe('Christmas Pocket Arcade API & Security', () => {
       (s: { dayDate: string; location: string }) => s.dayDate === '2026-12-16' && s.location === 'Beletime'
     );
     const tasek = slotsRes.body.slots.find(
-      (s: { dayDate: string; location: string }) => s.dayDate === '2026-12-17' && s.location === 'Tasek'
+      (s: { dayDate: string; location: string }) => s.dayDate === '2026-12-17' && s.location === 'Tasek Central'
     );
-    const friTasek = slotsRes.body.slots.find(
-      (s: { dayDate: string; location: string }) => s.dayDate === '2026-12-18' && s.location === 'Tasek'
+    const friTampoi = slotsRes.body.slots.find(
+      (s: { dayDate: string; location: string }) => s.dayDate === '2026-12-18' && s.location === 'Kip Mall Tampoi'
     );
 
     expect(tampoi).toMatchObject({
@@ -1990,19 +1989,26 @@ describe('Christmas Pocket Arcade API & Security', () => {
     });
     expect(tasek).toMatchObject({
       dayLabel: 'Thursday · 17 Dec',
-      timeLabel: '8:00 PM',
+      timeLabel: '7:45 PM',
       leaderName: 'Andrew',
-      volunteerCount: 6,
+      meetingPoint: 'Mall Entrance (in front of McDonald’s)',
+      cardsPlanted: 40,
+      volunteerCount: 15,
     });
     expect(tasek.members.map((m: { name: string }) => m.name)).toEqual(
-      expect.arrayContaining(['Michelle K', 'Raveena', 'Hannah G'])
+      expect.arrayContaining(['Michelle K', 'Raveena', 'Hannah G', 'Paulina', 'Femilia', 'Jayden'])
     );
-    expect(friTasek).toMatchObject({
+    expect(friTampoi).toMatchObject({
       dayLabel: 'Friday · 18 Dec',
-      timeLabel: '8:30 PM',
+      timeLabel: '8:00 PM',
       leaderName: 'Andrew',
-      volunteerCount: 2,
+      meetingPoint: 'Lionmas Entrance (Mall Parking)',
+      cardsPlanted: 50,
+      volunteerCount: 10,
     });
+    expect(friTampoi.members.map((m: { name: string }) => m.name)).toEqual(
+      expect.arrayContaining(['Keshwin Logaraja', 'Shane', 'Paulina', 'Adriel', 'Peter', 'Reuben'])
+    );
 
     // 2. Reject empty slotIds
     await request(app)
@@ -2071,9 +2077,9 @@ describe('Christmas Pocket Arcade API & Security', () => {
 
     const adminOverview = await adminAgent.get('/api/team/evangelism').expect(200);
     expect(adminOverview.body).toMatchObject({
-      totalSlotSignups: 47, // 44 pre-seeded confirmed roster entries + 3 Esther Tan sign-ups
+      totalSlotSignups: 83, // 80 pre-seeded confirmed Dec 14–20 roster entries + 3 Esther Tan sign-ups
       totalNeedTransport: 1,
-      totalCardsPlanted: 215, // 51 (Mon Tampoi) + 54 (Villa Kristal) + 40 (Beletime) + 30 (Wed Tampoi) + 40 (Thu Tasek)
+      totalCardsPlanted: 265, // 51 (Mon Tampoi) + 54 (Villa Kristal) + 40 (Beletime) + 30 (Wed Beletime) + 40 (Thu Tasek Central) + 50 (Fri Kip Mall Tampoi)
       activeSlotsCount: 9,
     });
 
@@ -2451,7 +2457,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
 
     await db.attachRemoteAdapter(mockAdapter as never);
 
-    expect(deletedSlotIds.sort((a, b) => a - b)).toEqual([1, 4, 5]);
+    expect(deletedSlotIds.sort((a, b) => a - b)).toEqual([1, 4, 5, 8]);
     expect(deletedSignupIds).toEqual([]);
 
     const slots = db.listPublicEvangelismSlots();
@@ -2464,22 +2470,22 @@ describe('Christmas Pocket Arcade API & Security', () => {
     );
 
     const thu = slots.find((s) => s.dayDate === '2026-12-17');
-    expect(thu).toMatchObject({ location: 'Tasek', timeLabel: '8:00 PM' });
+    expect(thu).toMatchObject({ location: 'Tasek Central', timeLabel: '7:45 PM', cardsPlanted: 40 });
     expect(thu?.members.map((m) => m.name)).toEqual(
-      expect.arrayContaining(['Andrew', 'Jesse', 'Samuel Lim'])
+      expect.arrayContaining(['Andrew', 'Jesse', 'Samuel Lim', 'Paulina', 'Jayden'])
     );
 
     const fri = slots.find((s) => s.dayDate === '2026-12-18');
-    expect(fri).toMatchObject({ location: 'Tasek', timeLabel: '8:30 PM' });
+    expect(fri).toMatchObject({ location: 'Kip Mall Tampoi', timeLabel: '8:00 PM', cardsPlanted: 50 });
     expect(fri?.members.map((m) => m.name)).toEqual(
-      expect.arrayContaining(['Andrew', 'David Prakash'])
+      expect.arrayContaining(['Andrew', 'David Prakash', 'Shane', 'Paulina', 'Reuben'])
     );
 
-    const sun = slots.find((s) => s.dayDate === '2026-12-20');
-    expect(sun).toMatchObject({ location: 'Mid Valley', timeLabel: '7:00 PM' });
-
-    const mon21 = slots.find((s) => s.dayDate === '2026-12-21');
-    expect(mon21).toMatchObject({ location: 'Paradigm Mall', timeLabel: '7:30 PM' });
+    const sunSlots = slots.filter((s) => s.dayDate === '2026-12-20');
+    expect(sunSlots).toHaveLength(2);
+    expect(sunSlots[0]).toMatchObject({ location: 'Beletime · Team A', timeLabel: '7:00 PM', leaderName: 'Andrew' });
+    expect(sunSlots[1]).toMatchObject({ location: 'Kip Mall Tampoi · Team B', timeLabel: '7:00 PM', leaderName: 'Jesse' });
+    expect(slots.some((s) => s.dayDate === '2026-12-21')).toBe(false);
   });
 
   it('supports transport request and pickup area on /register, surfaces it in /admin and CSV export', async () => {
@@ -2928,7 +2934,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
     expect(pubText).not.toContain('Farah Nadia');
 
     const pubTasek = pubRes.body.slots.find(
-      (s: { dayDate: string; location: string }) => s.dayDate === '2026-12-17' && s.location === 'Tasek'
+      (s: { dayDate: string; location: string }) => s.dayDate === '2026-12-17' && s.location === 'Tasek Central'
     );
     expect(pubTasek).toMatchObject({ guestSignupsCount: 2, guestSeatsCount: 4 });
 
@@ -2952,7 +2958,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
     });
 
     const adminTasek = adminRes.body.slots.find(
-      (s: { dayDate: string; location: string }) => s.dayDate === '2026-12-17' && s.location === 'Tasek'
+      (s: { dayDate: string; location: string }) => s.dayDate === '2026-12-17' && s.location === 'Tasek Central'
     );
     expect(adminTasek.guestSignups).toHaveLength(2);
     expect(adminTasek.guestSignups.map((g: { name: string }) => g.name).sort()).toEqual([

@@ -7105,6 +7105,7 @@ export class ArcadeDatabase {
       leaderName: 'Andrew',
       meetingPoint: 'Beletime Entrance',
       cardsPlanted: 30,
+      highlightNote: 'Day 3 — 30 invitations planted across Beletime & young adults ready to bring friends!',
       sortOrder: 1,
       roster: [
         { name: 'Keshwin Logaraja' },
@@ -7121,46 +7122,100 @@ export class ArcadeDatabase {
     {
       dayDate: '2026-12-17',
       dayLabel: 'Thursday · 17 Dec',
-      location: 'Tasek',
-      timeLabel: '8:00 PM',
+      location: 'Tasek Central',
+      timeLabel: '7:45 PM',
       leaderName: 'Andrew',
+      meetingPoint: 'Mall Entrance (in front of McDonald’s)',
       cardsPlanted: 40,
+      highlightNote: 'Day 4 record-breaking team of 15 — 40 cards planted & Christmas Arcade launched live!',
       sortOrder: 1,
       roster: [
-        { name: 'Andrew' },
         { name: 'Keshwin Logaraja' },
         { name: 'Jesse' },
+        { name: 'Andrew' },
+        { name: 'Roshan Mahen' },
+        { name: 'Gabriel' },
+        { name: 'Gaby' },
+        { name: 'Hannah G' },
         { name: 'Michelle K' },
         { name: 'Raveena' },
-        { name: 'Hannah G' },
+        { name: 'Paulina' },
+        { name: 'Femilia' },
+        { name: 'Sheela' },
+        { name: 'Darwin' },
+        { name: 'Guna' },
+        { name: 'Jayden' },
       ],
     },
     {
       dayDate: '2026-12-18',
       dayLabel: 'Friday · 18 Dec',
-      location: 'Tasek',
-      timeLabel: '8:30 PM',
+      location: 'Kip Mall Tampoi',
+      timeLabel: '8:00 PM',
       leaderName: 'Andrew',
+      meetingPoint: 'Lionmas Entrance (Mall Parking)',
+      cardsPlanted: 50,
+      highlightNote: 'Day 5 — 50 invitation cards planted at Kip Mall Tampoi & broke past 100+ outreach guest sign-ups!',
       sortOrder: 1,
-      roster: [{ name: 'Andrew' }, { name: 'David Prakash' }],
+      roster: [
+        { name: 'Keshwin Logaraja' },
+        { name: 'Jesse' },
+        { name: 'Andrew' },
+        { name: 'Roshan Mahen' },
+        { name: 'Shane' },
+        { name: 'Paulina' },
+        { name: 'Michael' },
+        { name: 'Adriel' },
+        { name: 'Peter' },
+        { name: 'Reuben' },
+      ],
     },
     {
       dayDate: '2026-12-20',
       dayLabel: 'Sunday Night · 20 Dec',
-      location: 'Mid Valley',
+      location: 'Beletime · Team A',
       timeLabel: '7:00 PM',
       leaderName: 'Andrew',
+      meetingPoint: 'Beletime Entrance',
+      highlightNote: 'ONE LAST ROUND THIS YEAR — Team A! Meet 7:00 PM for gifts, game boards & postcards.',
       sortOrder: 1,
-      roster: [{ name: 'Andrew' }, { name: 'Keshwin Logaraja' }],
+      roster: [
+        { name: 'Keshwin Logaraja' },
+        { name: 'Andrew' },
+        { name: 'Hannah G' },
+        { name: 'Siva' },
+        { name: 'Raveena' },
+        { name: 'Darwin' },
+        { name: 'Adrian' },
+        { name: 'Sophia' },
+        { name: 'Femilia' },
+        { name: 'Michelle K' },
+        { name: 'Shane' },
+        { name: 'Michael' },
+      ],
     },
     {
-      dayDate: '2026-12-21',
-      dayLabel: 'Monday · 21 Dec',
-      location: 'Paradigm Mall',
-      timeLabel: '7:30 PM',
-      leaderName: 'Andrew',
-      sortOrder: 1,
-      roster: [{ name: 'Andrew' }, { name: 'Keshwin Logaraja' }],
+      dayDate: '2026-12-20',
+      dayLabel: 'Sunday Night · 20 Dec',
+      location: 'Kip Mall Tampoi · Team B',
+      timeLabel: '7:00 PM',
+      leaderName: 'Jesse',
+      meetingPoint: 'Mall Entrance',
+      highlightNote: 'ONE LAST ROUND THIS YEAR — Team B! Meet 7:00 PM for gifts, game boards & postcards.',
+      sortOrder: 2,
+      roster: [
+        { name: 'Jesse' },
+        { name: 'Roshan Mahen' },
+        { name: 'Sam' },
+        { name: 'Isaac' },
+        { name: 'Reuben' },
+        { name: 'Edriel' },
+        { name: 'Guna' },
+        { name: 'Amalda' },
+        { name: 'Selena' },
+        { name: 'Lavanya' },
+        { name: 'Samuel' },
+      ],
     },
   ];
 
@@ -7371,6 +7426,66 @@ export class ArcadeDatabase {
       changed = true;
     }
 
+    // Retire Mon 21 Dec Paradigm Mall (Sun 20 Dec is confirmed "ONE LAST ROUND THIS YEAR"; Monday starts Follow-Up)
+    const retiredMon21 = this.db
+      .prepare(
+        "SELECT id FROM evangelism_slots WHERE day_date = '2026-12-21' AND LOWER(location) LIKE '%paradigm%'"
+      )
+      .all() as Array<{ id: number }>;
+    for (const r of retiredMon21) {
+      const realSignups = (
+        this.db
+          .prepare(
+            "SELECT COUNT(*) AS cnt FROM evangelism_signups WHERE slot_id = ? AND normalized_phone NOT LIKE 'roster:%'"
+          )
+          .get(r.id) as { cnt: number }
+      ).cnt;
+      if (realSignups === 0) {
+        this.db.prepare('DELETE FROM evangelism_signups WHERE slot_id = ?').run(r.id);
+        this.db.prepare('DELETE FROM evangelism_slots WHERE id = ?').run(r.id);
+        deletedSlotIds.push(r.id);
+      } else {
+        this.db.prepare('UPDATE evangelism_slots SET is_active = 0 WHERE id = ?').run(r.id);
+      }
+      changed = true;
+    }
+
+    // Ensure Sun 20 Dec Team B (Kip Mall Tampoi · Team B, sort_order = 2) exists on live DBs that only had 1 Sun 20 slot
+    const sun20TeamA = this.db
+      .prepare("SELECT id FROM evangelism_slots WHERE day_date = '2026-12-20' AND sort_order = 1 LIMIT 1")
+      .get() as { id: number } | undefined;
+    const sun20TeamB = this.db
+      .prepare("SELECT id FROM evangelism_slots WHERE day_date = '2026-12-20' AND sort_order = 2 LIMIT 1")
+      .get() as { id: number } | undefined;
+    if (sun20TeamA && !sun20TeamB) {
+      const teamBSpec = ArcadeDatabase.CONFIRMED_EVANGELISM_SCHEDULE.find(
+        (d) => d.dayDate === '2026-12-20' && d.sortOrder === 2
+      );
+      if (teamBSpec) {
+        this.db
+          .prepare(
+            `INSERT INTO evangelism_slots (
+               day_date, day_label, location, time_label, leader_name,
+               meeting_point, cards_planted, highlight_note,
+               sort_order, is_active, created_at
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
+          )
+          .run(
+            teamBSpec.dayDate,
+            teamBSpec.dayLabel,
+            teamBSpec.location,
+            teamBSpec.timeLabel,
+            teamBSpec.leaderName,
+            teamBSpec.meetingPoint || '',
+            teamBSpec.cardsPlanted || 0,
+            teamBSpec.highlightNote || '',
+            teamBSpec.sortOrder,
+            createdAt
+          );
+        changed = true;
+      }
+    }
+
     const findSlot = this.db.prepare(
       'SELECT * FROM evangelism_slots WHERE day_date = ? AND sort_order = ? LIMIT 1'
     );
@@ -7419,16 +7534,17 @@ export class ArcadeDatabase {
           slot.location.toLowerCase() === 'tampoi') ||
         (slot.day_date === '2026-12-17' &&
           slot.sort_order === 1 &&
-          slot.location === 'Tasek' &&
-          slot.time_label === '7:30 PM') ||
+          slot.location === 'Tasek') ||
         (slot.day_date === '2026-12-17' &&
           slot.sort_order === 2 &&
           slot.location.toLowerCase().includes('bukit indah') &&
           slot.time_label === '7:00 PM') ||
+        (slot.day_date === '2026-12-18' &&
+          slot.sort_order === 1 &&
+          slot.location === 'Tasek') ||
         (slot.day_date === '2026-12-20' &&
           slot.sort_order === 1 &&
-          (slot.location === 'Tasek' ||
-            (slot.location === 'Mid Valley' && slot.time_label === '7:45 PM'))) ||
+          (slot.location === 'Tasek' || slot.location === 'Mid Valley')) ||
         (slot.day_date === '2026-12-21' &&
           slot.sort_order === 1 &&
           slot.location === 'Paradigm Mall' &&
@@ -7464,7 +7580,7 @@ export class ArcadeDatabase {
         changed = true;
       }
 
-      // Sync roster members for Dec 14–17 confirmed group rosters (deduplicating against existing website sign-ups)
+      // Sync roster members for Dec 14–20 confirmed group rosters (deduplicating against existing website sign-ups)
       const shouldSyncRoster =
         hasRosterAlready === 0 ||
         isOldPlaceholder ||
@@ -7473,7 +7589,9 @@ export class ArcadeDatabase {
         item.dayDate === '2026-12-14' ||
         item.dayDate === '2026-12-15' ||
         item.dayDate === '2026-12-16' ||
-        item.dayDate === '2026-12-17';
+        item.dayDate === '2026-12-17' ||
+        item.dayDate === '2026-12-18' ||
+        item.dayDate === '2026-12-20';
       if (shouldSyncRoster) {
         const existingNamesOnSlot = (
           this.db

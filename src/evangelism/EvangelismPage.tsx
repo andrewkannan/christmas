@@ -43,7 +43,7 @@ const COPY = {
     title: 'Christmas Evangelism',
     subtitle:
       'Step onto the streets of Johor Bahru together — share the joy, hope, and love of Jesus this December.',
-    statDates: 'Dec 14 – 21',
+    statDates: 'Dec 14 – 20',
     statSlots: (n: number) => `${n} Outreach Slots`,
     statJoined: (n: number) => `${n} Sign-Ups`,
     statCards: (n: number) => `${n} Cards Planted`,
@@ -127,7 +127,7 @@ const COPY = {
     title: 'கிறிஸ்துமஸ் நற்செய்தி ஊழியம்',
     subtitle:
       'ஜொகூர் பாரு முழுவதும் இயேசுவின் அன்பையும் மகிழ்ச்சியையும் பகிர நமது குழுவுடன் இணையுங்கள்!',
-    statDates: 'டிச 14 – 21',
+    statDates: 'டிச 14 – 20',
     statSlots: (n: number) => `${n} ஊழிய இடங்கள்`,
     statJoined: (n: number) => `${n} பதிவுகள்`,
     statCards: (n: number) => `${n} அழைப்பிதழ்கள் வழங்கப்பட்டன`,
