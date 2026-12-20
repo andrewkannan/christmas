@@ -7177,7 +7177,9 @@ export class ArcadeDatabase {
       timeLabel: '7:00 PM',
       leaderName: 'Andrew',
       meetingPoint: 'Beletime Entrance',
-      highlightNote: 'ONE LAST ROUND THIS YEAR — Team A! Meet 7:00 PM for gifts, game boards & postcards.',
+      cardsPlanted: 100,
+      highlightNote:
+        'Day 6 Finale — 100 invitation cards planted across Beletime & Kip Mall Tampoi! Both teams celebrated dinner together!',
       sortOrder: 1,
       roster: [
         { name: 'Keshwin Logaraja' },
@@ -7189,9 +7191,9 @@ export class ArcadeDatabase {
         { name: 'Adrian' },
         { name: 'Sophia' },
         { name: 'Femilia' },
-        { name: 'Michelle K' },
         { name: 'Shane' },
         { name: 'Michael' },
+        { name: 'Peter' },
       ],
     },
     {
@@ -7201,7 +7203,8 @@ export class ArcadeDatabase {
       timeLabel: '7:00 PM',
       leaderName: 'Jesse',
       meetingPoint: 'Mall Entrance',
-      highlightNote: 'ONE LAST ROUND THIS YEAR — Team B! Meet 7:00 PM for gifts, game boards & postcards.',
+      highlightNote:
+        'Day 6 Finale — Team B reached Kip Mall Tampoi & joined Team A for fellowship dinner (100 combined cards planted)!',
       sortOrder: 2,
       roster: [
         { name: 'Jesse' },
@@ -7564,7 +7567,12 @@ export class ArcadeDatabase {
       const needMeetSync = Boolean(
         item.meetingPoint && (!(slot.meeting_point || '').trim() || isOldDec16KipMall)
       );
-      const needHighlightSync = Boolean(item.highlightNote && !(slot.highlight_note || '').trim());
+      const isOldDec20PreWrapNote =
+        slot.day_date === '2026-12-20' &&
+        (slot.highlight_note || '').includes('ONE LAST ROUND THIS YEAR');
+      const needHighlightSync = Boolean(
+        item.highlightNote && (!(slot.highlight_note || '').trim() || isOldDec20PreWrapNote)
+      );
       if (needCardsSync || needMeetSync || needHighlightSync) {
         this.db
           .prepare(
@@ -7573,11 +7581,27 @@ export class ArcadeDatabase {
                    WHEN TRIM(meeting_point) = '' OR (day_date = '2026-12-16' AND sort_order = 1 AND LOWER(TRIM(meeting_point)) = 'kip mall parking')
                    THEN ? ELSE meeting_point END,
                  cards_planted = CASE WHEN cards_planted = 0 THEN ? ELSE cards_planted END,
-                 highlight_note = CASE WHEN TRIM(highlight_note) = '' THEN ? ELSE highlight_note END
+                 highlight_note = CASE
+                   WHEN TRIM(highlight_note) = '' OR (day_date = '2026-12-20' AND highlight_note LIKE '%ONE LAST ROUND THIS YEAR%')
+                   THEN ? ELSE highlight_note END
              WHERE id = ?`
           )
           .run(item.meetingPoint || '', item.cardsPlanted || 0, item.highlightNote || '', slot.id);
         changed = true;
+      }
+
+      // On Sun 20 Dec Team A, replace pre-event roster:michelle-k with confirmed Peter if present
+      if (item.dayDate === '2026-12-20' && item.sortOrder === 1) {
+        const oldMichelle = this.db
+          .prepare(
+            "SELECT id FROM evangelism_signups WHERE slot_id = ? AND normalized_phone = 'roster:michelle-k'"
+          )
+          .get(slot.id) as { id: number } | undefined;
+        if (oldMichelle) {
+          this.db.prepare('DELETE FROM evangelism_signups WHERE id = ?').run(oldMichelle.id);
+          deletedSignupIds.push(oldMichelle.id);
+          changed = true;
+        }
       }
 
       // Sync roster members for Dec 14–20 confirmed group rosters (deduplicating against existing website sign-ups)

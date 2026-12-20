@@ -401,7 +401,10 @@ export function EvangelismPage() {
 
   const impactDays = useMemo(() => {
     const activeImpact = slots.filter(
-      (s) => (s.cardsPlanted || 0) > 0 || (s.guestSignupsCount || 0) > 0
+      (s) =>
+        (s.cardsPlanted || 0) > 0 ||
+        (s.guestSignupsCount || 0) > 0 ||
+        s.dayDate === '2026-12-20'
     );
     const byDate = new Map<
       string,
@@ -432,7 +435,9 @@ export function EvangelismPage() {
         });
       }
     }
-    return Array.from(byDate.values()).sort((a, b) => a.dayDate.localeCompare(b.dayDate));
+    return Array.from(byDate.values())
+      .filter((d) => d.totalCards > 0 || d.totalGuestSignups > 0)
+      .sort((a, b) => a.dayDate.localeCompare(b.dayDate));
   }, [slots]);
 
   const toggleSlot = (slotId: number, disabled = false) => {
@@ -646,8 +651,11 @@ export function EvangelismPage() {
             {impactDays.length > 0 && (
               <div className="evang-impact-list">
                 {impactDays.map((day) => {
-                  const isMergedNight = day.slots.length > 1;
-                  const titleText = day.slots.map((s) => s.location).join(' & ');
+                  const cardsSlots = day.slots.filter((s) => s.cardsPlanted > 0);
+                  const isMultiCardsNight = cardsSlots.length > 1;
+                  const titleText = day.slots
+                    .map((s) => s.location.replace(/\s*·\s*Team\s+[AB]$/i, ''))
+                    .join(' & ');
                   return (
                     <div
                       key={`impact-${day.dayDate}`}
@@ -660,18 +668,16 @@ export function EvangelismPage() {
                             {splitDayBadge(day.dayLabel).dateText}
                           </span>
                         </div>
-                        {isMergedNight ? (
+                        {isMultiCardsNight ? (
                           <div className="evang-impact-row__cards-multi">
-                            {day.slots
-                              .filter((s) => s.cardsPlanted > 0)
-                              .map((s) => (
-                                <span
-                                  key={`cards-${s.id}`}
-                                  className="evang-impact-row__card-chip"
-                                >
-                                  🔥 {s.location}: {t.cardsShort(s.cardsPlanted)}
-                                </span>
-                              ))}
+                            {cardsSlots.map((s) => (
+                              <span
+                                key={`cards-${s.id}`}
+                                className="evang-impact-row__card-chip"
+                              >
+                                🔥 {s.location}: {t.cardsShort(s.cardsPlanted)}
+                              </span>
+                            ))}
                           </div>
                         ) : (
                           day.totalCards > 0 && (

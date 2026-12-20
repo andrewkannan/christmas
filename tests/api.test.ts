@@ -1907,8 +1907,11 @@ describe('Christmas Pocket Arcade API & Security', () => {
       timeLabel: '7:00 PM',
       leaderName: 'Andrew',
       meetingPoint: 'Beletime Entrance',
+      cardsPlanted: 100,
       volunteerCount: 12,
     });
+    expect(sundaySlots[0].members.map((m: { name: string }) => m.name)).toContain('Peter');
+    expect(sundaySlots[0].members.map((m: { name: string }) => m.name)).not.toContain('Michelle K');
     expect(sundaySlots[1]).toMatchObject({
       dayLabel: 'Sunday Night · 20 Dec',
       location: 'Kip Mall Tampoi · Team B',
@@ -2079,7 +2082,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
     expect(adminOverview.body).toMatchObject({
       totalSlotSignups: 83, // 80 pre-seeded confirmed Dec 14–20 roster entries + 3 Esther Tan sign-ups
       totalNeedTransport: 1,
-      totalCardsPlanted: 265, // 51 (Mon Tampoi) + 54 (Villa Kristal) + 40 (Beletime) + 30 (Wed Beletime) + 40 (Thu Tasek Central) + 50 (Fri Kip Mall Tampoi)
+      totalCardsPlanted: 365, // 51 (Mon Tampoi) + 54 (Villa Kristal) + 40 (Beletime) + 30 (Wed Beletime) + 40 (Thu Tasek Central) + 50 (Fri Kip Mall Tampoi) + 100 (Sun Day 6)
       activeSlotsCount: 9,
     });
 
