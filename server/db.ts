@@ -765,30 +765,11 @@ export class ArcadeDatabase {
         }
       }
 
-      // Ensure default follow-up team accounts (Roshan, Paulina, Jesse) exist on live Postgres DB too
+      // Ensure default follow-up team accounts exist on live Postgres DB too
       const newlySeededFollowups = this.ensureDefaultFollowupAccounts();
       if (typeof adapter.upsertTeamUser === 'function') {
         for (const fu of newlySeededFollowups) {
           await adapter.upsertTeamUser(fu);
-        }
-      }
-
-      // Auto-assign all existing JB transport-needed guests to Roshan (Transport Coordinator)
-      const reassignedTransport = this.autoAssignTransportGuestsToRoshan();
-      if (reassignedTransport.soulIds.length > 0 && adapter.upsertSoulRegistration) {
-        for (const id of reassignedTransport.soulIds) {
-          const row = this.db
-            .prepare('SELECT * FROM soul_registrations WHERE id = ?')
-            .get(id) as unknown as PersistedSoulRegistrationRow | undefined;
-          if (row) await adapter.upsertSoulRegistration(row);
-        }
-      }
-      if (reassignedTransport.leadIds.length > 0 && typeof adapter.upsertLead === 'function') {
-        for (const id of reassignedTransport.leadIds) {
-          const row = this.db
-            .prepare('SELECT * FROM leads WHERE id = ?')
-            .get(id) as unknown as PersistedLeadRow | undefined;
-          if (row) await adapter.upsertLead(row);
         }
       }
     } else {
@@ -1457,7 +1438,6 @@ export class ArcadeDatabase {
     }
 
     this.ensureDefaultFollowupAccounts();
-    this.autoAssignTransportGuestsToRoshan();
 
     const dirCols = this.db.prepare('PRAGMA table_info(member_directory)').all() as Array<{ name: string }>;
     if (!dirCols.some((c) => c.name === 'default_seats')) {
@@ -2067,9 +2047,6 @@ export class ArcadeDatabase {
         nextIsChurchMember,
         id
       );
-    if (nextNeedsTransport === 1) {
-      this.autoAssignTransportGuestsToRoshan();
-    }
     this.syncLeadById(id);
 
     // Log gift handoff when newly marked claimed from /team
@@ -3024,8 +3001,8 @@ export class ArcadeDatabase {
   }
 
   /**
-   * Idempotently ensures the 4 configured Follow-Up Team accounts (Roshan, Paulina, Jesse, AK)
-   * exist with role='followup' and their configured passcodes (RS2612, PL2612, JS2612, AK2612).
+   * Idempotently ensures the 8 configured Follow-Up Team accounts exist with role='followup'
+   * and their configured passcodes (RS2612, PL2612, JS2612, AK2612, HN2612, SL2612, KM2612, NC2612).
    * If a legacy 'member' row with the same name already exists in Postgres, upgrades it to 'followup'.
    */
   ensureDefaultFollowupAccounts(): PersistedTeamUserRow[] {
@@ -3034,6 +3011,10 @@ export class ArcadeDatabase {
       { name: 'Paulina', passcode: process.env.FOLLOWUP_PIN_PAULINA || 'PL2612' },
       { name: 'Jesse', passcode: process.env.FOLLOWUP_PIN_JESSE || 'JS2612' },
       { name: 'AK', passcode: process.env.FOLLOWUP_PIN_AK || 'AK2612' },
+      { name: 'Hannah', passcode: process.env.FOLLOWUP_PIN_HANNAH || 'HN2612' },
+      { name: 'Selena Frederica', passcode: process.env.FOLLOWUP_PIN_SELENA || 'SL2612' },
+      { name: 'Michelle', passcode: process.env.FOLLOWUP_PIN_MICHELLE || 'KM2612' },
+      { name: 'Nancy', passcode: process.env.FOLLOWUP_PIN_NANCY || 'NC2612' },
     ];
     const touched: PersistedTeamUserRow[] = [];
     const nowIso = new Date(this.now()).toISOString();
@@ -3554,7 +3535,6 @@ export class ArcadeDatabase {
     actor: TeamSessionUser
   ): { ok: true } | { ok: false; status: number; error: string } {
     const nowIso = new Date(this.now()).toISOString();
-    const roshan = this.getTransportCoordinator();
 
     if (source === 'register') {
       const sr = this.db
@@ -3655,15 +3635,9 @@ export class ArcadeDatabase {
         (patch.transportDriver !== undefined && nextDriver !== (sr.transport_driver || '')) ||
         nextTStatus !== prevTStatus;
 
-      // Auto-assign to Roshan whenever JB transport is active
-      let nextAssigneeId = sr.assigned_to_member_id ?? null;
-      let nextAssigneeName = sr.assigned_to_name || '';
-      let autoAssignedRoshan = false;
-      if (!isSgSoul && nextTransport && roshan && nextAssigneeId !== roshan.id) {
-        nextAssigneeId = roshan.id;
-        nextAssigneeName = roshan.name;
-        autoAssignedRoshan = true;
-      }
+      // Keep the guest's follow-up assignee intact; Roshan automatically sees all JB transport guests in his Transport Queue
+      const nextAssigneeId = sr.assigned_to_member_id ?? null;
+      const nextAssigneeName = sr.assigned_to_name || '';
 
       this.db
         .prepare(
@@ -3730,16 +3704,6 @@ export class ArcadeDatabase {
         });
       }
 
-      if (autoAssignedRoshan && roshan) {
-        this.insertFollowupActionLog({
-          actor,
-          recordSource: 'register',
-          recordId: sr.id,
-          guestName: sr.soul_name,
-          actionType: 'assigned',
-          detail: `Auto-assigned to ${roshan.name} (Transport)`,
-        });
-      }
       if (outcomeChanged) {
         this.insertFollowupActionLog({
           actor,
@@ -3869,14 +3833,8 @@ export class ArcadeDatabase {
       (patch.transportDriver !== undefined && nextDriver !== (lead.transport_driver || '')) ||
       nextTStatus !== prevTStatus;
 
-    let nextAssigneeId = lead.assigned_to_member_id ?? null;
-    let nextAssigneeName = lead.assigned_to_name || '';
-    let autoAssignedRoshan = false;
-    if (!isSgLead && nextTransport && roshan && nextAssigneeId !== roshan.id) {
-      nextAssigneeId = roshan.id;
-      nextAssigneeName = roshan.name;
-      autoAssignedRoshan = true;
-    }
+    const nextAssigneeId = lead.assigned_to_member_id ?? null;
+    const nextAssigneeName = lead.assigned_to_name || '';
 
     this.db
       .prepare(
@@ -3927,16 +3885,6 @@ export class ArcadeDatabase {
       });
     }
 
-    if (autoAssignedRoshan && roshan) {
-      this.insertFollowupActionLog({
-        actor,
-        recordSource: 'arcade',
-        recordId: lead.id,
-        guestName: lead.name,
-        actionType: 'assigned',
-        detail: `Auto-assigned to ${roshan.name} (Transport)`,
-      });
-    }
     if (outcomeChanged) {
       this.insertFollowupActionLog({
         actor,
@@ -5270,7 +5218,6 @@ export class ArcadeDatabase {
 
     const confirmationCode = this.generateUniqueSoulConfirmationCode(isSgCampus ? 'SG' : 'KOG');
     const createdAt = new Date(this.now()).toISOString();
-    const roshan = !isSgCampus && needsTransport ? this.getTransportCoordinator() : null;
 
     const info = this.db
       .prepare(
@@ -5278,9 +5225,8 @@ export class ArcadeDatabase {
            client_request_id, confirmation_code, person_type, member_name, member_phone,
            member_normalized_phone, church_zone, soul_name, member_count,
            soul_phone, soul_normalized_phone, address, needs_transport, pickup_area, attended,
-           attended_at, whatsapp_sent, notes, created_at,
-           assigned_to_member_id, assigned_to_name
-         ) VALUES (?, ?, 'direct_guest', ?, '', '', ?, ?, ?, ?, ?, ?, ?, ?, 0, '', 0, '', ?, ?, ?)`
+           attended_at, whatsapp_sent, notes, created_at
+         ) VALUES (?, ?, 'direct_guest', ?, '', '', ?, ?, ?, ?, ?, ?, ?, ?, 0, '', 0, '', ?)`
       )
       .run(
         clientRequestId,
@@ -5294,9 +5240,7 @@ export class ArcadeDatabase {
         pickupArea,
         needsTransport ? 1 : 0,
         pickupArea,
-        createdAt,
-        roshan ? roshan.id : null,
-        roshan ? roshan.name : ''
+        createdAt
       );
 
     const newId = Number(info.lastInsertRowid);
@@ -5544,9 +5488,6 @@ export class ArcadeDatabase {
         id
       );
 
-    if (nextNeedsTransport === 1) {
-      this.autoAssignTransportGuestsToRoshan();
-    }
     this.syncSoulRegistrationById(id);
 
     // Keep any merged arcade lead row with the same phone in sync for attendance & transport

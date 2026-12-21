@@ -828,9 +828,13 @@ describe('Christmas Pocket Arcade API & Security', () => {
       (u: { role: string }) => u.role !== 'followup'
     );
     expect(nonFollowupUsers).toHaveLength(2);
-    expect(listRes.body.users.filter((u: { role: string }) => u.role === 'followup')).toHaveLength(4);
+    expect(listRes.body.users.filter((u: { role: string }) => u.role === 'followup')).toHaveLength(8);
     expect(JSON.stringify(listRes.body)).not.toContain('AK2708');
     expect(JSON.stringify(listRes.body)).not.toContain('AK2612');
+    expect(JSON.stringify(listRes.body)).not.toContain('HN2612');
+    expect(JSON.stringify(listRes.body)).not.toContain('SL2612');
+    expect(JSON.stringify(listRes.body)).not.toContain('KM2612');
+    expect(JSON.stringify(listRes.body)).not.toContain('NC2612');
     expect(JSON.stringify(listRes.body)).not.toContain('GL1905');
     expect(JSON.stringify(listRes.body)).not.toContain('RS2612');
 
@@ -3540,7 +3544,16 @@ describe('Christmas Pocket Arcade API & Security', () => {
 
     const initOverview = await adminAgent.get('/api/team/admin-overview').expect(200);
     const followupTeam = initOverview.body.followupTeam as Array<{ id: number; name: string }>;
-    expect(followupTeam.map((m) => m.name)).toEqual(['Roshan', 'Paulina', 'Jesse', 'AK']);
+    expect(followupTeam.map((m) => m.name)).toEqual([
+      'Roshan',
+      'Paulina',
+      'Jesse',
+      'AK',
+      'Hannah',
+      'Selena Frederica',
+      'Michelle',
+      'Nancy',
+    ]);
     expect(initOverview.body.followupMonitor.unassignedJbGuestsCount).toBe(4);
 
     const roshan = followupTeam.find((m) => m.name === 'Roshan')!;
@@ -3606,6 +3619,30 @@ describe('Christmas Pocket Arcade API & Security', () => {
       .send({ pin: 'AK2612' })
       .expect(200);
     expect(akLogin.body.user).toMatchObject({ name: 'AK', role: 'followup' });
+
+    const hannahAgent = request.agent(app);
+    expect(
+      (await hannahAgent.post('/api/team/login').set('X-Forwarded-For', '203.0.113.101').send({ pin: 'HN2612' }).expect(200))
+        .body.user
+    ).toMatchObject({ name: 'Hannah', role: 'followup' });
+
+    const selenaAgent = request.agent(app);
+    expect(
+      (await selenaAgent.post('/api/team/login').set('X-Forwarded-For', '203.0.113.102').send({ pin: 'SL2612' }).expect(200))
+        .body.user
+    ).toMatchObject({ name: 'Selena Frederica', role: 'followup' });
+
+    const michelleAgent = request.agent(app);
+    expect(
+      (await michelleAgent.post('/api/team/login').set('X-Forwarded-For', '203.0.113.103').send({ pin: 'KM2612' }).expect(200))
+        .body.user
+    ).toMatchObject({ name: 'Michelle', role: 'followup' });
+
+    const nancyAgent = request.agent(app);
+    expect(
+      (await nancyAgent.post('/api/team/login').set('X-Forwarded-For', '203.0.113.104').send({ pin: 'NC2612' }).expect(200))
+        .body.user
+    ).toMatchObject({ name: 'Nancy', role: 'followup' });
 
     // 5. Strict isolation: Roshan ONLY sees his assigned guest(s) and is blocked from admin routes & Paulina's guest!
     const roshanOverview = await roshanAgent.get('/api/team/admin-overview').expect(200);
@@ -3759,9 +3796,9 @@ describe('Christmas Pocket Arcade API & Security', () => {
       (r: { soulName: string }) => r.soulName === 'Transport Rider Two'
     );
 
-    // Rider One was auto-assigned to Roshan right at sign-up!
-    expect(rider1.assignedToMemberId).toBe(roshan.id);
-    expect(rider1.assignedToName).toBe('Roshan');
+    // Rider One is NOT forced to Roshan at sign-up — can be assigned to anyone, while Roshan sees it in his Transport Queue!
+    expect(rider1.assignedToMemberId).toBeNull();
+    expect(roshan.name).toBe('Roshan');
 
     // Assign Rider Two to Paulina first
     await adminAgent
@@ -3772,7 +3809,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
       })
       .expect(200);
 
-    // Paulina signs in and flags Rider Two as Needs Transport -> auto-assigns to Roshan!
+    // Paulina signs in and flags Rider Two as Needs Transport -> stays assigned to Paulina AND appears in Roshan's Transport Queue!
     const paulinaAgent = request.agent(app);
     await paulinaAgent
       .post('/api/team/login')
@@ -3814,7 +3851,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
       (r: { soulName: string }) => r.soulName === 'Transport Rider One'
     );
     expect(updatedRider1).toMatchObject({
-      assignedToName: 'Roshan',
+      assignedToMemberId: null,
       needsTransport: true,
       pickupArea: 'Tampoi Giant Main Entrance',
       transportPickupTime: '6:45 PM',
@@ -3826,7 +3863,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
       (r: { soulName: string }) => r.soulName === 'Transport Rider Two'
     );
     expect(updatedRider2).toMatchObject({
-      assignedToName: 'Roshan',
+      assignedToName: 'Paulina',
       needsTransport: true,
       pickupArea: 'Skudai Taman U',
     });
