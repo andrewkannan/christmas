@@ -22160,3 +22160,841 @@ body:has(.evang-page) {
   border-color: #b45309;
   color: #ffffff;
 }
+
+/* ==========================================================================
+   /come — JB Christmas Eve Door Check-In & Walk-In Crew Station
+   ========================================================================== */
+
+.come-shell {
+  min-height: 100vh;
+  background: #f8f5ef;
+  color: #1f1712;
+  padding-bottom: 84px;
+  font-family: inherit;
+}
+
+.come-hero {
+  background: linear-gradient(145deg, #4b0c12 0%, #7d151e 55%, #123c2a 100%);
+  color: #fffaf0;
+  padding: 16px 16px 18px;
+}
+
+.come-hero__top {
+  max-width: 1040px;
+  margin: 0 auto 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.come-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.come-brand__logo {
+  border-radius: 999px;
+  border: 2px solid rgba(251, 191, 36, 0.7);
+  background: #7d151e;
+}
+
+.come-brand__kicker {
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: #fcd34d;
+}
+
+.come-brand__title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.come-hero__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.come-crew-chip {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+}
+
+.come-icon-btn {
+  min-width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+}
+
+.come-icon-btn--text {
+  font-size: 0.78rem;
+  padding: 0 12px;
+}
+
+.come-headcount {
+  max-width: 1040px;
+  margin: 0 auto;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 16px;
+  padding: 14px 16px;
+}
+
+.come-headcount__main {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.come-headcount__label {
+  font-size: 0.76rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: rgba(255, 250, 240, 0.82);
+  font-weight: 700;
+}
+
+.come-headcount__value {
+  font-size: 2.35rem;
+  font-weight: 900;
+  line-height: 1.05;
+  color: #fff;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.come-headcount__of {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: rgba(255, 250, 240, 0.85);
+}
+
+.come-headcount__pct {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #fcd34d;
+}
+
+.come-progress-track {
+  margin-top: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+
+.come-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #34d399, #fbbf24);
+  transition: width 0.25s ease;
+}
+
+.come-kpi-row {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.come-kpi {
+  background: rgba(15, 23, 42, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+.come-kpi--gold {
+  background: rgba(217, 119, 6, 0.28);
+  border-color: rgba(252, 211, 77, 0.45);
+}
+
+.come-kpi__label {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: rgba(255, 250, 240, 0.8);
+}
+
+.come-kpi__val {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #fff;
+}
+
+.come-kpi__val small {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: rgba(255, 250, 240, 0.76);
+}
+
+.come-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: rgba(248, 245, 239, 0.96);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid #e5dccb;
+  padding: 12px 16px 10px;
+}
+
+.come-search-row {
+  max-width: 1040px;
+  margin: 0 auto 10px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.come-search-wrap {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+
+.come-search-icon {
+  position: absolute;
+  left: 12px;
+  color: #7c6f64;
+  font-size: 1.1rem;
+  pointer-events: none;
+}
+
+.come-search-input {
+  width: 100%;
+  height: 46px;
+  border-radius: 12px;
+  border: 1.5px solid #d6cbb8;
+  background: #fff;
+  padding: 0 36px 0 36px;
+  font-size: 0.98rem;
+  color: #1f1712;
+  outline: none;
+}
+
+.come-search-input:focus {
+  border-color: #8b1e24;
+  box-shadow: 0 0 0 3px rgba(139, 30, 36, 0.12);
+}
+
+.come-search-clear {
+  position: absolute;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: #efe8db;
+  color: #4b3f35;
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+.come-filter-pills {
+  max-width: 1040px;
+  margin: 0 auto;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.come-filter-pills::-webkit-scrollbar {
+  display: none;
+}
+
+.come-pill {
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid #d6cbb8;
+  background: #fff;
+  color: #44372d;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.come-pill.is-active {
+  background: #7d151e;
+  border-color: #7d151e;
+  color: #fff;
+}
+
+.come-body {
+  max-width: 1040px;
+  margin: 14px auto 0;
+  padding: 0 16px;
+}
+
+.come-list {
+  display: grid;
+  gap: 10px;
+}
+
+.come-card {
+  background: #fff;
+  border: 1.5px solid #e4dac8;
+  border-radius: 14px;
+  padding: 13px 14px;
+  box-shadow: 0 1px 3px rgba(31, 23, 18, 0.05);
+}
+
+.come-card.is-checked-in {
+  background: #f2fbf6;
+  border-color: #86efac;
+}
+
+.come-card__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.come-card__info {
+  min-width: 0;
+  flex: 1;
+}
+
+.come-card__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.come-badge {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.come-badge--member { background: #e0e7ff; color: #3730a3; }
+.come-badge--invited { background: #fef3c7; color: #92400e; }
+.come-badge--direct { background: #fce7f3; color: #9d174d; }
+.come-badge--arcade { background: #ede9fe; color: #5b21b6; }
+.come-badge--walkin { background: #dcfce7; color: #166534; }
+.come-badge--transport { background: #ffedd5; color: #9a3412; }
+.come-badge--time { background: #d1fae5; color: #065f46; }
+
+.come-card__name {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: #1f1712;
+  word-break: break-word;
+}
+
+.come-card__meta {
+  margin-top: 3px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.86rem;
+}
+
+.come-card__phone {
+  color: #0f5132;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.come-card__code {
+  color: #7c6f64;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.come-muted {
+  color: #8c7e72;
+}
+
+.come-card__chips {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.come-meta-chip {
+  font-size: 0.78rem;
+  color: #4b3f35;
+  background: #f5efe3;
+  border-radius: 8px;
+  padding: 2px 8px;
+  font-weight: 600;
+}
+
+.come-card__notes {
+  margin: 6px 0 0;
+  font-size: 0.82rem;
+  color: #57483c;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  padding: 4px 8px;
+}
+
+.come-card__controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.come-stepper {
+  display: inline-flex;
+  align-items: center;
+  background: #fef9c3;
+  border: 1.5px solid #eab308;
+  border-radius: 999px;
+  padding: 2px;
+  gap: 4px;
+}
+
+.come-stepper--wide {
+  width: 100%;
+  justify-content: space-between;
+  padding: 4px 6px;
+}
+
+.come-stepper__btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 0;
+  background: #b45309;
+  color: #fff;
+  font-size: 1.2rem;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.come-stepper__btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.come-stepper__val {
+  min-width: 58px;
+  text-align: center;
+  font-size: 0.9rem;
+  color: #713f12;
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 3px;
+}
+
+.come-stepper__val small {
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.come-card__btn-row {
+  display: flex;
+  gap: 6px;
+}
+
+.come-checkin-btn {
+  height: 40px;
+  min-width: 112px;
+  border-radius: 10px;
+  border: 1.5px solid #15803d;
+  background: #15803d;
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 800;
+  padding: 0 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.come-checkin-btn.is-in {
+  background: #fff;
+  color: #15803d;
+}
+
+.come-checkin-btn:disabled {
+  opacity: 0.6;
+}
+
+.come-edit-btn {
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1.5px solid #d6cbb8;
+  background: #fff;
+  color: #3f332a;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.come-edit-btn.is-open {
+  background: #f5efe3;
+  border-color: #7d151e;
+  color: #7d151e;
+}
+
+.come-edit-panel {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed #d6cbb8;
+}
+
+.come-edit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.come-edit-full {
+  grid-column: 1 / -1;
+}
+
+.come-edit-actions {
+  margin-top: 10px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.come-field-label {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #5b4d41;
+  margin-bottom: 4px;
+}
+
+.come-input {
+  width: 100%;
+  height: 42px;
+  border-radius: 10px;
+  border: 1.5px solid #d6cbb8;
+  background: #fff;
+  padding: 0 12px;
+  font-size: 0.94rem;
+  color: #1f1712;
+  outline: none;
+}
+
+.come-input:focus {
+  border-color: #7d151e;
+  box-shadow: 0 0 0 3px rgba(125, 21, 30, 0.12);
+}
+
+.come-combo {
+  position: relative;
+}
+
+.come-combo__input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.come-combo__clear {
+  position: absolute;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 999px;
+  background: #efe8db;
+  color: #4b3f35;
+  cursor: pointer;
+}
+
+.come-combo__menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 40;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: #fff;
+  border: 1.5px solid #d6cbb8;
+  border-radius: 12px;
+  box-shadow: 0 10px 24px rgba(31, 23, 18, 0.14);
+  max-height: 210px;
+  overflow-y: auto;
+}
+
+.come-combo__option {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  padding: 9px 10px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  color: #1f1712;
+  cursor: pointer;
+}
+
+.come-combo__option:hover,
+.come-combo__option.is-selected {
+  background: #fef3c7;
+  color: #7c2d12;
+  font-weight: 700;
+}
+
+.come-btn {
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 11px;
+  border: 0;
+  font-size: 0.92rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.come-btn--walkin {
+  background: linear-gradient(135deg, #9f1239, #7d151e);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(125, 21, 30, 0.25);
+}
+
+.come-btn--primary {
+  background: #15803d;
+  color: #fff;
+}
+
+.come-btn--ghost {
+  background: #efe8db;
+  color: #3f332a;
+}
+
+.come-alert {
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.come-alert--error {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+}
+
+.come-empty {
+  text-align: center;
+  background: #fff;
+  border: 1.5px dashed #d6cbb8;
+  border-radius: 16px;
+  padding: 36px 18px;
+}
+
+.come-empty__title {
+  font-size: 1.08rem;
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+
+.come-empty__sub {
+  margin: 0 0 14px;
+  color: #6b5d50;
+  font-size: 0.9rem;
+}
+
+.come-error-card {
+  max-width: 440px;
+  margin: 80px auto;
+  background: #fff;
+  border-radius: 16px;
+  padding: 28px 24px;
+  text-align: center;
+  border: 1px solid #e4dac8;
+}
+
+.come-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(15, 10, 8, 0.62);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.come-modal {
+  width: 100%;
+  max-width: 460px;
+  max-height: 92vh;
+  overflow-y: auto;
+  background: #fdfbf7;
+  border-radius: 18px;
+  border: 1px solid #e4dac8;
+  padding: 18px;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.28);
+}
+
+.come-modal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.come-modal__head .come-icon-btn {
+  background: #efe8db;
+  color: #3f332a;
+  border-color: #d6cbb8;
+}
+
+.come-modal__title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.come-modal__fields {
+  display: grid;
+  gap: 11px;
+}
+
+.come-toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-weight: 700;
+  color: #065f46;
+  cursor: pointer;
+}
+
+.come-toggle-row input {
+  width: 18px;
+  height: 18px;
+}
+
+.come-modal__footer {
+  margin-top: 16px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.come-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  z-index: 80;
+  background: #1f1712;
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  max-width: calc(100vw - 32px);
+  text-align: center;
+}
+
+@media (max-width: 720px) {
+  .come-kpi-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .come-search-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .come-card__top {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .come-card__controls {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .come-card__controls .come-stepper {
+    width: 100%;
+    justify-content: space-between;
+    padding: 3px 4px;
+  }
+
+  .come-card__btn-row {
+    width: 100%;
+    display: flex;
+    gap: 8px;
+  }
+
+  .come-card__btn-row .come-checkin-btn {
+    flex: 1;
+    height: 44px;
+  }
+
+  .come-card__btn-row .come-edit-btn {
+    height: 44px;
+    padding: 0 16px;
+  }
+
+  .come-edit-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .come-headcount__value {
+    font-size: 2rem;
+  }
+}

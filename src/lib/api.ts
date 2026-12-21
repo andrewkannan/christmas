@@ -8,6 +8,10 @@ import type {
   BoothWinnerRecord,
   BoothWinnersResponse,
   BoothWinnerSubmissionInput,
+  ComeOverviewResponse,
+  ComeRecordPatchInput,
+  ComeWalkInInput,
+  ComeAttendeeRecord,
   CreateHockeyRoomResponse,
   CrownSettingsPatchInput,
   CrownStatusResponse,
@@ -745,6 +749,39 @@ export async function patchFollowupRecord(
   }
 ): Promise<{ ok: true }> {
   const res = await fetch(`/api/team/followup-record/${source}/${recordId}`, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch),
+  });
+  return parseJsonOrThrow(res);
+}
+
+// --- /come Door Check-In & Walk-In Crew Station ---
+
+export async function fetchComeOverview(): Promise<ComeOverviewResponse> {
+  const res = await fetch('/api/team/come/overview', { credentials: 'include' });
+  return parseJsonOrThrow(res);
+}
+
+export async function submitComeWalkIn(
+  input: ComeWalkInInput
+): Promise<{ ok: true; record: ComeAttendeeRecord; created: boolean; overview: ComeOverviewResponse }> {
+  const res = await fetch('/api/team/come/walkin', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  return parseJsonOrThrow(res);
+}
+
+export async function patchComeRecord(
+  source: 'register' | 'arcade',
+  recordId: number,
+  patch: ComeRecordPatchInput
+): Promise<{ ok: true; record: ComeAttendeeRecord; overview: ComeOverviewResponse }> {
+  const res = await fetch(`/api/team/come/${source}/${recordId}`, {
     method: 'PATCH',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },

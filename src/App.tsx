@@ -58,6 +58,7 @@ import { EvangelismPage } from './evangelism/EvangelismPage.tsx';
 import { HomeChurchSelesaJayaPage } from './homechurch/HomeChurchSelesaJayaPage.tsx';
 import { HomeChurchPosterPage } from './homechurch/HomeChurchPosterPage.tsx';
 import { PersonalInvitePage } from './invite/PersonalInvitePage.tsx';
+import { ComeCheckInPage } from './come/ComeCheckInPage.tsx';
 
 type RouteMode =
   | 'player'
@@ -78,6 +79,7 @@ type RouteMode =
   | 'present'
   | 'presentmember'
   | 'poster'
+  | 'come'
   | 'admin';
 
 function resolveRouteMode(pathname: string): RouteMode {
@@ -99,6 +101,7 @@ function resolveRouteMode(pathname: string): RouteMode {
   if (normalized.startsWith('/presentmember')) return 'presentmember';
   if (pathname.startsWith('/present')) return 'present';
   if (pathname.startsWith('/poster')) return 'poster';
+  if (normalized.startsWith('/come')) return 'come';
   if (pathname.startsWith('/admin')) return 'admin';
   return 'player';
 }
@@ -298,7 +301,7 @@ export function App() {
   }, [urlPassToken, volunteerName, boothVoucherCode]);
 
   useEffect(() => {
-    if (routeMode === 'team' || routeMode === 'admin') {
+    if (routeMode === 'team' || routeMode === 'admin' || routeMode === 'come') {
       checkTeamSession()
         .then((res) => {
           setTeamAuthed(res.authenticated);
@@ -335,6 +338,7 @@ export function App() {
     if (
       routeMode === 'team' ||
       routeMode === 'admin' ||
+      routeMode === 'come' ||
       routeMode === 'storyboard' ||
       routeMode === 'register' ||
       routeMode === 'sgregister' ||
@@ -481,6 +485,7 @@ export function App() {
   const isWideRoute =
     routeMode === 'team' ||
     routeMode === 'admin' ||
+    routeMode === 'come' ||
     routeMode === 'storyboard' ||
     routeMode === 'winners' ||
     routeMode === 'register' ||
@@ -522,8 +527,8 @@ export function App() {
         Skip to main content
       </a>
 
-      {/* /register, /reserve, /poster, /present, /presentmember, and /admin own their full-bleed header/chrome. */}
-      {!isGuestInviteRoute && routeMode !== 'present' && routeMode !== 'presentmember' && routeMode !== 'admin' && (
+      {/* /register, /reserve, /poster, /present, /presentmember, /come, and /admin own their full-bleed header/chrome. */}
+      {!isGuestInviteRoute && routeMode !== 'present' && routeMode !== 'presentmember' && routeMode !== 'admin' && routeMode !== 'come' && (
       <header className="top-bar no-print">
         <a
           href={`${routeMode === 'sggame' ? '/sggame' : '/'}${window.location.search}`}
@@ -714,6 +719,25 @@ export function App() {
             onOpenRegister={() => navigateMode('register')}
             onOpenAdmin={() => navigateMode('admin')}
           />
+        ) : routeMode === 'come' ? (
+          teamAuthed === null ? (
+            <div className="card-panel">Checking session…</div>
+          ) : teamAuthed ? (
+            <ComeCheckInPage
+              currentUser={teamUser}
+              onLoggedOut={() => {
+                setTeamUser(null);
+                setTeamAuthed(false);
+              }}
+            />
+          ) : (
+            <TeamLogin
+              onAuthenticated={(user) => {
+                setTeamUser(user);
+                setTeamAuthed(true);
+              }}
+            />
+          )
         ) : routeMode === 'admin' ? (
           teamAuthed === null ? (
             <div className="card-panel">Checking session…</div>

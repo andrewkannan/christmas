@@ -1610,6 +1610,101 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
     })
   );
 
+  // --- /come JB Christmas Eve Door Check-In & Walk-In Crew Station ---
+
+  const ComeWalkInSchema = z.object({
+    name: z.string().trim().min(2, 'Please enter a name (at least 2 characters).').max(80),
+    phone: z.string().trim().min(6, 'Please enter a valid mobile number.').max(30),
+    seats: z.coerce.number().int().min(1).max(50).default(1),
+    location: z.string().trim().max(180).optional(),
+    invitedBy: z.string().trim().max(100).optional(),
+    notes: z.string().trim().max(500).optional(),
+    attended: z.boolean().optional(),
+  });
+
+  const ComeRecordPatchSchema = z.object({
+    attended: z.boolean().optional(),
+    seats: z.coerce.number().int().min(1).max(50).optional(),
+    name: z.string().trim().min(2).max(80).optional(),
+    phone: z.string().trim().max(30).optional(),
+    location: z.string().trim().max(180).optional(),
+    invitedBy: z.string().trim().max(100).optional(),
+    notes: z.string().trim().max(500).optional(),
+  });
+
+  router.get('/team/come/overview', requireActiveTeamAuth, (req, res) => {
+    const actor = res.locals.teamUser as TeamSessionUser;
+    if (actor.role === 'sg_admin') {
+      res.status(403).json({ error: 'Door check-in (/come) is for Johor Bahru crew only.' });
+      return;
+    }
+    const overview = db.getComeOverview(getPublicBaseUrl(req));
+    res.json(overview);
+  });
+
+  router.post(
+    '/team/come/walkin',
+    requireActiveTeamAuth,
+    asyncHandler(async (req, res) => {
+      const actor = res.locals.teamUser as TeamSessionUser;
+      if (actor.role === 'sg_admin') {
+        res.status(403).json({ error: 'Door check-in (/come) is for Johor Bahru crew only.' });
+        return;
+      }
+      const parsed = ComeWalkInSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid walk-in data.' });
+        return;
+      }
+      const result = db.createComeWalkIn(parsed.data, getPublicBaseUrl(req), actor);
+      if (!result.ok) {
+        res.status(result.status).json({ error: result.error });
+        return;
+      }
+      await db.flushPersistence();
+      res.status(result.created ? 201 : 200).json({
+        ok: true,
+        record: result.record,
+        created: result.created,
+        overview: result.overview,
+      });
+    })
+  );
+
+  router.patch(
+    '/team/come/:source/:id',
+    requireActiveTeamAuth,
+    asyncHandler(async (req, res) => {
+      const actor = res.locals.teamUser as TeamSessionUser;
+      if (actor.role === 'sg_admin') {
+        res.status(403).json({ error: 'Door check-in (/come) is for Johor Bahru crew only.' });
+        return;
+      }
+      const rawSource = req.params.source;
+      if (rawSource !== 'register' && rawSource !== 'arcade') {
+        res.status(400).json({ error: 'Invalid record source.' });
+        return;
+      }
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        res.status(400).json({ error: 'Invalid record ID.' });
+        return;
+      }
+      const parsed = ComeRecordPatchSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid update payload.' });
+        return;
+      }
+      const result = db.updateComeRecord(rawSource, id, parsed.data, getPublicBaseUrl(req), actor);
+      if (!result.ok) {
+        res.status(result.status).json({ error: result.error });
+        return;
+      }
+      await db.flushPersistence();
+      res.json({ ok: true, record: result.record, overview: result.overview });
+    })
+  );
+
   router.patch(
     '/team/soul-registrations/:id',
     requireActiveTeamAuth,

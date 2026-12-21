@@ -22,6 +22,11 @@ import {
   type BoothWinnerSubmissionInput,
   type BoothWinnersStats,
   type CampaignTargets,
+  type ComeAttendeeRecord,
+  type ComeOverviewResponse,
+  type ComeOverviewStats,
+  type ComeRecordPatchInput,
+  type ComeWalkInInput,
   type CrownFeedItem,
   type CrownSettingsPatchInput,
   type CrownStatusResponse,
@@ -4497,7 +4502,7 @@ export class ArcadeDatabase {
      /register, /present (King of Glory Crown), and /admin Unified Console
      ========================================================================== */
 
-  private generateUniqueSoulConfirmationCode(prefix: 'CROWN' | 'KOG' | 'SG' = 'CROWN'): string {
+  private generateUniqueSoulConfirmationCode(prefix: 'CROWN' | 'KOG' | 'SG' | 'WALK' = 'CROWN'): string {
     const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
     for (let attempt = 0; attempt < 12; attempt++) {
       let suffix = '';
@@ -6932,6 +6937,499 @@ export class ArcadeDatabase {
     }
 
     return lines.join('\r\n');
+  }
+
+  /* ==========================================================================
+     /come — JB Christmas Eve Door Check-In & Walk-In Crew Station
+     ========================================================================== */
+
+  private toComeAttendeeRecord(rec: AdminUnifiedRecord): ComeAttendeeRecord {
+    const isSelfDefault =
+      !rec.memberName ||
+      rec.memberName === GUEST_SIGNUP_DEFAULT_INVITER ||
+      rec.memberName === 'Church Member Self Sign-Up' ||
+      rec.memberName === 'Singapore Guest Self Sign-Up';
+    const rawLocation = (rec.pickupArea || rec.address || '').trim();
+    const isWalkIn = rec.source === 'register' && /^WALK-/i.test(rec.code);
+    return {
+      uid: rec.uid,
+      source: rec.source,
+      recordId: rec.recordId,
+      personType: rec.personType,
+      code: rec.code,
+      name: rec.soulName,
+      phone: rec.soulPhone,
+      normalizedPhone: rec.soulNormalizedPhone,
+      seats: Math.max(1, Number(rec.memberCount) || 1),
+      location: rawLocation,
+      invitedBy: isSelfDefault ? '' : rec.memberName,
+      notes: rec.notes || '',
+      attended: Boolean(rec.attended),
+      attendedAt: rec.attendedAt || '',
+      rsvpStatus: rec.rsvpStatus || 'pending',
+      followupOutcome: rec.followupOutcome || 'pending',
+      needsTransport: Boolean(rec.needsTransport),
+      createdAt: rec.createdAt || '',
+      isWalkIn,
+    };
+  }
+
+  getComeOverview(publicBaseUrl: string): ComeOverviewResponse {
+    const overview = this.getAdminOverview(publicBaseUrl, 'all');
+    const jbRecords = overview.records.filter((r) => r.campus === 'jb');
+    const records = jbRecords.map((r) => this.toComeAttendeeRecord(r));
+
+    const stats: ComeOverviewStats = {
+      checkedInSeats: 0,
+      checkedInRecords: 0,
+      totalReservedSeats: 0,
+      totalRecords: records.length,
+      expectedComingSeats: 0,
+      membersInSeats: 0,
+      membersTotalSeats: 0,
+      invitedInSeats: 0,
+      invitedTotalSeats: 0,
+      directInSeats: 0,
+      directTotalSeats: 0,
+      walkInsInSeats: 0,
+      walkInsRecords: 0,
+    };
+
+    const locationSet = new Set<string>([
+      'Taman Abad / Century Garden',
+      'Mount Austin',
+      'Tampoi',
+      'Skudai',
+      'Bukit Indah',
+      'Sutera Utama',
+      'Tasek Central',
+      'Selesa Jaya',
+      'Impian Emas',
+      'Kempas',
+      'Permas Jaya',
+      'Masai / Pasir Gudang',
+      'Tebrau / Adda Heights',
+      'Kulai / Senai',
+      'Iskandar Puteri / Gelang Patah',
+      'Johor Jaya',
+      'Pelangi / Melodies',
+      'Stulang / Larkin',
+      'Ulu Tiram',
+      'Villa Krystal',
+      'Beletime Danga Bay',
+      'Singapore',
+    ]);
+    const inviterSet = new Set<string>();
+
+    for (const r of records) {
+      const s = r.seats;
+      stats.totalReservedSeats += s;
+      if (r.attended) {
+        stats.checkedInSeats += s;
+        stats.checkedInRecords += 1;
+      }
+
+      if (r.personType === 'church_member') {
+        stats.membersTotalSeats += s;
+        if (r.attended) stats.membersInSeats += s;
+        if (r.name && r.name.length >= 2) inviterSet.add(r.name);
+        if (r.rsvpStatus !== 'declined') stats.expectedComingSeats += s;
+      } else if (r.personType === 'invited_guest') {
+        stats.invitedTotalSeats += s;
+        if (r.attended) stats.invitedInSeats += s;
+        if (r.rsvpStatus !== 'declined') stats.expectedComingSeats += s;
+      } else {
+        stats.directTotalSeats += s;
+        if (r.attended) stats.directInSeats += s;
+        if (r.rsvpStatus === 'confirmed' || r.attended) {
+          stats.expectedComingSeats += s;
+        }
+      }
+
+      if (r.isWalkIn) {
+        stats.walkInsRecords += 1;
+        if (r.attended) stats.walkInsInSeats += s;
+      }
+
+      if (r.location) locationSet.add(r.location);
+      if (r.invitedBy && r.invitedBy.length >= 2) inviterSet.add(r.invitedBy);
+    }
+
+    // Also include church zone names saved on soul_registrations
+    for (const r of jbRecords) {
+      const z = (r.churchZone || '').trim();
+      if (
+        z &&
+        z !== GUEST_SIGNUP_ZONE &&
+        z !== SG_GUEST_SIGNUP_ZONE &&
+        z !== 'Other / New Member'
+      ) {
+        locationSet.add(z);
+      }
+    }
+
+    return {
+      records,
+      locations: Array.from(locationSet).sort((a, b) => a.localeCompare(b)),
+      inviters: Array.from(inviterSet).sort((a, b) => a.localeCompare(b)),
+      stats,
+    };
+  }
+
+  createComeWalkIn(
+    input: ComeWalkInInput,
+    publicBaseUrl: string,
+    actor: TeamSessionUser
+  ):
+    | { ok: true; record: ComeAttendeeRecord; created: boolean; overview: ComeOverviewResponse }
+    | { ok: false; status: number; error: string } {
+    const name = (input.name || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+    if (name.length < 2) {
+      return { ok: false, status: 400, error: 'Please enter the guest name (at least 2 characters).' };
+    }
+
+    const rawPhone = (input.phone || '').trim().slice(0, 30);
+    const digitsOnly = rawPhone.replace(/\D/g, '');
+    const defaultCc =
+      digitsOnly.length === 8 && /^[689]/.test(digitsOnly) ? '65' : '60';
+    const phoneRes = normalizePhoneForWhatsApp(rawPhone, defaultCc);
+    if (!phoneRes.valid) {
+      return {
+        ok: false,
+        status: 400,
+        error: phoneRes.error || 'Please enter a valid mobile number.',
+      };
+    }
+
+    const seats = Math.min(50, Math.max(1, Math.round(Number(input.seats) || 1)));
+    const location = (input.location || '').trim().replace(/\s+/g, ' ').slice(0, 180);
+    const invitedBy = (input.invitedBy || '').trim().replace(/\s+/g, ' ').slice(0, 100);
+    const notes = (input.notes || '').trim().slice(0, 500);
+    const markAttended = input.attended !== false;
+    const nowIso = new Date(this.now()).toISOString();
+
+    // Prevent accidental duplicate walk-in by checking existing JB soul_registrations with same normalized phone
+    const existing = this.db
+      .prepare(
+        `SELECT * FROM soul_registrations
+         WHERE soul_normalized_phone = ?
+           AND church_zone != ?
+           AND confirmation_code NOT LIKE 'SG-%'
+         ORDER BY id DESC LIMIT 1`
+      )
+      .get(phoneRes.normalizedPhone, SG_GUEST_SIGNUP_ZONE) as unknown as
+      | PersistedSoulRegistrationRow
+      | undefined;
+
+    if (existing) {
+      const nextLocation = location || existing.pickup_area || existing.address || '';
+      const nextInvitedBy = invitedBy || existing.member_name || GUEST_SIGNUP_DEFAULT_INVITER;
+      const nextNotes = notes
+        ? existing.notes
+          ? `${existing.notes} · ${notes}`.slice(0, 500)
+          : notes
+        : existing.notes || '';
+      const nextAttended = markAttended ? 1 : existing.attended ? 1 : 0;
+      const nextAttendedAt = markAttended
+        ? existing.attended_at || nowIso
+        : existing.attended_at || '';
+
+      this.db
+        .prepare(
+          `UPDATE soul_registrations
+           SET soul_name = ?,
+               member_count = ?,
+               member_name = ?,
+               address = ?,
+               pickup_area = ?,
+               notes = ?,
+               attended = ?,
+               attended_at = ?,
+               rsvp_status = CASE WHEN ? = 1 THEN 'confirmed' ELSE rsvp_status END,
+               rsvp_confirmed_at = CASE WHEN ? = 1 AND (rsvp_confirmed_at IS NULL OR rsvp_confirmed_at = '') THEN ? ELSE rsvp_confirmed_at END,
+               notes_updated_at = ?,
+               notes_updated_by = ?
+           WHERE id = ?`
+        )
+        .run(
+          name,
+          seats,
+          nextInvitedBy,
+          nextLocation,
+          nextLocation,
+          nextNotes,
+          nextAttended,
+          nextAttendedAt,
+          markAttended ? 1 : 0,
+          markAttended ? 1 : 0,
+          nowIso,
+          nowIso,
+          actor.name,
+          existing.id
+        );
+      this.syncSoulRegistrationById(existing.id);
+
+      const overview = this.getComeOverview(publicBaseUrl);
+      const record =
+        overview.records.find((r) => r.source === 'register' && r.recordId === existing.id) ||
+        overview.records[0];
+      return { ok: true, record, created: false, overview };
+    }
+
+    const confirmationCode = this.generateUniqueSoulConfirmationCode('WALK');
+    const clientRequestId = `walk-${crypto.randomUUID()}`;
+    const info = this.db
+      .prepare(
+        `INSERT INTO soul_registrations (
+           client_request_id, confirmation_code, person_type, member_name, member_phone,
+           member_normalized_phone, church_zone, soul_name, member_count,
+           soul_phone, soul_normalized_phone, address, needs_transport, pickup_area,
+           attended, attended_at, rsvp_status, rsvp_confirmed_at,
+           followup_outcome, whatsapp_sent, notes, notes_updated_at, notes_updated_by, created_at
+         ) VALUES (?, ?, 'direct_guest', ?, '', '', ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`
+      )
+      .run(
+        clientRequestId,
+        confirmationCode,
+        invitedBy || GUEST_SIGNUP_DEFAULT_INVITER,
+        GUEST_SIGNUP_ZONE,
+        name,
+        seats,
+        rawPhone,
+        phoneRes.normalizedPhone,
+        location,
+        location,
+        markAttended ? 1 : 0,
+        markAttended ? nowIso : '',
+        markAttended ? 'confirmed' : 'pending',
+        markAttended ? nowIso : '',
+        markAttended ? 'will_come' : 'pending',
+        notes,
+        notes ? nowIso : '',
+        notes ? actor.name : '',
+        nowIso
+      );
+
+    const newId = Number(info.lastInsertRowid);
+    this.syncSoulRegistrationById(newId);
+
+    const overview = this.getComeOverview(publicBaseUrl);
+    const record =
+      overview.records.find((r) => r.source === 'register' && r.recordId === newId) ||
+      overview.records[0];
+    return { ok: true, record, created: true, overview };
+  }
+
+  updateComeRecord(
+    source: 'register' | 'arcade',
+    recordId: number,
+    patch: ComeRecordPatchInput,
+    publicBaseUrl: string,
+    actor: TeamSessionUser
+  ):
+    | { ok: true; record: ComeAttendeeRecord; overview: ComeOverviewResponse }
+    | { ok: false; status: number; error: string } {
+    const nowIso = new Date(this.now()).toISOString();
+
+    if (source === 'register') {
+      const sr = this.db
+        .prepare('SELECT * FROM soul_registrations WHERE id = ?')
+        .get(recordId) as unknown as PersistedSoulRegistrationRow | undefined;
+      if (!sr) return { ok: false, status: 404, error: 'Registration not found.' };
+      const isSg =
+        sr.church_zone === SG_GUEST_SIGNUP_ZONE || /^SG-/i.test(sr.confirmation_code || '');
+      if (isSg) {
+        return { ok: false, status: 403, error: 'Singapore records are not available on /come.' };
+      }
+
+      const nextName =
+        patch.name !== undefined
+          ? patch.name.trim().replace(/\s+/g, ' ').slice(0, 80)
+          : sr.soul_name;
+      if (nextName.length < 2) {
+        return { ok: false, status: 400, error: 'Name must be at least 2 characters.' };
+      }
+
+      let nextPhone = sr.soul_phone || '';
+      let nextNormalizedPhone = sr.soul_normalized_phone || '';
+      if (patch.phone !== undefined) {
+        const raw = patch.phone.trim().slice(0, 30);
+        if (raw) {
+          const digits = raw.replace(/\D/g, '');
+          const defaultCc = digits.length === 8 && /^[689]/.test(digits) ? '65' : '60';
+          const res = normalizePhoneForWhatsApp(raw, defaultCc);
+          if (!res.valid) {
+            return { ok: false, status: 400, error: res.error || 'Please enter a valid mobile number.' };
+          }
+          nextPhone = raw;
+          nextNormalizedPhone = res.normalizedPhone;
+        }
+      }
+
+      const nextSeats =
+        patch.seats !== undefined
+          ? Math.min(50, Math.max(1, Math.round(Number(patch.seats) || 1)))
+          : Math.max(1, Number(sr.member_count) || 1);
+
+      const nextLocation =
+        patch.location !== undefined
+          ? patch.location.trim().replace(/\s+/g, ' ').slice(0, 180)
+          : (sr.pickup_area || sr.address || '');
+
+      const nextInvitedBy =
+        patch.invitedBy !== undefined
+          ? patch.invitedBy.trim().replace(/\s+/g, ' ').slice(0, 100) ||
+            GUEST_SIGNUP_DEFAULT_INVITER
+          : sr.member_name;
+
+      const nextNotes =
+        patch.notes !== undefined ? patch.notes.trim().slice(0, 500) : sr.notes || '';
+      const notesChanged = patch.notes !== undefined && nextNotes !== (sr.notes || '');
+
+      const nextAttended =
+        patch.attended !== undefined ? (patch.attended ? 1 : 0) : sr.attended ? 1 : 0;
+      const nextAttendedAt =
+        patch.attended === undefined
+          ? sr.attended_at || ''
+          : patch.attended
+            ? sr.attended_at || nowIso
+            : '';
+
+      this.db
+        .prepare(
+          `UPDATE soul_registrations
+           SET soul_name = ?,
+               soul_phone = ?,
+               soul_normalized_phone = ?,
+               member_count = ?,
+               address = ?,
+               pickup_area = ?,
+               member_name = ?,
+               notes = ?,
+               notes_updated_at = ?,
+               notes_updated_by = ?,
+               attended = ?,
+               attended_at = ?
+           WHERE id = ?`
+        )
+        .run(
+          nextName,
+          nextPhone,
+          nextNormalizedPhone,
+          nextSeats,
+          nextLocation,
+          nextLocation,
+          nextInvitedBy,
+          nextNotes,
+          notesChanged ? nowIso : sr.notes_updated_at || '',
+          notesChanged ? actor.name : sr.notes_updated_by || '',
+          nextAttended,
+          nextAttendedAt,
+          recordId
+        );
+      this.syncSoulRegistrationById(recordId);
+    } else {
+      const lead = this.db
+        .prepare('SELECT * FROM leads WHERE id = ?')
+        .get(recordId) as unknown as RawLeadRow | undefined;
+      if (!lead) return { ok: false, status: 404, error: 'Arcade record not found.' };
+      if (this.getLeadCampus(recordId) === 'sg') {
+        return { ok: false, status: 403, error: 'Singapore records are not available on /come.' };
+      }
+
+      const nextName =
+        patch.name !== undefined
+          ? patch.name.trim().replace(/\s+/g, ' ').slice(0, 80)
+          : lead.name;
+      if (nextName.length < 2) {
+        return { ok: false, status: 400, error: 'Name must be at least 2 characters.' };
+      }
+
+      let nextPhone = lead.raw_phone || '';
+      let nextNormalizedPhone = lead.normalized_phone || '';
+      if (patch.phone !== undefined) {
+        const raw = patch.phone.trim().slice(0, 30);
+        if (raw) {
+          const digits = raw.replace(/\D/g, '');
+          const defaultCc = digits.length === 8 && /^[689]/.test(digits) ? '65' : '60';
+          const res = normalizePhoneForWhatsApp(raw, defaultCc);
+          if (!res.valid) {
+            return { ok: false, status: 400, error: res.error || 'Please enter a valid mobile number.' };
+          }
+          nextPhone = raw;
+          nextNormalizedPhone = res.normalizedPhone;
+        }
+      }
+
+      const nextSeats =
+        patch.seats !== undefined
+          ? Math.min(50, Math.max(1, Math.round(Number(patch.seats) || 1)))
+          : Math.max(1, Number(lead.member_count) || 1);
+
+      const nextLocation =
+        patch.location !== undefined
+          ? patch.location.trim().replace(/\s+/g, ' ').slice(0, 180)
+          : lead.pickup_area || '';
+
+      const nextInvitedBy =
+        patch.invitedBy !== undefined
+          ? patch.invitedBy.trim().replace(/\s+/g, ' ').slice(0, 100)
+          : lead.volunteer_name || '';
+
+      const nextNotes =
+        patch.notes !== undefined ? patch.notes.trim().slice(0, 500) : lead.notes || '';
+      const notesChanged = patch.notes !== undefined && nextNotes !== (lead.notes || '');
+
+      const nextAttended =
+        patch.attended !== undefined ? (patch.attended ? 1 : 0) : lead.attended ? 1 : 0;
+      const nextAttendedAt =
+        patch.attended === undefined
+          ? lead.attended_at || ''
+          : patch.attended
+            ? lead.attended_at || nowIso
+            : '';
+
+      this.db
+        .prepare(
+          `UPDATE leads
+           SET name = ?,
+               raw_phone = ?,
+               normalized_phone = ?,
+               member_count = ?,
+               pickup_area = ?,
+               volunteer_name = ?,
+               notes = ?,
+               notes_updated_at = ?,
+               notes_updated_by = ?,
+               attended = ?,
+               attended_at = ?
+           WHERE id = ?`
+        )
+        .run(
+          nextName,
+          nextPhone,
+          nextNormalizedPhone,
+          nextSeats,
+          nextLocation,
+          nextInvitedBy,
+          nextNotes,
+          notesChanged ? nowIso : lead.notes_updated_at || '',
+          notesChanged ? actor.name : lead.notes_updated_by || '',
+          nextAttended,
+          nextAttendedAt,
+          recordId
+        );
+      this.syncLeadById(recordId);
+    }
+
+    const overview = this.getComeOverview(publicBaseUrl);
+    const record = overview.records.find(
+      (r) => r.source === source && r.recordId === recordId
+    );
+    if (!record) {
+      return { ok: false, status: 404, error: 'Updated record not found.' };
+    }
+    return { ok: true, record, overview };
   }
 
   close(): void {

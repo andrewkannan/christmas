@@ -4138,6 +4138,142 @@ describe('Christmas Pocket Arcade API & Security', () => {
     );
     expect(walkinCleared.memberName).toBe('Self sign-up (invitation card)');
   });
+
+  it('supports /come JB door check-in, walk-in registration, dynamic options, seat updates, and blocks SG admin', async () => {
+    // 1. Unauthenticated must get 401
+    await request(app).get('/api/team/come/overview').expect(401);
+
+    // 2. Seed a JB member, a JB arcade lead, and a Singapore guest (must NOT leak on /come)
+    await request(app)
+      .post('/api/public/member-reserve')
+      .send({
+        memberName: 'Bro Thomas',
+        memberPhone: '012-700 1122',
+        includeSelf: true,
+        memberSeats: 2,
+        souls: [{ name: 'Daniel Guest', phone: '016-700 3344', seats: 3 }],
+        clientRequestId: 'come-test-member-1',
+      })
+      .expect(201);
+
+    await request(app)
+      .post('/api/leads')
+      .send({
+        name: 'Mei Arcade',
+        phone: '017-800 5566',
+        countryCode: '60',
+        gamePlayed: 'santa-dash',
+        score: 50,
+        targetScore: 18,
+        volunteerName: 'Andrew',
+        clientRequestId: 'come-test-arcade-1',
+        visitorId: 'vis-come-1',
+      })
+      .expect(201);
+
+    await request(app)
+      .post('/api/public/guest-signup')
+      .send({
+        guestName: 'SG Secret Guest',
+        guestPhone: '9123 8899',
+        seats: 2,
+        campus: 'sg',
+        clientRequestId: 'come-test-sg-1',
+      })
+      .expect(201);
+
+    // 3. sg_admin must be blocked with 403
+    const prevSgPin = process.env.SG_ADMIN_PIN;
+    process.env.SG_ADMIN_PIN = 'SGCOME99';
+    try {
+      const sgAgent = request.agent(app);
+      await sgAgent
+        .post('/api/team/login')
+        .set('X-Forwarded-For', '203.0.113.241')
+        .send({ pin: 'SGCOME99' })
+        .expect(200);
+      await sgAgent.get('/api/team/come/overview').expect(403);
+      await sgAgent
+        .post('/api/team/come/walkin')
+        .send({ name: 'Blocked Walkin', phone: '012-111 2233', seats: 1 })
+        .expect(403);
+    } finally {
+      if (prevSgPin === undefined) delete process.env.SG_ADMIN_PIN;
+      else process.env.SG_ADMIN_PIN = prevSgPin;
+    }
+
+    // 4. Admin / JB crew loads /come overview — zero SG data leaked
+    const adminAgent = request.agent(app);
+    await adminAgent
+      .post('/api/team/login')
+      .set('X-Forwarded-For', '203.0.113.242')
+      .send({ pin: '7788' })
+      .expect(200);
+
+    const ov1 = await adminAgent.get('/api/team/come/overview').expect(200);
+    expect(ov1.body.records.some((r: { name: string }) => r.name === 'SG Secret Guest')).toBe(false);
+    expect(ov1.body.locations).toContain('Mount Austin');
+    expect(ov1.body.inviters).toContain('Bro Thomas');
+    expect(ov1.body.stats.checkedInSeats).toBe(0);
+    expect(ov1.body.stats.totalReservedSeats).toBe(6); // 2 + 3 + 1
+
+    // 5. Register a fast walk-in guest (auto check-in ON)
+    const walkinRes = await adminAgent
+      .post('/api/team/come/walkin')
+      .send({
+        name: 'Priya Walkin',
+        phone: '016-555 7788',
+        seats: 4,
+        location: 'Impian Emas',
+        invitedBy: 'Bro Thomas',
+        notes: 'Brought 3 kids',
+        attended: true,
+      })
+      .expect(201);
+
+    expect(walkinRes.body.created).toBe(true);
+    expect(walkinRes.body.record).toMatchObject({
+      name: 'Priya Walkin',
+      seats: 4,
+      location: 'Impian Emas',
+      invitedBy: 'Bro Thomas',
+      notes: 'Brought 3 kids',
+      attended: true,
+      isWalkIn: true,
+    });
+    expect(walkinRes.body.overview.stats.checkedInSeats).toBe(4);
+    expect(walkinRes.body.overview.stats.walkInsInSeats).toBe(4);
+
+    // 6. Check in & update seats/location/notes on an existing register record
+    const daniel = ov1.body.records.find((r: { name: string }) => r.name === 'Daniel Guest');
+    const patchReg = await adminAgent
+      .patch(`/api/team/come/register/${daniel.recordId}`)
+      .send({ attended: true, seats: 5, location: 'Tasek Central', notes: 'Front row' })
+      .expect(200);
+
+    expect(patchReg.body.record).toMatchObject({
+      attended: true,
+      seats: 5,
+      location: 'Tasek Central',
+      notes: 'Front row',
+    });
+    expect(patchReg.body.overview.stats.checkedInSeats).toBe(9); // 4 + 5
+
+    // 7. Check in & update seats on an arcade lead
+    const mei = ov1.body.records.find((r: { name: string }) => r.name === 'Mei Arcade');
+    const patchArc = await adminAgent
+      .patch(`/api/team/come/arcade/${mei.recordId}`)
+      .send({ attended: true, seats: 2, location: 'Bukit Indah', invitedBy: 'Bro Thomas' })
+      .expect(200);
+
+    expect(patchArc.body.record).toMatchObject({
+      attended: true,
+      seats: 2,
+      location: 'Bukit Indah',
+      invitedBy: 'Bro Thomas',
+    });
+    expect(patchArc.body.overview.stats.checkedInSeats).toBe(11); // 4 + 5 + 2
+  });
 });
 
 

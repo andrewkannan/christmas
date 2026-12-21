@@ -1328,4 +1328,74 @@ export interface HomeChurchAdminResponse {
   newcomers: HomeChurchNewcomerRecord[];
 }
 
+/* ==========================================================================
+   /come — JB Christmas Eve Door Check-In & Walk-In Crew Station
+   ========================================================================== */
+
+export interface ComeAttendeeRecord {
+  uid: string;
+  source: 'register' | 'arcade';
+  recordId: number;
+  personType: AdminPersonType;
+  code: string;
+  name: string;
+  phone: string;
+  normalizedPhone: string;
+  seats: number;
+  location: string;
+  invitedBy: string;
+  notes: string;
+  attended: boolean;
+  attendedAt: string;
+  rsvpStatus: GuestRsvpStatus;
+  followupOutcome: GuestFollowupOutcome;
+  needsTransport: boolean;
+  createdAt: string;
+  isWalkIn: boolean;
+}
+
+export interface ComeOverviewStats {
+  checkedInSeats: number;
+  checkedInRecords: number;
+  totalReservedSeats: number;
+  totalRecords: number;
+  expectedComingSeats: number;
+  membersInSeats: number;
+  membersTotalSeats: number;
+  invitedInSeats: number;
+  invitedTotalSeats: number;
+  directInSeats: number;
+  directTotalSeats: number;
+  walkInsInSeats: number;
+  walkInsRecords: number;
+}
+
+export interface ComeOverviewResponse {
+  records: ComeAttendeeRecord[];
+  locations: string[];
+  inviters: string[];
+  stats: ComeOverviewStats;
+}
+
+export interface ComeWalkInInput {
+  name: string;
+  phone: string;
+  seats: number;
+  location?: string;
+  invitedBy?: string;
+  notes?: string;
+  attended?: boolean;
+}
+
+export interface ComeRecordPatchInput {
+  attended?: boolean;
+  seats?: number;
+  name?: string;
+  phone?: string;
+  location?: string;
+  invitedBy?: string;
+  notes?: string;
+}
+
+
 

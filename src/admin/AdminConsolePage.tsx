@@ -2570,6 +2570,7 @@ export function AdminConsolePage({
             <span className="adm-evang-quicklinks__label">Quick Pages:</span>
             {!isSgAdmin && (
               <>
+                <a href="/come" target="_blank" rel="noopener noreferrer">✅ /come</a>
                 <a href="/reserve" target="_blank" rel="noopener noreferrer">/reserve</a>
                 <a href="/register" target="_blank" rel="noopener noreferrer">/register</a>
                 <a href="/evangelism" target="_blank" rel="noopener noreferrer">/evangelism</a>
