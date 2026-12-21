@@ -78,7 +78,13 @@ type RoleFilter =
   | 'new_guests'
   | 'needs_transport'
   | 'arcade_guest';
-type AttendanceFilter = 'all' | 'attended' | 'pending' | 'rsvp_confirmed' | 'rsvp_unconfirmed';
+type AttendanceFilter =
+  | 'all'
+  | 'attended'
+  | 'pending'
+  | 'rsvp_confirmed'
+  | 'rsvp_declined'
+  | 'rsvp_unconfirmed';
 type ListArrangement = 'grouped' | 'flat';
 
 function hasDirectRegisterInviter(rec: AdminUnifiedRecord): boolean {
@@ -1008,6 +1014,16 @@ export function AdminConsolePage({
     let sgPax = 0;
     let jbRecs = 0;
     let jbPax = 0;
+    // Follow-Up Stage Expected Coming Headcount for Johor Bahru
+    // Includes: ALL Church Members + ALL Member-Invited (incl. /register Invited by) unless declined + Confirmed Street/Arcade Guests
+    let jbExpectedComing = 0;
+    let jbMembersComing = 0;
+    let jbInvitedComing = 0;
+    let jbStreetConfirmed = 0;
+    let jbPendingSeats = 0;
+    let jbDeclinedSeats = 0;
+    let jbDeclinedCount = 0;
+
     for (const r of records) {
       if (isSingaporeRecord(r)) {
         sgRecs += 1;
@@ -1015,6 +1031,28 @@ export function AdminConsolePage({
       } else {
         jbRecs += 1;
         jbPax += r.memberCount;
+        const isDeclined = r.followupOutcome === 'declined' || r.rsvpStatus === 'declined';
+        const isConfirmed = r.followupOutcome === 'will_come' || r.rsvpStatus === 'confirmed';
+        const isMemberOrInvited =
+          r.personType === 'church_member' ||
+          r.personType === 'invited_guest' ||
+          hasDirectRegisterInviter(r);
+
+        if (isDeclined) {
+          jbDeclinedSeats += r.memberCount;
+          jbDeclinedCount += 1;
+        } else if (r.personType === 'church_member') {
+          jbMembersComing += r.memberCount;
+          jbExpectedComing += r.memberCount;
+        } else if (isMemberOrInvited) {
+          jbInvitedComing += r.memberCount;
+          jbExpectedComing += r.memberCount;
+        } else if (isConfirmed) {
+          jbStreetConfirmed += r.memberCount;
+          jbExpectedComing += r.memberCount;
+        } else {
+          jbPendingSeats += r.memberCount;
+        }
       }
     }
     return {
@@ -1024,6 +1062,13 @@ export function AdminConsolePage({
       jbPax,
       sgRecs,
       sgPax,
+      jbExpectedComing,
+      jbMembersComing,
+      jbInvitedComing,
+      jbStreetConfirmed,
+      jbPendingSeats,
+      jbDeclinedSeats,
+      jbDeclinedCount,
     };
   }, [data?.records]);
 
@@ -1113,8 +1158,29 @@ export function AdminConsolePage({
 
       if (attendanceFilter === 'attended' && !r.attended) return false;
       if (attendanceFilter === 'pending' && r.attended) return false;
-      if (attendanceFilter === 'rsvp_confirmed' && r.rsvpStatus !== 'confirmed') return false;
-      if (attendanceFilter === 'rsvp_unconfirmed' && r.rsvpStatus === 'confirmed') return false;
+      if (
+        attendanceFilter === 'rsvp_confirmed' &&
+        r.rsvpStatus !== 'confirmed' &&
+        r.followupOutcome !== 'will_come'
+      ) {
+        return false;
+      }
+      if (
+        attendanceFilter === 'rsvp_declined' &&
+        r.rsvpStatus !== 'declined' &&
+        r.followupOutcome !== 'declined'
+      ) {
+        return false;
+      }
+      if (
+        attendanceFilter === 'rsvp_unconfirmed' &&
+        (r.rsvpStatus === 'confirmed' ||
+          r.followupOutcome === 'will_come' ||
+          r.rsvpStatus === 'declined' ||
+          r.followupOutcome === 'declined')
+      ) {
+        return false;
+      }
       if (zoneFilter !== 'ALL' && r.churchZone !== zoneFilter) return false;
 
       if (isAdminUser && assigneeFilter !== 'ALL') {
@@ -2604,18 +2670,26 @@ export function AdminConsolePage({
                   <span className="adm-campus-kpi__venue">Menara Zurich · Lvl 8</span>
                 </div>
                 <div className="adm-campus-kpi__metric">
-                  <strong>{(stats?.jbHeadcount ?? campusCounts.jbPax).toLocaleString()}</strong>
-                  <span>Reserved Seats</span>
+                  <strong>{campusCounts.jbExpectedComing.toLocaleString()}</strong>
+                  <span>Expected Coming (JB)</span>
                 </div>
                 <div className="adm-campus-kpi__chips">
-                  <span>⛪ {(stats?.jbChurchMemberHeadcount ?? 0).toLocaleString()} Members</span>
-                  <span>✨ {(stats?.jbGuestHeadcount ?? 0).toLocaleString()} Guests</span>
-                  <span>✅ {(stats?.jbAttendedHeadcount ?? 0).toLocaleString()} Checked In</span>
-                  {(stats?.jbTransportCount ?? 0) > 0 && (
-                    <span className="adm-campus-kpi__chip--amber">
-                      🚐 {stats?.jbTransportCount} Transport
+                  <span>⛪ {campusCounts.jbMembersComing.toLocaleString()} Members</span>
+                  <span>✨ {campusCounts.jbInvitedComing.toLocaleString()} Invited</span>
+                  <span className="adm-campus-kpi__chip--green">
+                    ✅ {campusCounts.jbStreetConfirmed.toLocaleString()} Confirmed Guests
+                  </span>
+                  <span className="adm-campus-kpi__chip--amber">
+                    ⏳ {campusCounts.jbPendingSeats.toLocaleString()} Pending
+                  </span>
+                  {campusCounts.jbDeclinedSeats > 0 && (
+                    <span className="adm-campus-kpi__chip--red">
+                      ❌ {campusCounts.jbDeclinedSeats.toLocaleString()} Not Coming
                     </span>
                   )}
+                  <span className="adm-campus-kpi__chip--muted">
+                    Total Reserved: {(stats?.jbHeadcount ?? campusCounts.jbPax).toLocaleString()}
+                  </span>
                 </div>
               </button>
             )}
@@ -2652,13 +2726,25 @@ export function AdminConsolePage({
           {/* Compact Combined Summary Ribbon */}
           {!isSgAdmin && !isFollowupUser && (
             <div className="adm-hero-summary-ribbon">
+              <span className="evang-hero-chip evang-hero-chip--guests">
+                🎯 JB Expected Coming: <strong>{campusCounts.jbExpectedComing.toLocaleString()}</strong> /{' '}
+                {(stats?.jbHeadcount ?? campusCounts.jbPax).toLocaleString()} seats (
+                {campusCounts.jbPax > 0
+                  ? Math.round((campusCounts.jbExpectedComing / campusCounts.jbPax) * 100)
+                  : 0}
+                %)
+              </span>
               <span className="evang-hero-chip evang-hero-chip--gold">
                 👑 Total Combined: <strong>{(stats?.totalCombinedHeadcount ?? 0).toLocaleString()}</strong> seats
               </span>
-              {(stats?.rsvpConfirmedHeadcount ?? 0) > 0 && (
-                <span className="evang-hero-chip evang-hero-chip--guests">
-                  🎉 RSVP Confirmed: <strong>{(stats?.rsvpConfirmedHeadcount ?? 0).toLocaleString()}</strong> seats
-                </span>
+              {(stats?.jbTransportCount ?? 0) > 0 && (
+                <button
+                  type="button"
+                  className="evang-hero-chip adm-hero-chip-btn"
+                  onClick={() => setActiveTab('transport')}
+                >
+                  🚐 Transport: <strong>{stats?.jbTransportCount}</strong> seats
+                </button>
               )}
               <span className="evang-hero-chip">
                 ✅ Checked In: <strong>{(stats?.attendedHeadcount ?? 0).toLocaleString()}</strong>
@@ -3169,7 +3255,7 @@ export function AdminConsolePage({
                   </span>
                 </h2>
                 <p className="adm-fu-monitor__sub">
-                  Track every Card + WA click, WhatsApp click, note, and Will Be Coming update from Roshan, Paulina, and Jesse in real time.
+                  Follow-Up &amp; Headcount Stage: track every Card + WA click, WhatsApp click, note, Coming / Not Coming update from all {data.followupMonitor.workers.length} team members in real time.
                 </p>
               </div>
               <div className="adm-fu-monitor__actions">
@@ -3194,6 +3280,48 @@ export function AdminConsolePage({
                 </button>
               </div>
             </div>
+
+            {/* JB Headcount & Follow-Up Progress Breakdown */}
+            {(() => {
+              const totalJb = campusCounts.jbPax || 1;
+              const comingPct = Math.round((campusCounts.jbExpectedComing / totalJb) * 100);
+              const pendingPct = Math.round((campusCounts.jbPendingSeats / totalJb) * 100);
+              const declinedPct = Math.round((campusCounts.jbDeclinedSeats / totalJb) * 100);
+              return (
+                <div className="adm-stage-meter" aria-label="Johor Bahru coming headcount progress">
+                  <div className="adm-stage-meter__head">
+                    <span>
+                      🇲🇾 <b>JB Coming Headcount</b> — Members + Invited + Confirmed Street Guests
+                    </span>
+                    <strong className="adm-stage-meter__val">
+                      {campusCounts.jbExpectedComing} / {campusCounts.jbPax} seats ({comingPct}%)
+                    </strong>
+                  </div>
+                  <div className="adm-stage-meter__bar">
+                    <div
+                      className="adm-stage-seg adm-stage-seg--coming"
+                      style={{ width: `${comingPct}%` }}
+                      title={`Coming: ${campusCounts.jbExpectedComing} seats`}
+                    />
+                    <div
+                      className="adm-stage-seg adm-stage-seg--pending"
+                      style={{ width: `${pendingPct}%` }}
+                      title={`Pending Follow-Up: ${campusCounts.jbPendingSeats} seats`}
+                    />
+                    <div
+                      className="adm-stage-seg adm-stage-seg--declined"
+                      style={{ width: `${declinedPct}%` }}
+                      title={`Not Coming: ${campusCounts.jbDeclinedSeats} seats`}
+                    />
+                  </div>
+                  <div className="adm-stage-meter__legend">
+                    <span><i className="sw-dot sw-dot--coming" /> Coming: <b>{campusCounts.jbExpectedComing}</b> ({campusCounts.jbMembersComing} members · {campusCounts.jbInvitedComing} invited · {campusCounts.jbStreetConfirmed} confirmed)</span>
+                    <span><i className="sw-dot sw-dot--pending" /> Pending: <b>{campusCounts.jbPendingSeats}</b></span>
+                    <span><i className="sw-dot sw-dot--declined" /> Not Coming: <b>{campusCounts.jbDeclinedSeats}</b></span>
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Overall Follow-Up Team Progress Bar */}
             {(() => {
@@ -3577,10 +3705,11 @@ export function AdminConsolePage({
                 onChange={(e) => setAttendanceFilter(e.target.value as AttendanceFilter)}
               >
                 <option value="all">All Attendance &amp; RSVP</option>
-                <option value="rsvp_confirmed">🎉 RSVP Confirmed (Coming)</option>
-                <option value="rsvp_unconfirmed">📲 Unconfirmed RSVP</option>
-                <option value="attended">✅ Checked In at Door</option>
-                <option value="pending">⏳ Not Checked In</option>
+                <option value="rsvp_confirmed">✅ Will Be Coming (Confirmed)</option>
+                <option value="rsvp_declined">❌ Not Coming (Declined)</option>
+                <option value="rsvp_unconfirmed">⏳ Pending Response</option>
+                <option value="attended">🎟️ Checked In at Door</option>
+                <option value="pending">🚪 Not Checked In</option>
               </select>
 
               {!isSgAdmin && (

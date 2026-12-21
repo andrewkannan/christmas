@@ -22005,3 +22005,100 @@ body:has(.evang-page) {
   flex-wrap: wrap;
   gap: 0.28rem;
 }
+
+/* ---- JB Coming Headcount Stage Meter (Follow-Up Stage Upgrade) ---- */
+.adm-campus-kpi__chip--green {
+  background: rgba(16, 185, 129, 0.26) !important;
+  border-color: rgba(110, 231, 183, 0.55) !important;
+  color: #ecfdf5 !important;
+}
+
+.adm-campus-kpi__chip--red {
+  background: rgba(239, 68, 68, 0.28) !important;
+  border-color: rgba(252, 165, 165, 0.55) !important;
+  color: #fee2e2 !important;
+}
+
+.adm-campus-kpi__chip--muted {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: rgba(254, 243, 199, 0.85) !important;
+}
+
+.adm-stage-meter {
+  margin-bottom: 0.75rem;
+  padding: 0.78rem 0.95rem;
+  border-radius: 0.9rem;
+  background: linear-gradient(135deg, #ecfdf5 0%, #f8fafc 100%);
+  border: 1px solid #a7f3d0;
+  display: grid;
+  gap: 0.48rem;
+}
+
+.adm-stage-meter__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+  color: #064e3b;
+}
+
+.adm-stage-meter__val {
+  font-size: 0.92rem;
+  font-weight: 900;
+  color: #047857;
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-stage-meter__bar {
+  display: flex;
+  inline-size: 100%;
+  block-size: 11px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+  gap: 1px;
+}
+
+.adm-stage-seg {
+  block-size: 100%;
+  transition: width 300ms ease;
+}
+
+.adm-stage-seg--coming {
+  background: linear-gradient(90deg, #059669 0%, #10b981 100%);
+}
+
+.adm-stage-seg--pending {
+  background: linear-gradient(90deg, #f59e0b 0%, #fbbf24 100%);
+}
+
+.adm-stage-seg--declined {
+  background: linear-gradient(90deg, #dc2626 0%, #ef4444 100%);
+}
+
+.adm-stage-meter__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  font-size: 0.74rem;
+  color: #334155;
+}
+
+.adm-stage-meter__legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+}
+
+.sw-dot {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 999px;
+  display: inline-block;
+}
+
+.sw-dot--coming { background: #059669; }
+.sw-dot--pending { background: #f59e0b; }
+.sw-dot--declined { background: #dc2626; }
