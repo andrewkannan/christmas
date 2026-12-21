@@ -1,9 +1,11 @@
-import type { AdminUnifiedRecord } from '../src/types.ts';
+import { GUEST_SIGNUP_DEFAULT_INVITER, type AdminUnifiedRecord } from '../src/types.ts';
 
 export type VcardRoleFilter =
   | 'all'
   | 'church_member'
   | 'invited_guest'
+  | 'direct_no_inviter'
+  | 'direct_invited'
   | 'direct_guest'
   | 'arcade_guest'
   | 'new_guests'
@@ -14,7 +16,17 @@ export type VcardAttendanceFilter =
   | 'attended'
   | 'pending'
   | 'rsvp_confirmed'
+  | 'rsvp_declined'
   | 'rsvp_unconfirmed';
+
+function hasDirectRegisterInviter(rec: AdminUnifiedRecord): boolean {
+  if (rec.source !== 'register' || rec.personType !== 'direct_guest') return false;
+  const name = (rec.memberName || '').trim();
+  if (!name) return false;
+  if (name === GUEST_SIGNUP_DEFAULT_INVITER) return false;
+  if (name === 'Singapore Guest Self Sign-Up') return false;
+  return true;
+}
 
 export interface VcardFilterOptions {
   campus?: 'all' | 'jb' | 'sg';
@@ -158,6 +170,13 @@ export function filterAdminRecordsForVcard(
 
     if (role === 'church_member' && r.personType !== 'church_member') return false;
     if (role === 'invited_guest' && r.personType !== 'invited_guest') return false;
+    if (
+      role === 'direct_no_inviter' &&
+      (r.personType !== 'direct_guest' || hasDirectRegisterInviter(r))
+    ) {
+      return false;
+    }
+    if (role === 'direct_invited' && !hasDirectRegisterInviter(r)) return false;
     if (role === 'direct_guest' && r.personType !== 'direct_guest') return false;
     if (role === 'arcade_guest' && r.personType !== 'arcade_guest') return false;
     if (role === 'new_guests' && r.personType === 'church_member') return false;
@@ -165,8 +184,29 @@ export function filterAdminRecordsForVcard(
 
     if (attendance === 'attended' && !r.attended) return false;
     if (attendance === 'pending' && r.attended) return false;
-    if (attendance === 'rsvp_confirmed' && r.rsvpStatus !== 'confirmed') return false;
-    if (attendance === 'rsvp_unconfirmed' && r.rsvpStatus === 'confirmed') return false;
+    if (
+      attendance === 'rsvp_confirmed' &&
+      r.rsvpStatus !== 'confirmed' &&
+      r.followupOutcome !== 'will_come'
+    ) {
+      return false;
+    }
+    if (
+      attendance === 'rsvp_declined' &&
+      r.rsvpStatus !== 'declined' &&
+      r.followupOutcome !== 'declined'
+    ) {
+      return false;
+    }
+    if (
+      attendance === 'rsvp_unconfirmed' &&
+      (r.rsvpStatus === 'confirmed' ||
+        r.followupOutcome === 'will_come' ||
+        r.rsvpStatus === 'declined' ||
+        r.followupOutcome === 'declined')
+    ) {
+      return false;
+    }
 
     if (zone && zone !== 'ALL' && r.churchZone !== zone) return false;
     if (assignee && assignee !== 'ALL') {

@@ -1825,6 +1825,8 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
       'all',
       'church_member',
       'invited_guest',
+      'direct_no_inviter',
+      'direct_invited',
       'direct_guest',
       'arcade_guest',
       'new_guests',
@@ -1840,6 +1842,7 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
       'attended',
       'pending',
       'rsvp_confirmed',
+      'rsvp_declined',
       'rsvp_unconfirmed',
     ]);
     const rawAttendance = typeof req.query.attendance === 'string' ? req.query.attendance : 'all';
@@ -1859,13 +1862,25 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
     const q = typeof req.query.q === 'string' ? req.query.q.slice(0, 120) : '';
 
     const overview = db.getAdminOverview(getPublicBaseUrl(req), isSgOnly ? 'sg' : 'all', actor);
-    const exported = buildAdminVcardExport(overview.records, {
-      campus: actor?.role === 'followup' ? 'all' : campus,
-      role,
-      attendance,
-      zone,
+    const isFollowupWorker = actor?.role === 'followup';
+    const isRoshanWorker = isFollowupWorker && db.isTransportCoordinator(actor);
+    const strictlyScopedRecords = isFollowupWorker
+      ? overview.records.filter(
+          (r) =>
+            r.campus === 'jb' &&
+            ((actor?.id !== null &&
+              actor?.id !== undefined &&
+              r.assignedToMemberId === actor.id) ||
+              (isRoshanWorker && Boolean(r.needsTransport)))
+        )
+      : overview.records;
+    const exported = buildAdminVcardExport(strictlyScopedRecords, {
+      campus: isFollowupWorker ? 'jb' : campus,
+      role: isFollowupWorker ? (role === 'needs_transport' ? 'needs_transport' : 'all') : role,
+      attendance: isFollowupWorker ? 'all' : attendance,
+      zone: isFollowupWorker ? 'ALL' : zone,
       assignee,
-      q,
+      q: isFollowupWorker ? '' : q,
     });
 
     const campusSlug =
