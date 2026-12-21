@@ -234,7 +234,7 @@ function buildDisplayItems(
         title:
           campus === 'sg'
             ? '🤝 Invited by - /sgregister'
-            : '🤝 Invited by - /register (Skip Follow-Up)',
+            : '🤝 Invited by - /register',
         subtitle: `${directWithInviter.length} registrations (${withInvSeats} seats) — already have an inviter, follow-up team ignores this list`,
         tone: 'guest',
       });
@@ -1757,7 +1757,7 @@ export function AdminConsolePage({
                         <span className={roleMeta.className}>{roleMeta.label}</span>
                         {hasDirectRegisterInviter(rec) && (
                           <span className="adm-skip-fu-badge" title="Follow-up team should skip — already invited by someone">
-                            🤝 Invited by - /register · Skip Follow-Up
+                            🤝 Invited by - /register
                           </span>
                         )}
                         <strong className="admin-soul-name">{rec.soulName}</strong>

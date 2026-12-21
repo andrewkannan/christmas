@@ -295,7 +295,7 @@ export function FollowupWorkerList({
                         rec.memberName !== GUEST_SIGNUP_DEFAULT_INVITER &&
                         rec.memberName !== 'Singapore Guest Self Sign-Up' && (
                           <span className="fu-skip-badge">
-                            🤝 Invited by: {rec.memberName} · Skip Follow-Up
+                            🤝 Invited by: {rec.memberName}
                           </span>
                         )}
                     </div>
