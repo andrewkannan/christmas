@@ -12,6 +12,7 @@ import {
   DownloadIcon,
   WhatsAppIcon,
 } from '../components/Icons.tsx';
+import { formatPhoneWithPrefix, normalizeDialDigits } from '../lib/phoneFormat.ts';
 
 interface FollowupWorkerListProps {
   records: ReadonlyArray<AdminUnifiedRecord>;
@@ -255,7 +256,8 @@ export function FollowupWorkerList({
             const savedNote = cleanUserNote(rec.notes);
             const noteVal = noteDrafts[rec.uid] !== undefined ? noteDrafts[rec.uid] : savedNote;
             const noteDirty = noteVal.trim() !== savedNote;
-            const cleanTel = (rec.soulNormalizedPhone || rec.soulPhone || '').replace(/\D/g, '');
+            const cleanTel = normalizeDialDigits(rec.soulPhone, rec.soulNormalizedPhone, rec.campus);
+            const displayPhone = formatPhoneWithPrefix(rec.soulPhone, rec.soulNormalizedPhone, rec.campus);
             const isTransportEditing = transportOpenUid === rec.uid;
             const cardTone = isWillCome
               ? 'coming'
@@ -274,10 +276,10 @@ export function FollowupWorkerList({
                     <div className="fu-card__sub">
                       {cleanTel ? (
                         <a href={`tel:+${cleanTel}`} className="fu-phone-link">
-                          📞 {rec.soulPhone}
+                          📞 {displayPhone}
                         </a>
                       ) : (
-                        <span>📱 {rec.soulPhone || 'No phone'}</span>
+                        <span>📱 {displayPhone || 'No phone'}</span>
                       )}
                       {rec.personType === 'invited_guest' && rec.memberName && (
                         <span>· Invited by {rec.memberName}</span>

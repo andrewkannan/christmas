@@ -38,6 +38,7 @@ import { AdminEvangelismPanel } from './AdminEvangelismPanel.tsx';
 import { AdminHomeChurchPanel } from './AdminHomeChurchPanel.tsx';
 import { AdminTransportBoard } from './AdminTransportBoard.tsx';
 import { FollowupWorkerList } from './FollowupWorkerList.tsx';
+import { formatPhoneWithPrefix, normalizeDialDigits } from '../lib/phoneFormat.ts';
 import {
   buildBilingualFollowUpMessage,
   buildChurchMemberReminderMessage,
@@ -1429,7 +1430,7 @@ export function AdminConsolePage({
         invitedGuests,
         reserveUrl,
       });
-      const digits = (rec.soulNormalizedPhone || rec.soulPhone || '').replace(/\D/g, '');
+      const digits = normalizeDialDigits(rec.soulPhone, rec.soulNormalizedPhone, campus);
       const waUrl = digits
         ? `https://wa.me/${digits}?text=${encodeURIComponent(message)}`
         : rec.soulWhatsappUrl;
@@ -1446,7 +1447,7 @@ export function AdminConsolePage({
       campus,
       pickupArea: rec.pickupArea || rec.address || '',
     });
-    const digits = (rec.soulNormalizedPhone || rec.soulPhone || '').replace(/\D/g, '');
+    const digits = normalizeDialDigits(rec.soulPhone, rec.soulNormalizedPhone, campus);
     const waUrl = digits
       ? `https://wa.me/${digits}?text=${encodeURIComponent(message)}`
       : rec.soulWhatsappUrl;
@@ -1585,7 +1586,7 @@ export function AdminConsolePage({
         guestInviteUrl,
         reserveUrl,
       });
-      const memberDigits = (rec.memberNormalizedPhone || rec.memberPhone || '').replace(/\D/g, '');
+      const memberDigits = normalizeDialDigits(rec.memberPhone, rec.memberNormalizedPhone, campus);
       const waUrl = memberDigits
         ? `https://wa.me/${memberDigits}?text=${encodeURIComponent(message)}`
         : rec.memberWhatsappUrl;
@@ -1750,7 +1751,7 @@ export function AdminConsolePage({
                         <strong className="admin-soul-name">{rec.soulName}</strong>
                       </div>
                       <div className="admin-soul-meta">
-                        <span>📱 {rec.soulPhone}</span>
+                        <span>📱 {formatPhoneWithPrefix(rec.soulPhone, rec.soulNormalizedPhone, campus)}</span>
                         <span>
                           🕒{' '}
                           {new Date(rec.createdAt).toLocaleString('en-MY', {

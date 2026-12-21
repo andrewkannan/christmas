@@ -5,6 +5,7 @@ import type {
   TransportArrangementStatus,
 } from '../types.ts';
 import { patchFollowupRecord, recordFollowupAction } from '../lib/api.ts';
+import { formatPhoneWithPrefix, normalizeDialDigits } from '../lib/phoneFormat.ts';
 import { CheckCircleIcon, CopyIcon, DownloadIcon, WhatsAppIcon } from '../components/Icons.tsx';
 
 interface AdminTransportBoardProps {
@@ -55,7 +56,7 @@ const STATUS_META: Record<
 };
 
 function buildPickupWhatsappUrl(rec: AdminUnifiedRecord, draft: TransportDraft): string {
-  const digits = (rec.soulNormalizedPhone || rec.soulPhone || '').replace(/\D/g, '');
+  const digits = normalizeDialDigits(rec.soulPhone, rec.soulNormalizedPhone, rec.campus);
   const cleanName = rec.soulName.trim() || 'Friend';
   const pickupPoint = (draft.pickupArea || rec.pickupArea || rec.address || 'your pickup point').trim();
   const pickupTime = (draft.transportPickupTime || rec.transportPickupTime || 'TBA (we will confirm shortly)').trim();
@@ -536,7 +537,8 @@ export function AdminTransportBoard({
               draft.transportDriver.trim() !== (rec.transportDriver || '').trim() ||
               draft.transportStatus !== currentStatus ||
               draft.notes.trim() !== (rec.notes || '').trim();
-            const cleanTel = (rec.soulNormalizedPhone || rec.soulPhone || '').replace(/\D/g, '');
+            const cleanTel = normalizeDialDigits(rec.soulPhone, rec.soulNormalizedPhone, rec.campus);
+            const displayPhone = formatPhoneWithPrefix(rec.soulPhone, rec.soulNormalizedPhone, rec.campus);
 
             return (
               <article
@@ -577,10 +579,10 @@ export function AdminTransportBoard({
                     <div className="adm-tr-card__meta">
                       {cleanTel ? (
                         <a href={`tel:+${cleanTel}`} className="adm-tr-phone-link">
-                          📞 {rec.soulPhone}
+                          📞 {displayPhone}
                         </a>
                       ) : (
-                        <span>📱 {rec.soulPhone || 'No phone'}</span>
+                        <span>📱 {displayPhone || 'No phone'}</span>
                       )}
                       {rec.memberName && rec.personType === 'invited_guest' && (
                         <span>⛪ Invited by {rec.memberName}</span>

@@ -83,10 +83,12 @@ export function formatPhoneForVcard(
   if (digits.startsWith('0')) {
     return campus === 'sg' ? `+65${digits.slice(1)}` : `+60${digits.slice(1)}`;
   }
-  if (campus === 'sg' && digits.length === 8 && (digits.startsWith('8') || digits.startsWith('9') || digits.startsWith('6'))) {
+  // 8-digit Singapore number missing +65 (works across both JB & SG records)
+  if (digits.length === 8 && (digits.startsWith('6') || digits.startsWith('8') || digits.startsWith('9'))) {
     return `+65${digits}`;
   }
-  if (campus === 'jb' && (digits.length === 9 || digits.length === 10) && digits.startsWith('1')) {
+  // Malaysian mobile missing leading 0 / +60 (e.g. 102013878, 11114542276, 162912901)
+  if (digits.startsWith('1') && digits.length >= 9 && digits.length <= 11) {
     return `+60${digits}`;
   }
   return `+${digits}`;
