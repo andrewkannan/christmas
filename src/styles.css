@@ -22143,3 +22143,20 @@ body:has(.evang-page) {
 .adm-fu-bar-fill--declined {
   background: linear-gradient(90deg, #dc2626 0%, #ef4444 100%);
 }
+
+.adm-fu-worker-stats .is-warn {
+  color: #b45309;
+  font-weight: 800;
+}
+
+.adm-pill--issue {
+  border-color: rgba(217, 119, 6, 0.45);
+  background: rgba(254, 243, 199, 0.5);
+  color: #92400e;
+}
+
+.adm-pill--issue.is-active {
+  background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+  border-color: #b45309;
+  color: #ffffff;
+}

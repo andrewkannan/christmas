@@ -85,6 +85,8 @@ type AttendanceFilter =
   | 'pending'
   | 'rsvp_confirmed'
   | 'rsvp_declined'
+  | 'no_whatsapp'
+  | 'not_reachable'
   | 'rsvp_unconfirmed';
 type ListArrangement = 'grouped' | 'flat';
 
@@ -1172,6 +1174,12 @@ export function AdminConsolePage({
         r.rsvpStatus !== 'declined' &&
         r.followupOutcome !== 'declined'
       ) {
+        return false;
+      }
+      if (attendanceFilter === 'no_whatsapp' && r.followupOutcome !== 'no_whatsapp') {
+        return false;
+      }
+      if (attendanceFilter === 'not_reachable' && r.followupOutcome !== 'not_reachable') {
         return false;
       }
       if (
@@ -3487,6 +3495,25 @@ export function AdminConsolePage({
                       <span>💬 WA: <b>{worker.waTextClickedRecords}</b></span>
                       <span className="is-green">✅ Coming: <b>{worker.willComeCount}</b></span>
                       <span>📝 Notes: <b>{worker.notesCount}</b></span>
+                      {(() => {
+                        let noWa = 0;
+                        let unreach = 0;
+                        for (const r of data?.records ?? []) {
+                          if (r.assignedToMemberId !== worker.memberId) continue;
+                          if (r.followupOutcome === 'no_whatsapp') noWa += 1;
+                          if (r.followupOutcome === 'not_reachable') unreach += 1;
+                        }
+                        return (
+                          <>
+                            {noWa > 0 && (
+                              <span className="is-warn">📵 No WA: <b>{noWa}</b></span>
+                            )}
+                            {unreach > 0 && (
+                              <span className="is-warn">📴 Unreach: <b>{unreach}</b></span>
+                            )}
+                          </>
+                        );
+                      })()}
                     </div>
                   </button>
                 );
@@ -3670,6 +3697,36 @@ export function AdminConsolePage({
                 <span>{isSgAdmin ? '🕹️ /sggame' : '🕹️ Arcade'}</span>
                 <b>{roleCounts.arcade}</b>
               </button>
+              {!isSgAdmin && (
+                <>
+                  <button
+                    type="button"
+                    className={`adm-pill adm-pill--issue${attendanceFilter === 'no_whatsapp' ? ' is-active' : ''}`}
+                    onClick={() =>
+                      setAttendanceFilter(attendanceFilter === 'no_whatsapp' ? 'all' : 'no_whatsapp')
+                    }
+                  >
+                    <span>📵 No WhatsApp</span>
+                    <b>
+                      {campusRecords.filter((r) => r.followupOutcome === 'no_whatsapp').length}
+                    </b>
+                  </button>
+                  <button
+                    type="button"
+                    className={`adm-pill adm-pill--issue${attendanceFilter === 'not_reachable' ? ' is-active' : ''}`}
+                    onClick={() =>
+                      setAttendanceFilter(
+                        attendanceFilter === 'not_reachable' ? 'all' : 'not_reachable'
+                      )
+                    }
+                  >
+                    <span>📴 Not Reachable</span>
+                    <b>
+                      {campusRecords.filter((r) => r.followupOutcome === 'not_reachable').length}
+                    </b>
+                  </button>
+                </>
+              )}
             </div>
 
             {/* Admin Assignee Filter Pills & Bulk Assign Bar */}
@@ -3771,6 +3828,8 @@ export function AdminConsolePage({
                 <option value="all">All Attendance &amp; RSVP</option>
                 <option value="rsvp_confirmed">✅ Will Be Coming (Confirmed)</option>
                 <option value="rsvp_declined">❌ Not Coming (Declined)</option>
+                <option value="no_whatsapp">📵 No WhatsApp</option>
+                <option value="not_reachable">📴 Not Reachable</option>
                 <option value="rsvp_unconfirmed">⏳ Pending Response</option>
                 <option value="attended">🎟️ Checked In at Door</option>
                 <option value="pending">🚪 Not Checked In</option>

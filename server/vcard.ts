@@ -17,6 +17,8 @@ export type VcardAttendanceFilter =
   | 'pending'
   | 'rsvp_confirmed'
   | 'rsvp_declined'
+  | 'no_whatsapp'
+  | 'not_reachable'
   | 'rsvp_unconfirmed';
 
 function hasDirectRegisterInviter(rec: AdminUnifiedRecord): boolean {
@@ -198,6 +200,12 @@ export function filterAdminRecordsForVcard(
       r.rsvpStatus !== 'declined' &&
       r.followupOutcome !== 'declined'
     ) {
+      return false;
+    }
+    if (attendance === 'no_whatsapp' && r.followupOutcome !== 'no_whatsapp') {
+      return false;
+    }
+    if (attendance === 'not_reachable' && r.followupOutcome !== 'not_reachable') {
       return false;
     }
     if (

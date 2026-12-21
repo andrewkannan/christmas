@@ -1851,6 +1851,8 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
       'pending',
       'rsvp_confirmed',
       'rsvp_declined',
+      'no_whatsapp',
+      'not_reachable',
       'rsvp_unconfirmed',
     ]);
     const rawAttendance = typeof req.query.attendance === 'string' ? req.query.attendance : 'all';
