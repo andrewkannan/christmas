@@ -1015,7 +1015,8 @@ export function AdminConsolePage({
     let jbRecs = 0;
     let jbPax = 0;
     // Follow-Up Stage Expected Coming Headcount for Johor Bahru
-    // Includes: ALL Church Members + ALL Member-Invited (incl. /register Invited by) unless declined + Confirmed Street/Arcade Guests
+    // Includes: ALL Church Members + /reserve Invited Guests (unless declined)
+    //           + ALL /register (including Invited by) & Arcade guests ONLY once marked Will Be Coming
     let jbExpectedComing = 0;
     let jbMembersComing = 0;
     let jbInvitedComing = 0;
@@ -1033,10 +1034,6 @@ export function AdminConsolePage({
         jbPax += r.memberCount;
         const isDeclined = r.followupOutcome === 'declined' || r.rsvpStatus === 'declined';
         const isConfirmed = r.followupOutcome === 'will_come' || r.rsvpStatus === 'confirmed';
-        const isMemberOrInvited =
-          r.personType === 'church_member' ||
-          r.personType === 'invited_guest' ||
-          hasDirectRegisterInviter(r);
 
         if (isDeclined) {
           jbDeclinedSeats += r.memberCount;
@@ -1044,7 +1041,7 @@ export function AdminConsolePage({
         } else if (r.personType === 'church_member') {
           jbMembersComing += r.memberCount;
           jbExpectedComing += r.memberCount;
-        } else if (isMemberOrInvited) {
+        } else if (r.personType === 'invited_guest') {
           jbInvitedComing += r.memberCount;
           jbExpectedComing += r.memberCount;
         } else if (isConfirmed) {
@@ -3291,7 +3288,7 @@ export function AdminConsolePage({
                 <div className="adm-stage-meter" aria-label="Johor Bahru coming headcount progress">
                   <div className="adm-stage-meter__head">
                     <span>
-                      🇲🇾 <b>JB Coming Headcount</b> — Members + Invited + Confirmed Street Guests
+                      🇲🇾 <b>JB Coming Headcount</b> — Members + /reserve Invited + Confirmed Guests
                     </span>
                     <strong className="adm-stage-meter__val">
                       {campusCounts.jbExpectedComing} / {campusCounts.jbPax} seats ({comingPct}%)
