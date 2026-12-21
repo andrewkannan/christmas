@@ -3110,6 +3110,8 @@ export class ArcadeDatabase {
       raw === 'sent_no_reply' ||
       raw === 'will_come' ||
       raw === 'needs_transport' ||
+      raw === 'no_whatsapp' ||
+      raw === 'not_reachable' ||
       raw === 'declined'
     ) {
       return raw;

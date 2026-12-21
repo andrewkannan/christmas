@@ -1469,7 +1469,15 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
   const FollowupRecordPatchSchema = z.object({
     notes: z.string().max(500).optional(),
     followupOutcome: z
-      .enum(['pending', 'sent_no_reply', 'will_come', 'needs_transport', 'declined'])
+      .enum([
+        'pending',
+        'sent_no_reply',
+        'will_come',
+        'needs_transport',
+        'no_whatsapp',
+        'not_reachable',
+        'declined',
+      ])
       .optional(),
     seats: z.number().int().min(1).max(50).optional(),
     invitedBy: z.string().max(100).optional(),

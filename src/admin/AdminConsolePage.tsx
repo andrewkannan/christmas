@@ -327,6 +327,8 @@ function formatFollowupActionLabel(type: FollowupActionType, detail: string): st
         will_come: '✅ Marked Will Be Coming',
         sent_no_reply: '📲 Marked Messaged / No Reply',
         needs_transport: '🚐 Marked Needs Transport',
+        no_whatsapp: '📵 Marked No WhatsApp',
+        not_reachable: '📴 Marked Not Reachable',
         declined: '❌ Marked Can’t Make It',
         pending: '⏳ Reset to Pending',
       };
@@ -652,6 +654,8 @@ export function AdminConsolePage({
         sent_no_reply: 'Messaged / No Reply',
         will_come: '✅ Will Be Coming',
         needs_transport: '🚐 Needs Transport',
+        no_whatsapp: '📵 No WhatsApp',
+        not_reachable: '📴 Not Reachable',
         declined: '❌ Can’t Make It',
       };
       setActionToast(`Updated ${rec.soulName} → ${labelMap[nextOutcome]}.`);
@@ -2075,6 +2079,8 @@ export function AdminConsolePage({
                       <option value="sent_no_reply">📲 Messaged / No Reply</option>
                       <option value="will_come">✅ Will Be Coming</option>
                       <option value="needs_transport">🚐 Needs Transport</option>
+                      <option value="no_whatsapp">📵 No WhatsApp</option>
+                      <option value="not_reachable">📴 Not Reachable</option>
                       <option value="declined">❌ Can’t Make It</option>
                     </select>
 

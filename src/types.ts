@@ -963,6 +963,8 @@ export type GuestFollowupOutcome =
   | 'sent_no_reply'
   | 'will_come'
   | 'needs_transport'
+  | 'no_whatsapp'
+  | 'not_reachable'
   | 'declined';
 
 export type TransportArrangementStatus =

@@ -76,7 +76,12 @@ export function FollowupWorkerList({
     let coming = 0;
     let transport = 0;
     for (const r of records) {
-      const contacted = (r.cardWaClicks ?? 0) > 0 || (r.waTextClicks ?? 0) > 0 || r.whatsappSent;
+      const contacted =
+        (r.cardWaClicks ?? 0) > 0 ||
+        (r.waTextClicks ?? 0) > 0 ||
+        r.whatsappSent ||
+        r.followupOutcome === 'no_whatsapp' ||
+        r.followupOutcome === 'not_reachable';
       const isComing = r.followupOutcome === 'will_come' || r.rsvpStatus === 'confirmed';
       if (!contacted && !isComing) toContact += 1;
       if (isComing) coming += 1;
@@ -386,6 +391,8 @@ export function FollowupWorkerList({
                     <option value="sent_no_reply">📲 No Reply Yet</option>
                     <option value="will_come">✅ Will Be Coming</option>
                     <option value="needs_transport">🚐 Needs Transport</option>
+                    <option value="no_whatsapp">📵 No WhatsApp</option>
+                    <option value="not_reachable">📴 Not Reachable</option>
                     <option value="declined">❌ Can’t Make It</option>
                   </select>
 
