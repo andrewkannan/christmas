@@ -3024,8 +3024,8 @@ export class ArcadeDatabase {
   }
 
   /**
-   * Idempotently ensures the 3 configured Follow-Up Team accounts (Roshan, Paulina, Jesse)
-   * exist with role='followup' and their configured passcodes (RS2612, PL2612, JS2612).
+   * Idempotently ensures the 4 configured Follow-Up Team accounts (Roshan, Paulina, Jesse, AK)
+   * exist with role='followup' and their configured passcodes (RS2612, PL2612, JS2612, AK2612).
    * If a legacy 'member' row with the same name already exists in Postgres, upgrades it to 'followup'.
    */
   ensureDefaultFollowupAccounts(): PersistedTeamUserRow[] {
@@ -3033,6 +3033,7 @@ export class ArcadeDatabase {
       { name: 'Roshan', passcode: process.env.FOLLOWUP_PIN_ROSHAN || 'RS2612' },
       { name: 'Paulina', passcode: process.env.FOLLOWUP_PIN_PAULINA || 'PL2612' },
       { name: 'Jesse', passcode: process.env.FOLLOWUP_PIN_JESSE || 'JS2612' },
+      { name: 'AK', passcode: process.env.FOLLOWUP_PIN_AK || 'AK2612' },
     ];
     const touched: PersistedTeamUserRow[] = [];
     const nowIso = new Date(this.now()).toISOString();

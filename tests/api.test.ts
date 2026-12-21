@@ -828,8 +828,9 @@ describe('Christmas Pocket Arcade API & Security', () => {
       (u: { role: string }) => u.role !== 'followup'
     );
     expect(nonFollowupUsers).toHaveLength(2);
-    expect(listRes.body.users.filter((u: { role: string }) => u.role === 'followup')).toHaveLength(3);
+    expect(listRes.body.users.filter((u: { role: string }) => u.role === 'followup')).toHaveLength(4);
     expect(JSON.stringify(listRes.body)).not.toContain('AK2708');
+    expect(JSON.stringify(listRes.body)).not.toContain('AK2612');
     expect(JSON.stringify(listRes.body)).not.toContain('GL1905');
     expect(JSON.stringify(listRes.body)).not.toContain('RS2612');
 
@@ -3539,7 +3540,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
 
     const initOverview = await adminAgent.get('/api/team/admin-overview').expect(200);
     const followupTeam = initOverview.body.followupTeam as Array<{ id: number; name: string }>;
-    expect(followupTeam.map((m) => m.name)).toEqual(['Roshan', 'Paulina', 'Jesse']);
+    expect(followupTeam.map((m) => m.name)).toEqual(['Roshan', 'Paulina', 'Jesse', 'AK']);
     expect(initOverview.body.followupMonitor.unassignedJbGuestsCount).toBe(4);
 
     const roshan = followupTeam.find((m) => m.name === 'Roshan')!;
@@ -3597,6 +3598,14 @@ describe('Christmas Pocket Arcade API & Security', () => {
       .send({ pin: 'JS2612' })
       .expect(200);
     expect(jesseLogin.body.user).toMatchObject({ name: 'Jesse', role: 'followup' });
+
+    const akAgent = request.agent(app);
+    const akLogin = await akAgent
+      .post('/api/team/login')
+      .set('X-Forwarded-For', '203.0.113.255')
+      .send({ pin: 'AK2612' })
+      .expect(200);
+    expect(akLogin.body.user).toMatchObject({ name: 'AK', role: 'followup' });
 
     // 5. Strict isolation: Roshan ONLY sees his assigned guest(s) and is blocked from admin routes & Paulina's guest!
     const roshanOverview = await roshanAgent.get('/api/team/admin-overview').expect(200);
