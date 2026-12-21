@@ -340,14 +340,23 @@ export function FollowupWorkerList({
 
                 {/* Row 1: Two Big Thumb-Friendly Primary Buttons */}
                 <div className="fu-primary-actions">
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    className="fu-action-btn fu-action-btn--cardwa"
-                    onClick={() => void onSendCardAndWhatsApp(rec)}
-                  >
-                    <span>🎟️ Card + WA</span>
-                  </button>
+                  {rec.followupOutcome === 'no_whatsapp' && cleanTel ? (
+                    <a
+                      href={`tel:+${cleanTel}`}
+                      className="fu-action-btn fu-action-btn--call"
+                    >
+                      <span>📞 Direct Call</span>
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      className="fu-action-btn fu-action-btn--cardwa"
+                      onClick={() => void onSendCardAndWhatsApp(rec)}
+                    >
+                      <span>🎟️ Card + WA</span>
+                    </button>
+                  )}
 
                   <button
                     type="button"
@@ -365,18 +374,30 @@ export function FollowupWorkerList({
                   </button>
                 </div>
 
-                {/* Row 2: Secondary Quick Actions (WA Text + Outcome + Transport) */}
+                {/* Row 2: Secondary Quick Actions (WA Text or Call + Outcome + Transport) */}
                 <div className="fu-secondary-actions">
-                  <a
-                    href={onBuildWaUrl(rec)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="fu-mini-btn fu-mini-btn--wa"
-                    onClick={() => void onTrackWaTextClick(rec)}
-                  >
-                    <WhatsAppIcon size={14} />
-                    <span>WA Text</span>
-                  </a>
+                  {rec.followupOutcome === 'no_whatsapp' ? (
+                    cleanTel ? (
+                      <a href={`tel:+${cleanTel}`} className="fu-mini-btn fu-mini-btn--call">
+                        <span>📞 Call</span>
+                      </a>
+                    ) : (
+                      <span className="fu-mini-btn" aria-disabled="true">
+                        No phone
+                      </span>
+                    )
+                  ) : (
+                    <a
+                      href={onBuildWaUrl(rec)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="fu-mini-btn fu-mini-btn--wa"
+                      onClick={() => void onTrackWaTextClick(rec)}
+                    >
+                      <WhatsAppIcon size={14} />
+                      <span>WA Text</span>
+                    </a>
+                  )}
 
                   <select
                     aria-label={`Follow-up outcome for ${rec.soulName}`}

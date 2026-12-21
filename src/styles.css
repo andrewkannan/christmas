@@ -21800,6 +21800,19 @@ body:has(.evang-page) {
   border-color: #d97706;
 }
 
+.fu-action-btn--call {
+  background: linear-gradient(135deg, #0369a1 0%, #0284c7 100%);
+  color: #ffffff;
+  border-color: #0369a1;
+  text-decoration: none;
+}
+
+.fu-mini-btn--call {
+  background: #e0f2fe;
+  border-color: #38bdf8;
+  color: #0369a1;
+}
+
 .fu-action-btn--coming-yes {
   background: linear-gradient(135deg, #059669 0%, #047857 100%);
   color: #ffffff;

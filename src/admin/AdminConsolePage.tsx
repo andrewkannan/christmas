@@ -2126,39 +2126,64 @@ export function AdminConsolePage({
 
                   <td className="admin-cell-actions">
                     <div className="admin-action-stack">
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        className="btn btn--sm admin-card-wa-btn"
-                        title={
-                          isChurchMember
-                            ? 'Copies/shares Church Member Reminder card (listing their invited guests) + opens WhatsApp with /reserve link'
-                            : 'Copies/shares personalized invitation card PNG AND opens WhatsApp with the Yes, I’m Coming! RSVP link'
-                        }
-                        onClick={() => void handleSendCardAndWhatsApp(rec)}
-                      >
-                        <span>{isChurchMember ? '🎟️ Reminder + WA' : '🎟️ Card + WA'}</span>
-                      </button>
+                      {rec.followupOutcome === 'no_whatsapp' ? (
+                        (() => {
+                          const callDigits = normalizeDialDigits(
+                            rec.soulPhone,
+                            rec.soulNormalizedPhone,
+                            campus
+                          );
+                          return callDigits ? (
+                            <a
+                              href={`tel:+${callDigits}`}
+                              className="btn btn--sm fu-action-btn--call"
+                              aria-label={`Direct call ${rec.soulName}`}
+                            >
+                              <span>📞 Direct Call</span>
+                            </a>
+                          ) : (
+                            <span className="btn btn--sm" aria-disabled="true">
+                              No phone
+                            </span>
+                          );
+                        })()
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            className="btn btn--sm admin-card-wa-btn"
+                            title={
+                              isChurchMember
+                                ? 'Copies/shares Church Member Reminder card (listing their invited guests) + opens WhatsApp with /reserve link'
+                                : 'Copies/shares personalized invitation card PNG AND opens WhatsApp with the Yes, I’m Coming! RSVP link'
+                            }
+                            onClick={() => void handleSendCardAndWhatsApp(rec)}
+                          >
+                            <span>{isChurchMember ? '🎟️ Reminder + WA' : '🎟️ Card + WA'}</span>
+                          </button>
 
-                      <a
-                        href={buildGuestFollowUpWhatsapp(rec).waUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn btn--whatsapp btn--sm"
-                        aria-label={`WhatsApp ${rec.soulName}`}
-                        onClick={() =>
-                          void handleTrackWhatsappClick(rec, 'wa_text_click', followUpStage)
-                        }
-                      >
-                        <WhatsAppIcon size={15} />
-                        <span>
-                          {rec.whatsappSent
-                            ? 'WA Again'
-                            : isChurchMember
-                              ? 'WA Member'
-                              : 'WA Text'}
-                        </span>
-                      </a>
+                          <a
+                            href={buildGuestFollowUpWhatsapp(rec).waUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn btn--whatsapp btn--sm"
+                            aria-label={`WhatsApp ${rec.soulName}`}
+                            onClick={() =>
+                              void handleTrackWhatsappClick(rec, 'wa_text_click', followUpStage)
+                            }
+                          >
+                            <WhatsAppIcon size={15} />
+                            <span>
+                              {rec.whatsappSent
+                                ? 'WA Again'
+                                : isChurchMember
+                                  ? 'WA Member'
+                                  : 'WA Text'}
+                            </span>
+                          </a>
+                        </>
+                      )}
 
                       {!isChurchMember && (
                         <a
