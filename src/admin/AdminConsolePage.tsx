@@ -3386,6 +3386,17 @@ export function AdminConsolePage({
                   worker.assignedCount > 0
                     ? Math.min(100, Math.round((worker.contactedCount / worker.assignedCount) * 100))
                     : 0;
+                const comingPct =
+                  worker.assignedCount > 0
+                    ? Math.min(100, Math.round((worker.willComeCount / worker.assignedCount) * 100))
+                    : 0;
+                const declinedPct =
+                  worker.assignedCount > 0
+                    ? Math.min(
+                        100 - comingPct,
+                        Math.round((worker.declinedCount / worker.assignedCount) * 100)
+                      )
+                    : 0;
                 const lastSeenIso =
                   worker.lastActionAt && worker.lastActionAt > worker.lastLoginAt
                     ? worker.lastActionAt
@@ -3416,6 +3427,30 @@ export function AdminConsolePage({
                     </div>
                     <div className="adm-fu-bar-track" aria-hidden="true">
                       <div className="adm-fu-bar-fill" style={{ width: `${pct}%` }} />
+                    </div>
+
+                    <div className="adm-fu-progress-row adm-fu-progress-row--coming">
+                      <span>
+                        Coming: <b>{worker.willComeCount}/{worker.assignedCount}</b> ({comingPct}%)
+                        {worker.declinedCount > 0 && (
+                          <span className="adm-fu-declined-inline">
+                            {' '}· ❌ {worker.declinedCount}
+                          </span>
+                        )}
+                      </span>
+                      <span className="adm-fu-coming-seats">{worker.willComeSeats} seats</span>
+                    </div>
+                    <div className="adm-fu-bar-track adm-fu-bar-track--split" aria-hidden="true">
+                      <div
+                        className="adm-fu-bar-fill adm-fu-bar-fill--coming"
+                        style={{ width: `${comingPct}%` }}
+                      />
+                      {declinedPct > 0 && (
+                        <div
+                          className="adm-fu-bar-fill adm-fu-bar-fill--declined"
+                          style={{ width: `${declinedPct}%` }}
+                        />
+                      )}
                     </div>
 
                     <div className="adm-fu-worker-stats">

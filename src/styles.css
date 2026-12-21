@@ -22102,3 +22102,31 @@ body:has(.evang-page) {
 .sw-dot--coming { background: #059669; }
 .sw-dot--pending { background: #f59e0b; }
 .sw-dot--declined { background: #dc2626; }
+
+/* ---- Per-Worker Coming Breakdown Progress Bar ---- */
+.adm-fu-progress-row--coming {
+  margin-top: 0.34rem;
+}
+
+.adm-fu-coming-seats {
+  color: #047857;
+  font-weight: 800;
+}
+
+.adm-fu-declined-inline {
+  color: #dc2626;
+  font-weight: 800;
+}
+
+.adm-fu-bar-track--split {
+  display: flex;
+  gap: 1px;
+}
+
+.adm-fu-bar-fill--coming {
+  background: linear-gradient(90deg, #059669 0%, #10b981 100%);
+}
+
+.adm-fu-bar-fill--declined {
+  background: linear-gradient(90deg, #dc2626 0%, #ef4444 100%);
+}
