@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  GUEST_SIGNUP_DEFAULT_INVITER,
   MEMBER_SELF_NOTE,
   MEMBER_SOUL_NOTE,
   type AdminUnifiedRecord,
@@ -281,6 +282,15 @@ export function FollowupWorkerList({
                       {rec.personType === 'invited_guest' && rec.memberName && (
                         <span>· Invited by {rec.memberName}</span>
                       )}
+                      {rec.source === 'register' &&
+                        rec.personType === 'direct_guest' &&
+                        rec.memberName &&
+                        rec.memberName !== GUEST_SIGNUP_DEFAULT_INVITER &&
+                        rec.memberName !== 'Singapore Guest Self Sign-Up' && (
+                          <span className="fu-skip-badge">
+                            🤝 Invited by: {rec.memberName} · Skip Follow-Up
+                          </span>
+                        )}
                     </div>
                   </div>
                   <div className="fu-card__badges">

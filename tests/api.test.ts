@@ -4008,6 +4008,90 @@ describe('Christmas Pocket Arcade API & Security', () => {
     expect(seatLogs.some((a: { detail: string; actorName: string }) => a.actorName === 'Paulina' && a.detail === '2 → 5 seats')).toBe(true);
     expect(seatLogs.some((a: { detail: string; actorName: string }) => a.actorName === 'Roshan' && a.detail === '1 → 4 seats')).toBe(true);
   });
+
+  it('allows Admin to add/edit/clear Invited by after /register and skips Invited-by direct guests during follow-up auto-split', async () => {
+    await request(app)
+      .post('/api/public/guest-signup')
+      .send({
+        guestName: 'Anuradha Selvamany',
+        guestPhone: '016-738 1907',
+        seats: 3,
+        invitedBy: 'Ratna Sis',
+        clientRequestId: 'inv-split-1',
+      })
+      .expect(201);
+
+    await request(app)
+      .post('/api/public/guest-signup')
+      .send({
+        guestName: 'No Inviter Walkin',
+        guestPhone: '012-738 1908',
+        seats: 2,
+        clientRequestId: 'inv-split-2',
+      })
+      .expect(201);
+
+    const adminAgent = request.agent(app);
+    await adminAgent
+      .post('/api/team/login')
+      .set('X-Forwarded-For', '203.0.113.241')
+      .send({ pin: '7788' })
+      .expect(200);
+
+    const ov1 = await adminAgent.get('/api/team/admin-overview').expect(200);
+    const anuradha = ov1.body.records.find(
+      (r: { soulName: string }) => r.soulName === 'Anuradha Selvamany'
+    );
+    const walkin = ov1.body.records.find(
+      (r: { soulName: string }) => r.soulName === 'No Inviter Walkin'
+    );
+    expect(anuradha.memberName).toBe('Ratna Sis');
+
+    // Auto-split should assign No Inviter Walkin, but SKIP Anuradha Selvamany (has Invited by!)
+    await adminAgent
+      .post('/api/team/followup-auto-split')
+      .send({ guestsOnly: true })
+      .expect(200);
+
+    const ov2 = await adminAgent.get('/api/team/admin-overview').expect(200);
+    const anuradhaAfterSplit = ov2.body.records.find(
+      (r: { soulName: string }) => r.soulName === 'Anuradha Selvamany'
+    );
+    const walkinAfterSplit = ov2.body.records.find(
+      (r: { soulName: string }) => r.soulName === 'No Inviter Walkin'
+    );
+    expect(anuradhaAfterSplit.assignedToMemberId).toBeNull();
+    expect(walkinAfterSplit.assignedToMemberId).not.toBeNull();
+
+    // Admin adds "Invited by" to No Inviter Walkin after registration
+    await adminAgent
+      .patch(`/api/team/followup-record/register/${walkin.recordId}`)
+      .send({ invitedBy: 'Bro Kumar' })
+      .expect(200);
+
+    const ov3 = await adminAgent.get('/api/team/admin-overview').expect(200);
+    const walkinUpdated = ov3.body.records.find(
+      (r: { soulName: string }) => r.soulName === 'No Inviter Walkin'
+    );
+    expect(walkinUpdated.memberName).toBe('Bro Kumar');
+    expect(
+      ov3.body.followupMonitor.recentActions.some(
+        (a: { detail: string }) => a.detail === 'Invited by → Bro Kumar'
+      )
+    ).toBe(true);
+
+    // Admin clears "Invited by" back to default
+    await adminAgent
+      .patch(`/api/team/followup-record/register/${walkin.recordId}`)
+      .send({ invitedBy: '' })
+      .expect(200);
+
+    const ov4 = await adminAgent.get('/api/team/admin-overview').expect(200);
+    const walkinCleared = ov4.body.records.find(
+      (r: { soulName: string }) => r.soulName === 'No Inviter Walkin'
+    );
+    expect(walkinCleared.memberName).toBe('Self sign-up (invitation card)');
+  });
 });
 
 

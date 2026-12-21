@@ -21906,3 +21906,102 @@ body:has(.evang-page) {
   border-color: #065f46;
   color: #ffffff;
 }
+
+/* ---- Direct /register "Invited by" split, label & inline editor ---- */
+.adm-pill--invited-reg {
+  border-color: rgba(180, 83, 9, 0.45);
+  background: rgba(254, 243, 199, 0.65);
+  color: #92400e;
+}
+
+.adm-pill--invited-reg.is-active {
+  background: linear-gradient(135deg, #b45309 0%, #92400e 100%);
+  border-color: #92400e;
+  color: #ffffff;
+}
+
+.adm-skip-fu-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.16rem 0.52rem;
+  border-radius: 999px;
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+  font-size: 0.69rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.fu-skip-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.48rem;
+  border-radius: 999px;
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.adm-direct-inviter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  margin-top: 0.2rem;
+  padding: 0.18rem 0.5rem;
+  border-radius: 0.45rem;
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  color: #78350f;
+  font-size: 0.74rem;
+  width: fit-content;
+}
+
+.adm-no-inviter-tag {
+  margin-top: 0.16rem;
+  font-size: 0.71rem;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.adm-inviter-add-btn {
+  margin-top: 0.22rem;
+  width: fit-content;
+  padding: 0.18rem 0.5rem;
+  border-radius: 999px;
+  border: 1px dashed #b45309;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 0.71rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.adm-inviter-add-btn:hover:not(:disabled) {
+  background: #fef3c7;
+}
+
+.adm-inviter-editor {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.25rem;
+  padding: 0.45rem;
+  border-radius: 0.6rem;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+}
+
+.adm-inviter-input {
+  min-block-size: 32px;
+  padding: 0.28rem 0.5rem;
+  font-size: 0.78rem;
+}
+
+.adm-inviter-editor__btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+}

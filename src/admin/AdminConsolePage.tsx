@@ -72,12 +72,23 @@ type RoleFilter =
   | 'all'
   | 'church_member'
   | 'invited_guest'
+  | 'direct_no_inviter'
+  | 'direct_invited'
   | 'direct_guest'
   | 'new_guests'
   | 'needs_transport'
   | 'arcade_guest';
 type AttendanceFilter = 'all' | 'attended' | 'pending' | 'rsvp_confirmed' | 'rsvp_unconfirmed';
 type ListArrangement = 'grouped' | 'flat';
+
+function hasDirectRegisterInviter(rec: AdminUnifiedRecord): boolean {
+  if (rec.source !== 'register' || rec.personType !== 'direct_guest') return false;
+  const name = (rec.memberName || '').trim();
+  if (!name) return false;
+  if (name === GUEST_SIGNUP_DEFAULT_INVITER) return false;
+  if (name === 'Singapore Guest Self Sign-Up') return false;
+  return true;
+}
 
 function isSingaporeRecord(rec: AdminUnifiedRecord): boolean {
   if (rec.campus === 'sg') return true;
@@ -183,22 +194,44 @@ function buildDisplayItems(
   }
 
   if (directGuests.length > 0) {
-    const dgSeats = directGuests.reduce((s, r) => s + r.memberCount, 0);
-    items.push({
-      kind: 'section',
-      key: `${campus}-sec-direct-guests`,
-      title:
-        campus === 'sg'
-          ? '🎟️ Singapore Direct Guests (/sgregister)'
-          : '🎟️ Direct New Guests from Invitation Card (/register)',
-      subtitle:
-        campus === 'sg'
-          ? `${directGuests.length} registrations (${dgSeats} seats)`
-          : `${directGuests.length} registrations (${dgSeats} seats) — click “Make Church Member” if a church member registered here by mistake`,
-      tone: 'direct',
-    });
-    for (const dg of directGuests) {
-      items.push({ kind: 'record', rec: dg, isGroupedChild: false });
+    const directNoInviter = directGuests.filter((r) => !hasDirectRegisterInviter(r));
+    const directWithInviter = directGuests.filter((r) => hasDirectRegisterInviter(r));
+
+    if (directNoInviter.length > 0) {
+      const noInvSeats = directNoInviter.reduce((s, r) => s + r.memberCount, 0);
+      items.push({
+        kind: 'section',
+        key: `${campus}-sec-direct-no-inviter`,
+        title:
+          campus === 'sg'
+            ? '🎯 Singapore Direct Guests — No Invited By (/sgregister)'
+            : '🎯 Direct Guests — No Invited By (/register)',
+        subtitle:
+          campus === 'sg'
+            ? `${directNoInviter.length} registrations (${noInvSeats} seats)`
+            : `${directNoInviter.length} registrations (${noInvSeats} seats) — follow-up team calls these`,
+        tone: 'direct',
+      });
+      for (const dg of directNoInviter) {
+        items.push({ kind: 'record', rec: dg, isGroupedChild: false });
+      }
+    }
+
+    if (directWithInviter.length > 0) {
+      const withInvSeats = directWithInviter.reduce((s, r) => s + r.memberCount, 0);
+      items.push({
+        kind: 'section',
+        key: `${campus}-sec-direct-invited`,
+        title:
+          campus === 'sg'
+            ? '🤝 Invited by - /sgregister'
+            : '🤝 Invited by - /register (Skip Follow-Up)',
+        subtitle: `${directWithInviter.length} registrations (${withInvSeats} seats) — already have an inviter, follow-up team ignores this list`,
+        tone: 'guest',
+      });
+      for (const dg of directWithInviter) {
+        items.push({ kind: 'record', rec: dg, isGroupedChild: false });
+      }
     }
   }
 
@@ -355,6 +388,8 @@ export function AdminConsolePage({
   const [noteDraft, setNoteDraft] = useState<string>('');
   const [editingTransportUid, setEditingTransportUid] = useState<string | null>(null);
   const [transportPickupDraft, setTransportPickupDraft] = useState<string>('');
+  const [editingInviterUid, setEditingInviterUid] = useState<string | null>(null);
+  const [inviterDraft, setInviterDraft] = useState<string>('');
   const [actionToast, setActionToast] = useState<string>('');
   const [deleteTarget, setDeleteTarget] = useState<AdminUnifiedRecord | null>(null);
   const [deletePassword, setDeletePassword] = useState<string>('');
@@ -636,6 +671,30 @@ export function AdminConsolePage({
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update seat count.');
+    } finally {
+      setBusyUid(null);
+    }
+  };
+
+  const handleSaveInviter = async (rec: AdminUnifiedRecord, nextInviter: string) => {
+    setBusyUid(rec.uid);
+    setError('');
+    setActionToast('');
+    try {
+      const cleaned = nextInviter.trim();
+      await patchFollowupRecord(rec.source, rec.recordId, {
+        invitedBy: cleaned,
+      });
+      await loadOverview();
+      setEditingInviterUid(null);
+      setInviterDraft('');
+      setActionToast(
+        cleaned
+          ? `🤝 Saved Invited by "${cleaned}" for ${rec.soulName} (moved to Invited by - /register).`
+          : `Cleared Invited by for ${rec.soulName} (moved to No Invited By).`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save Invited by name.');
     } finally {
       setBusyUid(null);
     }
@@ -975,6 +1034,10 @@ export function AdminConsolePage({
     let invitedPax = 0;
     let direct = 0;
     let directPax = 0;
+    let directNoInviter = 0;
+    let directNoInviterPax = 0;
+    let directInvited = 0;
+    let directInvitedPax = 0;
     let arcade = 0;
     let arcadePax = 0;
     let transport = 0;
@@ -992,6 +1055,13 @@ export function AdminConsolePage({
       } else if (r.personType === 'direct_guest') {
         direct += 1;
         directPax += r.memberCount;
+        if (hasDirectRegisterInviter(r)) {
+          directInvited += 1;
+          directInvitedPax += r.memberCount;
+        } else {
+          directNoInviter += 1;
+          directNoInviterPax += r.memberCount;
+        }
       } else {
         arcade += 1;
         arcadePax += r.memberCount;
@@ -1011,6 +1081,10 @@ export function AdminConsolePage({
       invitedPax,
       direct,
       directPax,
+      directNoInviter,
+      directNoInviterPax,
+      directInvited,
+      directInvitedPax,
       newGuests: invited + direct + arcade,
       newGuestsPax: invitedPax + directPax + arcadePax,
       arcade,
@@ -1026,6 +1100,13 @@ export function AdminConsolePage({
       if (roleFilter === 'church_member' && r.personType !== 'church_member') return false;
       if (roleFilter === 'invited_guest' && r.personType !== 'invited_guest') return false;
       if (roleFilter === 'direct_guest' && r.personType !== 'direct_guest') return false;
+      if (
+        roleFilter === 'direct_no_inviter' &&
+        (r.personType !== 'direct_guest' || hasDirectRegisterInviter(r))
+      ) {
+        return false;
+      }
+      if (roleFilter === 'direct_invited' && !hasDirectRegisterInviter(r)) return false;
       if (roleFilter === 'arcade_guest' && r.personType !== 'arcade_guest') return false;
       if (roleFilter === 'new_guests' && r.personType === 'church_member') return false;
       if (roleFilter === 'needs_transport' && !r.needsTransport) return false;
@@ -1598,6 +1679,11 @@ export function AdminConsolePage({
                           </span>
                         )}
                         <span className={roleMeta.className}>{roleMeta.label}</span>
+                        {hasDirectRegisterInviter(rec) && (
+                          <span className="adm-skip-fu-badge" title="Follow-up team should skip — already invited by someone">
+                            🤝 Invited by - /register · Skip Follow-Up
+                          </span>
+                        )}
                         <strong className="admin-soul-name">{rec.soulName}</strong>
                       </div>
                       <div className="admin-soul-meta">
@@ -1773,9 +1859,82 @@ export function AdminConsolePage({
                           <span className="admin-zone-tag">
                             {campus === 'sg' ? '/sgregister Invitation' : '/register Invitation Card'}
                           </span>
-                          {rec.memberName && rec.memberName !== GUEST_SIGNUP_DEFAULT_INVITER && (
-                            <span>Invited by: {rec.memberName}</span>
+                          {hasDirectRegisterInviter(rec) ? (
+                            <span className="adm-direct-inviter-chip">
+                              🤝 Invited by: <strong>{rec.memberName}</strong>
+                            </span>
+                          ) : (
+                            <span className="adm-no-inviter-tag">No Invited By yet</span>
                           )}
+                          {(isAdminUser || isSgAdmin) &&
+                            rec.source === 'register' &&
+                            (editingInviterUid === rec.uid ? (
+                              <div className="adm-inviter-editor">
+                                <input
+                                  type="text"
+                                  className="form-input adm-inviter-input"
+                                  placeholder="e.g. Ratna Sis"
+                                  value={inviterDraft}
+                                  onChange={(e) => setInviterDraft(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' && !isBusy) {
+                                      e.preventDefault();
+                                      void handleSaveInviter(rec, inviterDraft);
+                                    }
+                                    if (e.key === 'Escape') {
+                                      setEditingInviterUid(null);
+                                      setInviterDraft('');
+                                    }
+                                  }}
+                                />
+                                <div className="adm-inviter-editor__btns">
+                                  <button
+                                    type="button"
+                                    className="btn btn--primary btn--sm"
+                                    disabled={isBusy}
+                                    onClick={() => void handleSaveInviter(rec, inviterDraft)}
+                                  >
+                                    Save
+                                  </button>
+                                  {hasDirectRegisterInviter(rec) && (
+                                    <button
+                                      type="button"
+                                      className="btn btn--ghost btn--sm"
+                                      disabled={isBusy}
+                                      onClick={() => void handleSaveInviter(rec, '')}
+                                    >
+                                      Clear
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    className="btn btn--ghost btn--sm"
+                                    onClick={() => {
+                                      setEditingInviterUid(null);
+                                      setInviterDraft('');
+                                    }}
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                className="adm-inviter-add-btn"
+                                disabled={isBusy}
+                                onClick={() => {
+                                  setEditingInviterUid(rec.uid);
+                                  setInviterDraft(
+                                    hasDirectRegisterInviter(rec) ? rec.memberName : ''
+                                  );
+                                }}
+                              >
+                                {hasDirectRegisterInviter(rec)
+                                  ? '✏️ Edit Invited By'
+                                  : '+ Add Invited By'}
+                              </button>
+                            ))}
                         </>
                       ) : (
                         <>
@@ -3267,6 +3426,22 @@ export function AdminConsolePage({
                   <b>{roleCounts.invitedPax}</b>
                 </button>
               )}
+              <button
+                type="button"
+                className={`adm-pill adm-pill--direct${roleFilter === 'direct_no_inviter' ? ' is-active' : ''}`}
+                onClick={() => setRoleFilter('direct_no_inviter')}
+              >
+                <span>🎯 No Invited By (/register)</span>
+                <b>{roleCounts.directNoInviterPax}</b>
+              </button>
+              <button
+                type="button"
+                className={`adm-pill adm-pill--invited-reg${roleFilter === 'direct_invited' ? ' is-active' : ''}`}
+                onClick={() => setRoleFilter('direct_invited')}
+              >
+                <span>🤝 Invited by - /register</span>
+                <b>{roleCounts.directInvitedPax}</b>
+              </button>
               <button
                 type="button"
                 className={`adm-pill adm-pill--direct${roleFilter === 'direct_guest' ? ' is-active' : ''}`}

@@ -3352,6 +3352,18 @@ export class ArcadeDatabase {
     const unassigned = jbRecords.filter((r) => {
       if (r.assignedToMemberId) return false;
       if (guestsOnly && r.personType === 'church_member') return false;
+      // Skip direct /register guests who already have an "Invited by" name — their inviter handles follow-up
+      if (
+        guestsOnly &&
+        r.source === 'register' &&
+        r.personType === 'direct_guest' &&
+        r.memberName &&
+        r.memberName.trim() !== '' &&
+        r.memberName.trim() !== GUEST_SIGNUP_DEFAULT_INVITER &&
+        r.memberName.trim() !== 'Singapore Guest Self Sign-Up'
+      ) {
+        return false;
+      }
       return true;
     });
 
@@ -3531,6 +3543,7 @@ export class ArcadeDatabase {
       notes?: string;
       followupOutcome?: GuestFollowupOutcome;
       seats?: number;
+      invitedBy?: string;
       needsTransport?: boolean;
       pickupArea?: string;
       transportPickupTime?: string;
@@ -3565,6 +3578,14 @@ export class ArcadeDatabase {
           ? Math.min(50, Math.max(1, Math.round(patch.seats)))
           : prevSeats;
       const seatsChanged = patch.seats !== undefined && nextSeats !== prevSeats;
+
+      const prevMemberName = (sr.member_name || '').trim();
+      const nextMemberName =
+        patch.invitedBy !== undefined
+          ? patch.invitedBy.trim().slice(0, 100) ||
+            (isSgSoul ? 'Singapore Guest Self Sign-Up' : GUEST_SIGNUP_DEFAULT_INVITER)
+          : prevMemberName;
+      const invitedByChanged = patch.invitedBy !== undefined && nextMemberName !== prevMemberName;
 
       const prevOutcome = this.normalizeFollowupOutcome(sr.followup_outcome);
       const nextOutcome =
@@ -3653,6 +3674,7 @@ export class ArcadeDatabase {
                rsvp_status = ?,
                rsvp_confirmed_at = ?,
                member_count = ?,
+               member_name = ?,
                needs_transport = ?,
                pickup_area = ?,
                transport_pickup_time = ?,
@@ -3670,6 +3692,7 @@ export class ArcadeDatabase {
           nextRsvp,
           nextRsvpAt,
           nextSeats,
+          nextMemberName,
           nextTransport ? 1 : 0,
           nextTransport ? nextPickup : '',
           nextTransport ? nextPickupTime : '',
@@ -3680,6 +3703,20 @@ export class ArcadeDatabase {
           sr.id
         );
       this.syncSoulRegistrationById(sr.id);
+
+      if (invitedByChanged) {
+        const cleared =
+          nextMemberName === GUEST_SIGNUP_DEFAULT_INVITER ||
+          nextMemberName === 'Singapore Guest Self Sign-Up';
+        this.insertFollowupActionLog({
+          actor,
+          recordSource: 'register',
+          recordId: sr.id,
+          guestName: sr.soul_name,
+          actionType: 'assigned',
+          detail: cleared ? 'Cleared Invited by' : `Invited by → ${nextMemberName}`,
+        });
+      }
 
       if (seatsChanged) {
         this.insertFollowupActionLog({
