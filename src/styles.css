@@ -23494,3 +23494,82 @@ body:has(.evang-page) {
   text-decoration: none;
   font-weight: 700;
 }
+
+/* Transport Board — Invited By / Follow-Up By chips, Coming highlight & 1-Tap Status Tags */
+.adm-tr-card.is-coming {
+  border-color: #22c55e;
+  box-shadow: 0 2px 12px rgba(22, 163, 74, 0.12);
+}
+
+.adm-tr-person-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+.adm-tr-person-chip--inviter {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #fcd34d;
+}
+
+.adm-tr-person-chip--fu {
+  background: #f5f3ff;
+  color: #5b21b6;
+  border-color: #c4b5fd;
+}
+
+.adm-tr-field-label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  margin-bottom: 6px;
+  color: #4b3f35;
+}
+
+.adm-tr-status-chips {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.adm-tr-status-chip {
+  height: 38px;
+  padding: 0 8px;
+  border-radius: 10px;
+  border: 1.5px solid #e2d8c7;
+  background: #fff;
+  color: #4b3f35;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  opacity: 0.72;
+  transition: all 0.12s ease;
+}
+
+.adm-tr-status-chip:hover {
+  opacity: 1;
+}
+
+.adm-tr-status-chip.is-active {
+  opacity: 1;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+}
+
+.adm-tr-status-chip--pending.is-active   { background: #d97706; border-color: #d97706; }
+.adm-tr-status-chip--arranged.is-active  { background: #0284c7; border-color: #0284c7; }
+.adm-tr-status-chip--confirmed.is-active { background: #15803d; border-color: #15803d; }
+.adm-tr-status-chip--picked_up.is-active { background: #4338ca; border-color: #4338ca; }
+
+@media (max-width: 640px) {
+  .adm-tr-status-chips {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -111,7 +111,15 @@ export function AdminTransportBoard({
       confirmed: 2,
       picked_up: 3,
     };
+    const rsvpTier = (r: AdminUnifiedRecord): number => {
+      if (r.followupOutcome === 'will_come' || r.rsvpStatus === 'confirmed') return 0; // Coming FIRST!
+      if (r.followupOutcome === 'declined' || r.rsvpStatus === 'declined') return 2; // Declined LAST
+      return 1;
+    };
     return list.sort((a, b) => {
+      const ra = rsvpTier(a);
+      const rb = rsvpTier(b);
+      if (ra !== rb) return ra - rb;
       const sa = statusOrder[a.transportStatus || 'pending'];
       const sb = statusOrder[b.transportStatus || 'pending'];
       if (sa !== sb) return sa - sb;
@@ -168,6 +176,8 @@ export function AdminTransportBoard({
           r.address || '',
           r.transportPickupTime || '',
           r.transportDriver || '',
+          r.memberName || '',
+          r.assignedToName || '',
           r.notes || '',
         ]
           .join(' ')
@@ -200,6 +210,29 @@ export function AdminTransportBoard({
       ...prev,
       [rec.uid]: { ...cur, [key]: value },
     }));
+  };
+
+  const handleQuickStatusChange = async (
+    rec: AdminUnifiedRecord,
+    nextStatus: TransportArrangementStatus
+  ) => {
+    if ((rec.transportStatus || 'pending') === nextStatus) return;
+    setDraftField(rec, 'transportStatus', nextStatus);
+    setBusyUid(rec.uid);
+    setError('');
+    setToast('');
+    try {
+      await patchFollowupRecord(rec.source, rec.recordId, {
+        needsTransport: true,
+        transportStatus: nextStatus,
+      });
+      await onUpdated();
+      setToast(`✅ ${rec.soulName} → ${STATUS_META[nextStatus].short}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update pickup status.');
+    } finally {
+      setBusyUid(null);
+    }
   };
 
   const handleSaveArrangement = async (rec: AdminUnifiedRecord) => {
@@ -543,7 +576,7 @@ export function AdminTransportBoard({
             return (
               <article
                 key={rec.uid}
-                className={`adm-tr-card adm-tr-card--${currentStatus}`}
+                className={`adm-tr-card adm-tr-card--${currentStatus}${isWillCome ? ' is-coming' : ''}`}
               >
                 <div className="adm-tr-card__head">
                   <div>
@@ -584,8 +617,18 @@ export function AdminTransportBoard({
                       ) : (
                         <span>📱 {displayPhone || 'No phone'}</span>
                       )}
-                      {rec.memberName && rec.personType === 'invited_guest' && (
-                        <span>⛪ Invited by {rec.memberName}</span>
+                      {rec.memberName &&
+                        rec.memberName !== 'Self sign-up (invitation card)' &&
+                        rec.memberName !== 'Church Member Self Sign-Up' &&
+                        rec.memberName !== 'Singapore Guest Self Sign-Up' && (
+                          <span className="adm-tr-person-chip adm-tr-person-chip--inviter">
+                            🤝 Invited by: {rec.memberName}
+                          </span>
+                        )}
+                      {rec.assignedToName && (
+                        <span className="adm-tr-person-chip adm-tr-person-chip--fu">
+                          👤 Follow-Up: {rec.assignedToName}
+                        </span>
                       )}
                     </div>
                   </div>
@@ -654,25 +697,32 @@ export function AdminTransportBoard({
                     />
                   </div>
 
-                  <div className="adm-tr-field">
-                    <label htmlFor={`tr-status-${rec.uid}`}>📊 Pickup Status</label>
-                    <select
-                      id={`tr-status-${rec.uid}`}
-                      className="form-input form-select"
-                      value={draft.transportStatus}
-                      onChange={(e) =>
-                        setDraftField(
-                          rec,
-                          'transportStatus',
-                          e.target.value as TransportArrangementStatus
-                        )
-                      }
-                    >
-                      <option value="pending">⏳ Needs Arrangement</option>
-                      <option value="arranged">🚐 Pickup Arranged</option>
-                      <option value="confirmed">✅ Guest Confirmed Pickup</option>
-                      <option value="picked_up">🎉 Picked Up / Arrived</option>
-                    </select>
+                  <div className="adm-tr-field adm-tr-field--full">
+                    <span className="adm-tr-field-label">📊 Pickup Status (1-Tap Save)</span>
+                    <div className="adm-tr-status-chips" role="group" aria-label={`Pickup status for ${rec.soulName}`}>
+                      {(
+                        [
+                          ['pending', '⏳ Needs Arrangement'],
+                          ['arranged', '🚐 Arranged'],
+                          ['confirmed', '✅ Confirmed'],
+                          ['picked_up', '🎉 Picked Up'],
+                        ] as Array<[TransportArrangementStatus, string]>
+                      ).map(([val, label]) => {
+                        const active = currentStatus === val;
+                        return (
+                          <button
+                            key={val}
+                            type="button"
+                            disabled={isBusy}
+                            aria-pressed={active}
+                            className={`adm-tr-status-chip adm-tr-status-chip--${val}${active ? ' is-active' : ''}`}
+                            onClick={() => void handleQuickStatusChange(rec, val)}
+                          >
+                            {label}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   <div className="adm-tr-field adm-tr-field--full">
