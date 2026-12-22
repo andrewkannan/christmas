@@ -522,6 +522,7 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
           return true;
         }
         if (r.checkedInBy && r.checkedInBy.toLowerCase().includes(q)) return true;
+        if (r.assignedToName && r.assignedToName.toLowerCase().includes(q)) return true;
         if (qDigits.length >= 3) {
           const phoneDigits = normalizeDialDigits(r.phone, r.normalizedPhone, 'jb');
           if (phoneDigits.includes(qDigits) || r.phone.replace(/\D/g, '').includes(qDigits)) {
@@ -835,6 +836,11 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
                         {rec.location && (
                           <span className="come-meta-chip">📍 {rec.location}</span>
                         )}
+                        {rec.assignedToName && (
+                          <span className="come-meta-chip come-meta-chip--fu">
+                            👤 Follow-Up: {rec.assignedToName}
+                          </span>
+                        )}
                         {rec.invitedBy && (
                           <span className="come-meta-chip">🤝 {rec.invitedBy}</span>
                         )}
@@ -918,6 +924,11 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
                   <span className={`come-badge come-badge--${getRoleMeta(profileRecord).tone}`}>
                     {getRoleMeta(profileRecord).label}
                   </span>
+                  {profileRecord.assignedToName && (
+                    <span className="come-badge come-badge--fu">
+                      👤 Follow-Up: {profileRecord.assignedToName}
+                    </span>
+                  )}
                   {profileRecord.attended && (
                     <span className="come-badge come-badge--time">
                       ✓ In {formatTimeShort(profileRecord.attendedAt)}

@@ -1383,6 +1383,7 @@ export interface ComeAttendeeRecord {
   attended: boolean;
   attendedAt: string;
   checkedInBy: string;
+  assignedToName: string;
   rsvpStatus: GuestRsvpStatus;
   followupOutcome: GuestFollowupOutcome;
   needsTransport: boolean;

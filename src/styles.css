@@ -23239,3 +23239,16 @@ body:has(.evang-page) {
   font-size: 0.74rem;
   line-height: 1.15;
 }
+
+/* /come — Follow-Up By Badge */
+.come-badge--fu {
+  background: #ede9fe;
+  color: #5b21b6;
+  border: 1px solid #c4b5fd;
+}
+
+.come-meta-chip--fu {
+  background: #f5f3ff;
+  color: #5b21b6;
+  border: 1px solid #ddd6fe;
+}

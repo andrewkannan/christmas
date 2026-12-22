@@ -7002,6 +7002,7 @@ export class ArcadeDatabase {
       attended: Boolean(rec.attended),
       attendedAt: rec.attendedAt || '',
       checkedInBy: rec.checkedInBy || '',
+      assignedToName: rec.assignedToName || '',
       rsvpStatus: rec.rsvpStatus || 'pending',
       followupOutcome: rec.followupOutcome || 'pending',
       needsTransport: Boolean(rec.needsTransport),

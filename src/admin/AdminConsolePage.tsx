@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import {
   DEFAULT_CHURCH_ZONES,
   GAME_LABELS_MAP,
+  GUEST_AGE_CATEGORIES,
+  parseGuestCategories,
   GUEST_SIGNUP_DEFAULT_INVITER,
   MEMBER_SELF_NOTE,
   MEMBER_SOUL_NOTE,
@@ -1760,6 +1762,18 @@ export function AdminConsolePage({
                             🤝 Invited by - /register
                           </span>
                         )}
+                        {parseGuestCategories(rec.guestCategory).map((val) => {
+                          const meta = GUEST_AGE_CATEGORIES.find((c) => c.value === val);
+                          if (!meta) return null;
+                          return (
+                            <span
+                              key={val}
+                              className={`come-badge come-badge--cat come-tag--${val}`}
+                            >
+                              {meta.emoji} {meta.shortLabel}
+                            </span>
+                          );
+                        })}
                         <strong className="admin-soul-name">{rec.soulName}</strong>
                       </div>
                       <div className="admin-soul-meta">
