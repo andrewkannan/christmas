@@ -23144,3 +23144,40 @@ body:has(.evang-page) {
     grid-template-columns: 1fr;
   }
 }
+
+/* /come — Distinct Color Palette Per Category Tag */
+.come-tag--church_member_tag { --tag-bg: #eef2ff; --tag-bd: #a5b4fc; --tag-fg: #3730a3; --tag-solid: #4338ca; }
+.come-tag--newcomer          { --tag-bg: #ecfdf5; --tag-bd: #6ee7b7; --tag-fg: #065f46; --tag-solid: #059669; }
+.come-tag--visitor           { --tag-bg: #e0f2fe; --tag-bd: #7dd3fc; --tag-fg: #075985; --tag-solid: #0284c7; }
+.come-tag--kids              { --tag-bg: #fef9c3; --tag-bd: #fde047; --tag-fg: #854d0e; --tag-solid: #ca8a04; }
+.come-tag--youth             { --tag-bg: #f3e8ff; --tag-bd: #d8b4fe; --tag-fg: #6b21a8; --tag-solid: #7e22ce; }
+.come-tag--young_adult       { --tag-bg: #ccfbf1; --tag-bd: #5eead4; --tag-fg: #115e59; --tag-solid: #0d9488; }
+.come-tag--young_couple      { --tag-bg: #ffe4e6; --tag-bd: #fda4af; --tag-fg: #9f1239; --tag-solid: #e11d48; }
+.come-tag--senior_couple     { --tag-bg: #f1f5f9; --tag-bd: #94a3b8; --tag-fg: #334155; --tag-solid: #475569; }
+.come-tag--single_parent     { --tag-bg: #fae8ff; --tag-bd: #f0abfc; --tag-fg: #86198f; --tag-solid: #a21caf; }
+.come-tag--family_kids       { --tag-bg: #ffedd5; --tag-bd: #fdba74; --tag-fg: #9a3412; --tag-solid: #ea580c; }
+.come-tag--family_mixed      { --tag-bg: #fee2e2; --tag-bd: #fca5a5; --tag-fg: #991b1b; --tag-solid: #b91c1c; }
+.come-tag--senior            { --tag-bg: #f5f0eb; --tag-bd: #c8b8a6; --tag-fg: #5c4632; --tag-solid: #785a3d; }
+
+.come-badge--cat[class*="come-tag--"] {
+  background: var(--tag-bg);
+  border: 1px solid var(--tag-bd);
+  color: var(--tag-fg);
+}
+
+.come-cat-chip[class*="come-tag--"] {
+  background: var(--tag-bg);
+  border-color: var(--tag-bd);
+  color: var(--tag-fg);
+}
+
+.come-cat-chip[class*="come-tag--"]:hover {
+  filter: brightness(0.96);
+}
+
+.come-cat-chip[class*="come-tag--"].is-selected {
+  background: var(--tag-solid);
+  border-color: var(--tag-solid);
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+}

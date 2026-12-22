@@ -1337,15 +1337,18 @@ export interface HomeChurchAdminResponse {
    ========================================================================== */
 
 export const GUEST_AGE_CATEGORIES = [
-  { value: 'kids', label: 'Kids (Below 12 Years Old)', shortLabel: 'Kids (<12)', sub: 'Below 12 yrs', emoji: '🧒' },
-  { value: 'youth', label: 'Youth (Below 24 Years Old)', shortLabel: 'Youth (<24)', sub: 'Below 24 yrs', emoji: '🧑' },
-  { value: 'young_adult', label: 'Young Adult (Above 24 Years Old)', shortLabel: 'Young Adult (24+)', sub: 'Above 24 yrs', emoji: '✨' },
-  { value: 'young_couple', label: 'Young Couple', shortLabel: 'Young Couple', sub: '', emoji: '💑' },
-  { value: 'senior_couple', label: 'Senior Couple', shortLabel: 'Senior Couple', sub: '', emoji: '🤍' },
-  { value: 'single_parent', label: 'Single Parent', shortLabel: 'Single Parent', sub: '', emoji: '🫶' },
-  { value: 'family_kids', label: 'Family with Children (All Below 12 Years Old)', shortLabel: 'Family (<12)', sub: 'All below 12 yrs', emoji: '👨‍👩‍👧' },
-  { value: 'family_mixed', label: 'Family with Mixed Age Children (Youth and Below 12 Years Old)', shortLabel: 'Family (Mixed)', sub: 'Youth & below 12', emoji: '👨‍👩‍👧‍👦' },
-  { value: 'senior', label: 'Senior Citizen', shortLabel: 'Senior', sub: '', emoji: '🧓' },
+  { value: 'church_member_tag', label: 'Church Member', shortLabel: 'Church Member', sub: '', emoji: '⛪', group: 'status' },
+  { value: 'newcomer', label: 'New Comer', shortLabel: 'New Comer', sub: '', emoji: '🌱', group: 'status' },
+  { value: 'visitor', label: 'Visitor', shortLabel: 'Visitor', sub: '', emoji: '🎟️', group: 'status' },
+  { value: 'kids', label: 'Kids (Below 12 Years Old)', shortLabel: 'Kids (<12)', sub: 'Below 12 yrs', emoji: '🧒', group: 'life' },
+  { value: 'youth', label: 'Youth (Below 24 Years Old)', shortLabel: 'Youth (<24)', sub: 'Below 24 yrs', emoji: '🧑', group: 'life' },
+  { value: 'young_adult', label: 'Young Adult (Above 24 Years Old)', shortLabel: 'Young Adult (24+)', sub: 'Above 24 yrs', emoji: '✨', group: 'life' },
+  { value: 'young_couple', label: 'Young Couple', shortLabel: 'Young Couple', sub: '', emoji: '💑', group: 'life' },
+  { value: 'senior_couple', label: 'Senior Couple', shortLabel: 'Senior Couple', sub: '', emoji: '🤍', group: 'life' },
+  { value: 'single_parent', label: 'Single Parent', shortLabel: 'Single Parent', sub: '', emoji: '🫶', group: 'life' },
+  { value: 'family_kids', label: 'Family with Children (All Below 12 Years Old)', shortLabel: 'Family (<12)', sub: 'All below 12 yrs', emoji: '👨‍👩‍👧', group: 'life' },
+  { value: 'family_mixed', label: 'Family with Mixed Age Children (Youth and Below 12 Years Old)', shortLabel: 'Family (Mixed)', sub: 'Youth & below 12', emoji: '👨‍👩‍👧‍👦', group: 'life' },
+  { value: 'senior', label: 'Senior Citizen', shortLabel: 'Senior', sub: '', emoji: '🧓', group: 'life' },
 ] as const;
 
 export type GuestAgeCategory = (typeof GUEST_AGE_CATEGORIES)[number]['value'];

@@ -86,7 +86,7 @@ function CategoryPicker({ values, onChange, idPrefix }: CategoryPickerProps) {
             key={cat.value}
             id={`${idPrefix}-${cat.value}`}
             type="button"
-            className={`come-cat-chip ${active ? 'is-selected' : ''}`}
+            className={`come-cat-chip come-tag--${cat.value} ${active ? 'is-selected' : ''}`}
             aria-pressed={active}
             onClick={() => toggle(cat.value)}
           >
@@ -751,7 +751,10 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
                         <span className={`come-badge come-badge--${role.tone}`}>{role.label}</span>
                         {catList.length > 0 ? (
                           catList.map((cat) => (
-                            <span key={cat.value} className="come-badge come-badge--cat">
+                            <span
+                              key={cat.value}
+                              className={`come-badge come-badge--cat come-tag--${cat.value}`}
+                            >
                               {cat.emoji} {cat.shortLabel}
                             </span>
                           ))
