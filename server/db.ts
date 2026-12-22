@@ -6978,6 +6978,13 @@ export class ArcadeDatabase {
       rec.memberName === 'Singapore Guest Self Sign-Up';
     const rawLocation = (rec.pickupArea || rec.address || '').trim();
     const isWalkIn = rec.source === 'register' && /^WALK-/i.test(rec.code);
+    const parsedCats = parseGuestCategories(rec.guestCategory);
+    const hasStatusTag = parsedCats.some(
+      (c) => c === 'church_member_tag' || c === 'newcomer' || c === 'visitor'
+    );
+    if (!hasStatusTag) {
+      parsedCats.unshift(rec.personType === 'church_member' ? 'church_member_tag' : 'newcomer');
+    }
     return {
       uid: rec.uid,
       source: rec.source,
@@ -6991,7 +6998,7 @@ export class ArcadeDatabase {
       location: rawLocation,
       invitedBy: isSelfDefault ? '' : rec.memberName,
       notes: rec.notes || '',
-      category: rec.guestCategory || '',
+      category: parsedCats.join(','),
       attended: Boolean(rec.attended),
       attendedAt: rec.attendedAt || '',
       checkedInBy: rec.checkedInBy || '',
@@ -7080,7 +7087,10 @@ export class ArcadeDatabase {
         stats.walkInsRecords += 1;
         if (r.attended) stats.walkInsInSeats += s;
       }
-      if (r.category) stats.taggedRecords += 1;
+      const hasLifeTag = parseGuestCategories(r.category).some(
+        (c) => c !== 'church_member_tag' && c !== 'newcomer' && c !== 'visitor'
+      );
+      if (hasLifeTag) stats.taggedRecords += 1;
 
       if (r.location) locationSet.add(r.location);
       if (r.invitedBy && r.invitedBy.length >= 2) inviterSet.add(r.invitedBy);
@@ -7136,7 +7146,13 @@ export class ArcadeDatabase {
     const location = (input.location || '').trim().replace(/\s+/g, ' ').slice(0, 180);
     const invitedBy = (input.invitedBy || '').trim().replace(/\s+/g, ' ').slice(0, 100);
     const notes = (input.notes || '').trim().slice(0, 500);
-    const category = this.normalizeGuestCategory(input.category);
+    const walkInCats = parseGuestCategories(input.category);
+    if (
+      !walkInCats.some((c) => c === 'church_member_tag' || c === 'newcomer' || c === 'visitor')
+    ) {
+      walkInCats.unshift('newcomer');
+    }
+    const category = walkInCats.join(',');
     const markAttended = input.attended !== false;
     const nowIso = new Date(this.now()).toISOString();
 

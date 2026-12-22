@@ -51,6 +51,12 @@ function getRoleMeta(record: ComeAttendeeRecord): { label: string; tone: string 
   return { label: 'Direct Guest', tone: 'direct' };
 }
 
+function hasLifeCategoryTag(raw: string | undefined): boolean {
+  return parseGuestCategories(raw).some(
+    (c) => c !== 'church_member_tag' && c !== 'newcomer' && c !== 'visitor'
+  );
+}
+
 function getCategoryMetaList(raw: string | undefined) {
   return parseGuestCategories(raw)
     .map((val) => GUEST_AGE_CATEGORIES.find((c) => c.value === val))
@@ -365,7 +371,7 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
       name: looksLikePhone ? '' : q,
       phone: looksLikePhone ? q : '',
       seats: 1,
-      categories: [],
+      categories: ['newcomer'],
       location: '',
       invitedBy: '',
       notes: '',
@@ -495,7 +501,7 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
       .filter((r) => {
         if (filter === 'arriving' && r.attended) return false;
         if (filter === 'checked_in' && !r.attended) return false;
-        if (filter === 'untagged' && r.category) return false;
+        if (filter === 'untagged' && hasLifeCategoryTag(r.category)) return false;
         if (filter === 'members' && r.personType !== 'church_member') return false;
         if (filter === 'guests' && r.personType === 'church_member') return false;
         if (filter === 'walkins' && !r.isWalkIn) return false;
@@ -551,7 +557,7 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
       all: records.length,
       arriving: records.filter((r) => !r.attended).length,
       checked_in: records.filter((r) => r.attended).length,
-      untagged: records.filter((r) => !r.category).length,
+      untagged: records.filter((r) => !hasLifeCategoryTag(r.category)).length,
       members: records.filter((r) => r.personType === 'church_member').length,
       guests: records.filter((r) => r.personType !== 'church_member').length,
       walkins: records.filter((r) => r.isWalkIn).length,
@@ -789,16 +795,15 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
                     >
                       <div className="come-card__badges">
                         <span className={`come-badge come-badge--${role.tone}`}>{role.label}</span>
-                        {catList.length > 0 ? (
-                          catList.map((cat) => (
-                            <span
-                              key={cat.value}
-                              className={`come-badge come-badge--cat come-tag--${cat.value}`}
-                            >
-                              {cat.emoji} {cat.shortLabel}
-                            </span>
-                          ))
-                        ) : (
+                        {catList.map((cat) => (
+                          <span
+                            key={cat.value}
+                            className={`come-badge come-badge--cat come-tag--${cat.value}`}
+                          >
+                            {cat.emoji} {cat.shortLabel}
+                          </span>
+                        ))}
+                        {!hasLifeCategoryTag(rec.category) && (
                           <span className="come-badge come-badge--untagged">+ Tag</span>
                         )}
                         {rec.needsTransport && (

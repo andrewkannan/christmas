@@ -4239,13 +4239,15 @@ describe('Christmas Pocket Arcade API & Security', () => {
       location: 'Impian Emas',
       invitedBy: 'Bro Thomas',
       notes: 'Brought 3 kids',
-      category: 'family_kids',
+      category: 'newcomer,family_kids',
       attended: true,
       isWalkIn: true,
     });
     expect(walkinRes.body.overview.stats.checkedInSeats).toBe(4);
     expect(walkinRes.body.overview.stats.walkInsInSeats).toBe(4);
     expect(walkinRes.body.overview.stats.taggedRecords).toBe(1);
+    const broThomas = ov1.body.records.find((r: { name: string }) => r.name === 'Bro Thomas');
+    expect(broThomas.category).toBe('church_member_tag');
 
     // 6. Check in & update seats/location/notes on an existing register record
     const daniel = ov1.body.records.find((r: { name: string }) => r.name === 'Daniel Guest');
@@ -4265,7 +4267,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
       seats: 5,
       location: 'Tasek Central',
       notes: 'Front row',
-      category: 'single_parent,kids',
+      category: 'newcomer,single_parent,kids',
       checkedInBy: 'Team Admin',
     });
     expect(patchReg.body.overview.stats.checkedInSeats).toBe(9); // 4 + 5
@@ -4283,7 +4285,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
       seats: 2,
       location: 'Bukit Indah',
       invitedBy: 'Bro Thomas',
-      category: 'youth',
+      category: 'newcomer,youth',
     });
     expect(patchArc.body.overview.stats.checkedInSeats).toBe(11); // 4 + 5 + 2
     expect(patchArc.body.overview.stats.taggedRecords).toBe(3);
