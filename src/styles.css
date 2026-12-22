@@ -23181,3 +23181,36 @@ body:has(.evang-page) {
   color: #fff;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
 }
+
+/* /come — Split Guest Status vs Life Stage Category Panels */
+.come-tag-panels {
+  display: grid;
+  gap: 10px;
+}
+
+.come-tag-panel {
+  background: #f8f4ec;
+  border: 1px solid #e6dccb;
+  border-radius: 13px;
+  padding: 9px 10px 10px;
+}
+
+.come-status-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.come-cat-chip--status {
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  gap: 4px;
+  padding: 8px 6px;
+  min-height: 54px;
+}
+
+.come-cat-chip--status .come-cat-chip__text strong {
+  font-size: 0.74rem;
+  line-height: 1.15;
+}

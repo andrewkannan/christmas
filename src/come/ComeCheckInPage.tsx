@@ -77,29 +77,69 @@ function CategoryPicker({ values, onChange, idPrefix }: CategoryPickerProps) {
       onChange([...values, val]);
     }
   };
+  const statusItems = GUEST_AGE_CATEGORIES.filter((c) => c.group === 'status');
+  const lifeItems = GUEST_AGE_CATEGORIES.filter((c) => c.group === 'life');
+  const statusSelectedCount = statusItems.filter((c) => values.includes(c.value)).length;
+  const lifeSelectedCount = lifeItems.filter((c) => values.includes(c.value)).length;
+
   return (
-    <div className="come-cat-grid" role="group" aria-label="Guest categories (multi-select)">
-      {GUEST_AGE_CATEGORIES.map((cat) => {
-        const active = values.includes(cat.value);
-        return (
-          <button
-            key={cat.value}
-            id={`${idPrefix}-${cat.value}`}
-            type="button"
-            className={`come-cat-chip come-tag--${cat.value} ${active ? 'is-selected' : ''}`}
-            aria-pressed={active}
-            onClick={() => toggle(cat.value)}
-          >
-            <span className="come-cat-chip__emoji" aria-hidden="true">
-              {cat.emoji}
-            </span>
-            <span className="come-cat-chip__text">
-              <strong>{cat.shortLabel}</strong>
-              {cat.sub && <small>{cat.sub}</small>}
-            </span>
-          </button>
-        );
-      })}
+    <div className="come-tag-panels">
+      <div className="come-tag-panel">
+        <span className="come-field-label">
+          Guest Status{statusSelectedCount > 0 ? ` · ${statusSelectedCount} selected` : ''}
+        </span>
+        <div className="come-status-grid" role="group" aria-label="Guest status">
+          {statusItems.map((cat) => {
+            const active = values.includes(cat.value);
+            return (
+              <button
+                key={cat.value}
+                id={`${idPrefix}-${cat.value}`}
+                type="button"
+                className={`come-cat-chip come-cat-chip--status come-tag--${cat.value} ${active ? 'is-selected' : ''}`}
+                aria-pressed={active}
+                onClick={() => toggle(cat.value)}
+              >
+                <span className="come-cat-chip__emoji" aria-hidden="true">
+                  {cat.emoji}
+                </span>
+                <span className="come-cat-chip__text">
+                  <strong>{cat.shortLabel}</strong>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="come-tag-panel">
+        <span className="come-field-label">
+          Category (Tap 1 or more{lifeSelectedCount > 0 ? ` · ${lifeSelectedCount} selected` : ''})
+        </span>
+        <div className="come-cat-grid" role="group" aria-label="Life stage and family categories">
+          {lifeItems.map((cat) => {
+            const active = values.includes(cat.value);
+            return (
+              <button
+                key={cat.value}
+                id={`${idPrefix}-${cat.value}`}
+                type="button"
+                className={`come-cat-chip come-tag--${cat.value} ${active ? 'is-selected' : ''}`}
+                aria-pressed={active}
+                onClick={() => toggle(cat.value)}
+              >
+                <span className="come-cat-chip__emoji" aria-hidden="true">
+                  {cat.emoji}
+                </span>
+                <span className="come-cat-chip__text">
+                  <strong>{cat.shortLabel}</strong>
+                  {cat.sub && <small>{cat.sub}</small>}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }
@@ -910,16 +950,11 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
             {profileError && <div className="come-alert come-alert--error">{profileError}</div>}
 
             <div className="come-modal__fields">
-              <div>
-                <span className="come-field-label">
-                  Category Tags (Tap 1 or more{profileDraft.categories.length > 0 ? ` · ${profileDraft.categories.length} selected` : ''})
-                </span>
-                <CategoryPicker
-                  idPrefix="profile-cat"
-                  values={profileDraft.categories}
-                  onChange={(next) => setProfileDraft((d) => ({ ...d, categories: next }))}
-                />
-              </div>
+              <CategoryPicker
+                idPrefix="profile-cat"
+                values={profileDraft.categories}
+                onChange={(next) => setProfileDraft((d) => ({ ...d, categories: next }))}
+              />
 
               <div className="come-sheet__two-col">
                 <div>
@@ -1119,16 +1154,11 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
                 </div>
               </div>
 
-              <div>
-                <span className="come-field-label">
-                  Category Tags (Tap 1 or more{walkInDraft.categories.length > 0 ? ` · ${walkInDraft.categories.length} selected` : ''})
-                </span>
-                <CategoryPicker
-                  idPrefix="walkin-cat"
-                  values={walkInDraft.categories}
-                  onChange={(next) => setWalkInDraft((d) => ({ ...d, categories: next }))}
-                />
-              </div>
+              <CategoryPicker
+                idPrefix="walkin-cat"
+                values={walkInDraft.categories}
+                onChange={(next) => setWalkInDraft((d) => ({ ...d, categories: next }))}
+              />
 
               <div>
                 <span className="come-field-label">Seats / Headcount</span>
