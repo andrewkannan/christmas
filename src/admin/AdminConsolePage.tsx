@@ -42,6 +42,10 @@ import { AdminTransportBoard } from './AdminTransportBoard.tsx';
 import { FollowupWorkerList } from './FollowupWorkerList.tsx';
 import { formatPhoneWithPrefix, normalizeDialDigits } from '../lib/phoneFormat.ts';
 import {
+  buildThankYouAttendedWaUrl,
+  buildTomorrowReminderWaUrl,
+} from '../lib/followupMessages.ts';
+import {
   buildBilingualFollowUpMessage,
   buildChurchMemberReminderMessage,
   buildForwardGuestCardToMemberMessage,
@@ -2222,6 +2226,37 @@ export function AdminConsolePage({
                                   : 'WA Text'}
                             </span>
                           </a>
+
+                          {(rec.rsvpStatus === 'confirmed' || rec.followupOutcome === 'will_come') &&
+                            buildTomorrowReminderWaUrl(rec) && (
+                              <a
+                                href={buildTomorrowReminderWaUrl(rec)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="btn btn--sm fu-mini-btn--remind"
+                                title="Send 'Excited to see you tomorrow!' WhatsApp reminder"
+                                onClick={() =>
+                                  void handleTrackWhatsappClick(rec, 'wa_text_click', 'reminder_tmr')
+                                }
+                              >
+                                <span>🔔 Remind Tmr</span>
+                              </a>
+                            )}
+
+                          {rec.attended && buildThankYouAttendedWaUrl(rec) && (
+                            <a
+                              href={buildThankYouAttendedWaUrl(rec)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="btn btn--sm fu-mini-btn--thanks"
+                              title="Send 'Thank you for joining us!' WhatsApp message"
+                              onClick={() =>
+                                void handleTrackWhatsappClick(rec, 'wa_text_click', 'thank_you')
+                              }
+                            >
+                              <span>💛 Thank You</span>
+                            </a>
+                          )}
                         </>
                       )}
 

@@ -13,6 +13,10 @@ import {
   WhatsAppIcon,
 } from '../components/Icons.tsx';
 import { formatPhoneWithPrefix, normalizeDialDigits } from '../lib/phoneFormat.ts';
+import {
+  buildThankYouAttendedWaUrl,
+  buildTomorrowReminderWaUrl,
+} from '../lib/followupMessages.ts';
 
 interface FollowupWorkerListProps {
   records: ReadonlyArray<AdminUnifiedRecord>;
@@ -387,16 +391,42 @@ export function FollowupWorkerList({
                       </span>
                     )
                   ) : (
-                    <a
-                      href={onBuildWaUrl(rec)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="fu-mini-btn fu-mini-btn--wa"
-                      onClick={() => void onTrackWaTextClick(rec)}
-                    >
-                      <WhatsAppIcon size={14} />
-                      <span>WA Text</span>
-                    </a>
+                    <>
+                      <a
+                        href={onBuildWaUrl(rec)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="fu-mini-btn fu-mini-btn--wa"
+                        onClick={() => void onTrackWaTextClick(rec)}
+                      >
+                        <WhatsAppIcon size={14} />
+                        <span>WA Text</span>
+                      </a>
+                      {isWillCome && buildTomorrowReminderWaUrl(rec) && (
+                        <a
+                          href={buildTomorrowReminderWaUrl(rec)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="fu-mini-btn fu-mini-btn--remind"
+                          title="Send 'Excited to see you tomorrow!' WhatsApp reminder"
+                          onClick={() => void onTrackWaTextClick(rec)}
+                        >
+                          <span>🔔 Remind Tmr</span>
+                        </a>
+                      )}
+                      {rec.attended && buildThankYouAttendedWaUrl(rec) && (
+                        <a
+                          href={buildThankYouAttendedWaUrl(rec)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="fu-mini-btn fu-mini-btn--thanks"
+                          title="Send 'Thank you for joining us!' WhatsApp message"
+                          onClick={() => void onTrackWaTextClick(rec)}
+                        >
+                          <span>💛 Thank You</span>
+                        </a>
+                      )}
+                    </>
                   )}
 
                   <select
