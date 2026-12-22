@@ -23166,20 +23166,45 @@ body:has(.evang-page) {
 }
 
 .come-cat-chip[class*="come-tag--"] {
-  background: var(--tag-bg);
-  border-color: var(--tag-bd);
-  color: var(--tag-fg);
+  background: #ffffff;
+  border-color: color-mix(in srgb, var(--tag-bd) 55%, #e5e7eb);
+  color: #3f362f;
+  opacity: 0.72;
+  position: relative;
+}
+
+.come-cat-chip[class*="come-tag--"] .come-cat-chip__emoji {
+  opacity: 0.78;
 }
 
 .come-cat-chip[class*="come-tag--"]:hover {
-  filter: brightness(0.96);
+  opacity: 0.95;
+  background: var(--tag-bg);
+  border-color: var(--tag-bd);
 }
 
 .come-cat-chip[class*="come-tag--"].is-selected {
+  opacity: 1;
   background: var(--tag-solid);
   border-color: var(--tag-solid);
   color: #fff;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--tag-solid) 42%, transparent);
+  transform: translateY(-1px);
+}
+
+.come-cat-chip[class*="come-tag--"].is-selected .come-cat-chip__emoji {
+  opacity: 1;
+}
+
+.come-cat-chip[class*="come-tag--"].is-selected::after {
+  content: '✓';
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: #fff;
+  opacity: 0.95;
 }
 
 /* /come — Split Guest Status vs Life Stage Category Panels */
