@@ -6,6 +6,7 @@ import {
   DEFAULT_CAMPAIGN_TARGETS,
   DEFAULT_CHURCH_ZONES,
   GAME_LABELS_MAP,
+  GUEST_AGE_CATEGORIES,
   type ActiveGameId,
   type ActivityLogCategory,
   type ActivityLogEntry,
@@ -53,6 +54,7 @@ import {
   type GameAnalyticsRow,
   type GameId,
   type GameLeaderboard,
+  type GuestAgeCategory,
   type GuestFollowupOutcome,
   type GuestRsvpStatus,
   type PersonalInviteRecord,
@@ -230,6 +232,7 @@ interface RawLeadRow {
   transport_driver?: string;
   transport_status?: string;
   member_count?: number;
+  guest_category?: string;
 }
 
 interface LeadEventAggRow {
@@ -398,8 +401,8 @@ export class ArcadeDatabase {
             assigned_to_member_id, assigned_to_name, followup_outcome,
             card_wa_clicks, card_wa_last_at, card_wa_last_by,
             wa_text_clicks, wa_text_last_at, wa_text_last_by, notes_updated_by,
-            transport_pickup_time, transport_driver, transport_status, member_count
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            transport_pickup_time, transport_driver, transport_status, member_count, guest_category
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
         for (const l of snap.leads) {
           insertLead.run(
@@ -441,7 +444,8 @@ export class ArcadeDatabase {
             l.transport_pickup_time || '',
             l.transport_driver || '',
             l.transport_status || 'pending',
-            Math.max(1, Number(l.member_count ?? 1))
+            Math.max(1, Number(l.member_count ?? 1)),
+            l.guest_category || ''
           );
         }
 
@@ -546,8 +550,8 @@ export class ArcadeDatabase {
             card_wa_clicks, card_wa_last_at, card_wa_last_by,
             wa_text_clicks, wa_text_last_at, wa_text_last_by,
             notes_updated_at, notes_updated_by,
-            transport_pickup_time, transport_driver, transport_status
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            transport_pickup_time, transport_driver, transport_status, guest_category
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
         for (const sr of snapSoulRegistrations) {
           insertSoulReg.run(
@@ -586,7 +590,8 @@ export class ArcadeDatabase {
             sr.notes_updated_by || '',
             sr.transport_pickup_time || '',
             sr.transport_driver || '',
-            sr.transport_status || 'pending'
+            sr.transport_status || 'pending',
+            sr.guest_category || ''
           );
         }
 
@@ -1349,6 +1354,9 @@ export class ArcadeDatabase {
     if (!leadCols.some((c) => c.name === 'transport_status')) {
       this.db.exec("ALTER TABLE leads ADD COLUMN transport_status TEXT NOT NULL DEFAULT 'pending'");
     }
+    if (!leadCols.some((c) => c.name === 'guest_category')) {
+      this.db.exec("ALTER TABLE leads ADD COLUMN guest_category TEXT NOT NULL DEFAULT ''");
+    }
     if (!leadCols.some((c) => c.name === 'member_count')) {
       this.db.exec('ALTER TABLE leads ADD COLUMN member_count INTEGER NOT NULL DEFAULT 1');
     }
@@ -1440,6 +1448,9 @@ export class ArcadeDatabase {
     }
     if (!soulCols.some((c) => c.name === 'transport_status')) {
       this.db.exec("ALTER TABLE soul_registrations ADD COLUMN transport_status TEXT NOT NULL DEFAULT 'pending'");
+    }
+    if (!soulCols.some((c) => c.name === 'guest_category')) {
+      this.db.exec("ALTER TABLE soul_registrations ADD COLUMN guest_category TEXT NOT NULL DEFAULT ''");
     }
 
     this.ensureDefaultFollowupAccounts();
@@ -6253,6 +6264,7 @@ export class ArcadeDatabase {
         waTextLastAt: sr.wa_text_last_at || '',
         waTextLastBy: sr.wa_text_last_by || '',
         notesUpdatedAt: sr.notes_updated_at || '',
+        guestCategory: this.normalizeGuestCategory(sr.guest_category),
         notesUpdatedBy: sr.notes_updated_by || '',
       };
       unified.push(item);
@@ -6393,6 +6405,7 @@ export class ArcadeDatabase {
         waTextLastAt: l.wa_text_last_at || '',
         waTextLastBy: l.wa_text_last_by || '',
         notesUpdatedAt: l.notes_updated_at || '',
+        guestCategory: this.normalizeGuestCategory(l.guest_category),
         notesUpdatedBy: l.notes_updated_by || '',
       });
     }
@@ -6943,6 +6956,11 @@ export class ArcadeDatabase {
      /come — JB Christmas Eve Door Check-In & Walk-In Crew Station
      ========================================================================== */
 
+  private normalizeGuestCategory(raw: string | undefined): GuestAgeCategory | '' {
+    const val = (raw || '').trim().toLowerCase();
+    return GUEST_AGE_CATEGORIES.some((c) => c.value === val) ? (val as GuestAgeCategory) : '';
+  }
+
   private toComeAttendeeRecord(rec: AdminUnifiedRecord): ComeAttendeeRecord {
     const isSelfDefault =
       !rec.memberName ||
@@ -6964,6 +6982,7 @@ export class ArcadeDatabase {
       location: rawLocation,
       invitedBy: isSelfDefault ? '' : rec.memberName,
       notes: rec.notes || '',
+      category: rec.guestCategory || '',
       attended: Boolean(rec.attended),
       attendedAt: rec.attendedAt || '',
       rsvpStatus: rec.rsvpStatus || 'pending',
@@ -6993,6 +7012,7 @@ export class ArcadeDatabase {
       directTotalSeats: 0,
       walkInsInSeats: 0,
       walkInsRecords: 0,
+      taggedRecords: 0,
     };
 
     const locationSet = new Set<string>([
@@ -7050,6 +7070,7 @@ export class ArcadeDatabase {
         stats.walkInsRecords += 1;
         if (r.attended) stats.walkInsInSeats += s;
       }
+      if (r.category) stats.taggedRecords += 1;
 
       if (r.location) locationSet.add(r.location);
       if (r.invitedBy && r.invitedBy.length >= 2) inviterSet.add(r.invitedBy);
@@ -7105,6 +7126,7 @@ export class ArcadeDatabase {
     const location = (input.location || '').trim().replace(/\s+/g, ' ').slice(0, 180);
     const invitedBy = (input.invitedBy || '').trim().replace(/\s+/g, ' ').slice(0, 100);
     const notes = (input.notes || '').trim().slice(0, 500);
+    const category = this.normalizeGuestCategory(input.category);
     const markAttended = input.attended !== false;
     const nowIso = new Date(this.now()).toISOString();
 
@@ -7143,6 +7165,7 @@ export class ArcadeDatabase {
                address = ?,
                pickup_area = ?,
                notes = ?,
+               guest_category = CASE WHEN ? != '' THEN ? ELSE guest_category END,
                attended = ?,
                attended_at = ?,
                rsvp_status = CASE WHEN ? = 1 THEN 'confirmed' ELSE rsvp_status END,
@@ -7158,6 +7181,8 @@ export class ArcadeDatabase {
           nextLocation,
           nextLocation,
           nextNotes,
+          category,
+          category,
           nextAttended,
           nextAttendedAt,
           markAttended ? 1 : 0,
@@ -7185,8 +7210,8 @@ export class ArcadeDatabase {
            member_normalized_phone, church_zone, soul_name, member_count,
            soul_phone, soul_normalized_phone, address, needs_transport, pickup_area,
            attended, attended_at, rsvp_status, rsvp_confirmed_at,
-           followup_outcome, whatsapp_sent, notes, notes_updated_at, notes_updated_by, created_at
-         ) VALUES (?, ?, 'direct_guest', ?, '', '', ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`
+           followup_outcome, whatsapp_sent, notes, notes_updated_at, notes_updated_by, guest_category, created_at
+         ) VALUES (?, ?, 'direct_guest', ?, '', '', ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`
       )
       .run(
         clientRequestId,
@@ -7207,6 +7232,7 @@ export class ArcadeDatabase {
         notes,
         notes ? nowIso : '',
         notes ? actor.name : '',
+        category,
         nowIso
       );
 
@@ -7285,6 +7311,10 @@ export class ArcadeDatabase {
       const nextNotes =
         patch.notes !== undefined ? patch.notes.trim().slice(0, 500) : sr.notes || '';
       const notesChanged = patch.notes !== undefined && nextNotes !== (sr.notes || '');
+      const nextCategory =
+        patch.category !== undefined
+          ? this.normalizeGuestCategory(patch.category)
+          : this.normalizeGuestCategory(sr.guest_category);
 
       const nextAttended =
         patch.attended !== undefined ? (patch.attended ? 1 : 0) : sr.attended ? 1 : 0;
@@ -7308,6 +7338,7 @@ export class ArcadeDatabase {
                notes = ?,
                notes_updated_at = ?,
                notes_updated_by = ?,
+               guest_category = ?,
                attended = ?,
                attended_at = ?
            WHERE id = ?`
@@ -7323,6 +7354,7 @@ export class ArcadeDatabase {
           nextNotes,
           notesChanged ? nowIso : sr.notes_updated_at || '',
           notesChanged ? actor.name : sr.notes_updated_by || '',
+          nextCategory,
           nextAttended,
           nextAttendedAt,
           recordId
@@ -7379,6 +7411,10 @@ export class ArcadeDatabase {
       const nextNotes =
         patch.notes !== undefined ? patch.notes.trim().slice(0, 500) : lead.notes || '';
       const notesChanged = patch.notes !== undefined && nextNotes !== (lead.notes || '');
+      const nextCategory =
+        patch.category !== undefined
+          ? this.normalizeGuestCategory(patch.category)
+          : this.normalizeGuestCategory(lead.guest_category);
 
       const nextAttended =
         patch.attended !== undefined ? (patch.attended ? 1 : 0) : lead.attended ? 1 : 0;
@@ -7401,6 +7437,7 @@ export class ArcadeDatabase {
                notes = ?,
                notes_updated_at = ?,
                notes_updated_by = ?,
+               guest_category = ?,
                attended = ?,
                attended_at = ?
            WHERE id = ?`
@@ -7415,6 +7452,7 @@ export class ArcadeDatabase {
           nextNotes,
           notesChanged ? nowIso : lead.notes_updated_at || '',
           notesChanged ? actor.name : lead.notes_updated_by || '',
+          nextCategory,
           nextAttended,
           nextAttendedAt,
           recordId

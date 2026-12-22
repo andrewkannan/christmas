@@ -877,6 +877,7 @@ export interface SoulRegistrationRecord {
   waTextLastBy?: string;
   notesUpdatedAt?: string;
   notesUpdatedBy?: string;
+  guestCategory?: GuestAgeCategory | '';
 }
 
 export interface CrownZoneStat {
@@ -1086,6 +1087,7 @@ export interface AdminUnifiedRecord {
   waTextLastBy?: string;
   notesUpdatedAt?: string;
   notesUpdatedBy?: string;
+  guestCategory?: GuestAgeCategory | '';
 }
 
 export interface AdminOverviewStats {
@@ -1332,6 +1334,17 @@ export interface HomeChurchAdminResponse {
    /come — JB Christmas Eve Door Check-In & Walk-In Crew Station
    ========================================================================== */
 
+export const GUEST_AGE_CATEGORIES = [
+  { value: 'youth', label: 'Youth (Below 24 Years Old)', shortLabel: 'Youth (<24)', emoji: '🧑' },
+  { value: 'young_adult', label: 'Young Adult', shortLabel: 'Young Adult', emoji: '✨' },
+  { value: 'young_couple', label: 'Young Couple', shortLabel: 'Young Couple', emoji: '💑' },
+  { value: 'family_kids', label: 'Family with Children (All Below 12 Years Old)', shortLabel: 'Family (<12)', emoji: '👨‍👩‍👧' },
+  { value: 'family_mixed', label: 'Family with Mixed Age Children (Youth and Below 12 Years Old)', shortLabel: 'Family (Mixed)', emoji: '👨‍👩‍👧‍👦' },
+  { value: 'senior', label: 'Senior Citizen', shortLabel: 'Senior', emoji: '🤍' },
+] as const;
+
+export type GuestAgeCategory = (typeof GUEST_AGE_CATEGORIES)[number]['value'];
+
 export interface ComeAttendeeRecord {
   uid: string;
   source: 'register' | 'arcade';
@@ -1345,6 +1358,7 @@ export interface ComeAttendeeRecord {
   location: string;
   invitedBy: string;
   notes: string;
+  category: GuestAgeCategory | '';
   attended: boolean;
   attendedAt: string;
   rsvpStatus: GuestRsvpStatus;
@@ -1368,6 +1382,7 @@ export interface ComeOverviewStats {
   directTotalSeats: number;
   walkInsInSeats: number;
   walkInsRecords: number;
+  taggedRecords: number;
 }
 
 export interface ComeOverviewResponse {
@@ -1384,6 +1399,7 @@ export interface ComeWalkInInput {
   location?: string;
   invitedBy?: string;
   notes?: string;
+  category?: GuestAgeCategory | '';
   attended?: boolean;
 }
 
@@ -1395,6 +1411,7 @@ export interface ComeRecordPatchInput {
   location?: string;
   invitedBy?: string;
   notes?: string;
+  category?: GuestAgeCategory | '';
 }
 
 

@@ -1612,6 +1612,10 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
 
   // --- /come JB Christmas Eve Door Check-In & Walk-In Crew Station ---
 
+  const GuestCategorySchema = z
+    .enum(['', 'youth', 'young_adult', 'young_couple', 'family_kids', 'family_mixed', 'senior'])
+    .optional();
+
   const ComeWalkInSchema = z.object({
     name: z.string().trim().min(2, 'Please enter a name (at least 2 characters).').max(80),
     phone: z.string().trim().min(6, 'Please enter a valid mobile number.').max(30),
@@ -1619,6 +1623,7 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
     location: z.string().trim().max(180).optional(),
     invitedBy: z.string().trim().max(100).optional(),
     notes: z.string().trim().max(500).optional(),
+    category: GuestCategorySchema,
     attended: z.boolean().optional(),
   });
 
@@ -1630,6 +1635,7 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
     location: z.string().trim().max(180).optional(),
     invitedBy: z.string().trim().max(100).optional(),
     notes: z.string().trim().max(500).optional(),
+    category: GuestCategorySchema,
   });
 
   router.get('/team/come/overview', requireActiveTeamAuth, (req, res) => {

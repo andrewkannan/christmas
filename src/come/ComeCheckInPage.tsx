@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type {
-  ComeAttendeeRecord,
-  ComeOverviewResponse,
-  TeamSessionUser,
+import {
+  GUEST_AGE_CATEGORIES,
+  type ComeAttendeeRecord,
+  type ComeOverviewResponse,
+  type GuestAgeCategory,
+  type TeamSessionUser,
 } from '../types.ts';
 import {
   fetchComeOverview,
@@ -21,6 +23,7 @@ type ComeFilter =
   | 'all'
   | 'arriving'
   | 'checked_in'
+  | 'untagged'
   | 'members'
   | 'guests'
   | 'walkins'
@@ -45,6 +48,47 @@ function getRoleMeta(record: ComeAttendeeRecord): { label: string; tone: string 
   if (record.personType === 'invited_guest') return { label: 'Invited Guest', tone: 'invited' };
   if (record.source === 'arcade') return { label: 'Arcade Guest', tone: 'arcade' };
   return { label: 'Direct Guest', tone: 'direct' };
+}
+
+function getCategoryMeta(cat: GuestAgeCategory | '' | undefined) {
+  if (!cat) return null;
+  return GUEST_AGE_CATEGORIES.find((c) => c.value === cat) ?? null;
+}
+
+interface CategoryPickerProps {
+  value: GuestAgeCategory | '';
+  onChange: (next: GuestAgeCategory | '') => void;
+  idPrefix: string;
+}
+
+function CategoryPicker({ value, onChange, idPrefix }: CategoryPickerProps) {
+  return (
+    <div className="come-cat-grid" role="group" aria-label="Guest category">
+      {GUEST_AGE_CATEGORIES.map((cat) => {
+        const active = value === cat.value;
+        return (
+          <button
+            key={cat.value}
+            id={`${idPrefix}-${cat.value}`}
+            type="button"
+            className={`come-cat-chip ${active ? 'is-selected' : ''}`}
+            aria-pressed={active}
+            onClick={() => onChange(active ? '' : cat.value)}
+          >
+            <span className="come-cat-chip__emoji" aria-hidden="true">
+              {cat.emoji}
+            </span>
+            <span className="come-cat-chip__text">
+              <strong>{cat.shortLabel}</strong>
+              {cat.value === 'youth' && <small>Below 24 yrs</small>}
+              {cat.value === 'family_kids' && <small>All below 12 yrs</small>}
+              {cat.value === 'family_mixed' && <small>Youth &amp; below 12</small>}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 interface SearchableComboProps {
@@ -155,15 +199,30 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<ComeFilter>('all');
   const [busyUid, setBusyUid] = useState<string | null>(null);
-  const [editingUid, setEditingUid] = useState<string | null>(null);
-  const [editDraft, setEditDraft] = useState<{
+
+  // Lightning-speed Tap-to-Open Profile & Tag Pop-Up Sheet
+  const [profileRecord, setProfileRecord] = useState<ComeAttendeeRecord | null>(null);
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileError, setProfileError] = useState('');
+  const [profileDraft, setProfileDraft] = useState<{
     name: string;
     phone: string;
+    seats: number;
+    category: GuestAgeCategory | '';
     location: string;
     invitedBy: string;
     notes: string;
-  }>({ name: '', phone: '', location: '', invitedBy: '', notes: '' });
+  }>({
+    name: '',
+    phone: '',
+    seats: 1,
+    category: '',
+    location: '',
+    invitedBy: '',
+    notes: '',
+  });
 
+  // Fast Walk-In Modal
   const [walkInOpen, setWalkInOpen] = useState(false);
   const [walkInSubmitting, setWalkInSubmitting] = useState(false);
   const [walkInError, setWalkInError] = useState('');
@@ -171,6 +230,7 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
     name: string;
     phone: string;
     seats: number;
+    category: GuestAgeCategory | '';
     location: string;
     invitedBy: string;
     notes: string;
@@ -179,6 +239,7 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
     name: '',
     phone: '',
     seats: 1,
+    category: '',
     location: '',
     invitedBy: '',
     notes: '',
@@ -218,6 +279,32 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
     };
   }, [loadData]);
 
+  // Escape key closes pop-up sheet or walk-in modal
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (profileRecord) setProfileRecord(null);
+        else if (walkInOpen) setWalkInOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [profileRecord, walkInOpen]);
+
+  const openProfileSheet = useCallback((rec: ComeAttendeeRecord) => {
+    setProfileRecord(rec);
+    setProfileError('');
+    setProfileDraft({
+      name: rec.name,
+      phone: formatPhoneWithPrefix(rec.phone, rec.normalizedPhone, 'jb') || rec.phone,
+      seats: rec.seats,
+      category: rec.category || '',
+      location: rec.location,
+      invitedBy: rec.invitedBy,
+      notes: rec.notes,
+    });
+  }, []);
+
   const openWalkInModal = useCallback(() => {
     const q = search.trim();
     const looksLikePhone = q.length >= 4 && /^\+?\d[\d\s-]*$/.test(q);
@@ -225,6 +312,7 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
       name: looksLikePhone ? '' : q,
       phone: looksLikePhone ? q : '',
       seats: 1,
+      category: '',
       location: '',
       invitedBy: '',
       notes: '',
@@ -267,38 +355,41 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
     }
   };
 
-  const startEdit = (rec: ComeAttendeeRecord) => {
-    if (editingUid === rec.uid) {
-      setEditingUid(null);
+  const submitProfileSheet = async (markAttended?: boolean) => {
+    if (!profileRecord) return;
+    if (profileDraft.name.trim().length < 2) {
+      setProfileError('Name must be at least 2 characters.');
       return;
     }
-    setEditingUid(rec.uid);
-    setEditDraft({
-      name: rec.name,
-      phone: formatPhoneWithPrefix(rec.phone, rec.normalizedPhone, 'jb') || rec.phone,
-      location: rec.location,
-      invitedBy: rec.invitedBy,
-      notes: rec.notes,
-    });
-  };
-
-  const handleSaveEdit = async (rec: ComeAttendeeRecord) => {
-    setBusyUid(rec.uid);
+    setProfileError('');
+    setProfileSaving(true);
     try {
-      const res = await patchComeRecord(rec.source, rec.recordId, {
-        name: editDraft.name.trim(),
-        phone: editDraft.phone.trim(),
-        location: editDraft.location.trim(),
-        invitedBy: editDraft.invitedBy.trim(),
-        notes: editDraft.notes.trim(),
+      const res = await patchComeRecord(profileRecord.source, profileRecord.recordId, {
+        name: profileDraft.name.trim(),
+        phone: profileDraft.phone.trim(),
+        seats: profileDraft.seats,
+        category: profileDraft.category,
+        location: profileDraft.location.trim(),
+        invitedBy: profileDraft.invitedBy.trim(),
+        notes: profileDraft.notes.trim(),
+        ...(markAttended !== undefined ? { attended: markAttended } : {}),
       });
       setData(res.overview);
-      setEditingUid(null);
-      showToast(`💾 Saved ${res.record.name}`);
+      setProfileRecord(null);
+      const catLabel = getCategoryMeta(res.record.category)?.shortLabel;
+      const catSuffix = catLabel ? ` · ${catLabel}` : '';
+      showToast(
+        markAttended === true
+          ? `✅ ${res.record.name} checked in${catSuffix}`
+          : markAttended === false
+            ? `↩️ ${res.record.name} marked arriving`
+            : `💾 Saved ${res.record.name}${catSuffix}`
+      );
+      searchInputRef.current?.focus();
     } catch (err) {
-      showToast(`⚠️ ${err instanceof Error ? err.message : 'Save failed'}`);
+      setProfileError(err instanceof Error ? err.message : 'Save failed.');
     } finally {
-      setBusyUid(null);
+      setProfileSaving(false);
     }
   };
 
@@ -319,6 +410,7 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
         name: walkInDraft.name.trim(),
         phone: walkInDraft.phone.trim(),
         seats: walkInDraft.seats,
+        category: walkInDraft.category,
         location: walkInDraft.location.trim(),
         invitedBy: walkInDraft.invitedBy.trim(),
         notes: walkInDraft.notes.trim(),
@@ -327,10 +419,11 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
       setData(res.overview);
       setWalkInOpen(false);
       setSearch('');
+      const catLabel = getCategoryMeta(res.record.category)?.shortLabel;
       showToast(
         res.created
-          ? `🎉 ${res.record.name} added${res.record.attended ? ' & checked in!' : ''}`
-          : `✅ Updated existing guest ${res.record.name}${res.record.attended ? ' & checked in!' : ''}`
+          ? `🎉 ${res.record.name} added${res.record.attended ? ' & checked in' : ''}${catLabel ? ` · ${catLabel}` : ''}`
+          : `✅ Updated ${res.record.name}${res.record.attended ? ' & checked in' : ''}${catLabel ? ` · ${catLabel}` : ''}`
       );
       searchInputRef.current?.focus();
     } catch (err) {
@@ -349,6 +442,7 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
       .filter((r) => {
         if (filter === 'arriving' && r.attended) return false;
         if (filter === 'checked_in' && !r.attended) return false;
+        if (filter === 'untagged' && r.category) return false;
         if (filter === 'members' && r.personType !== 'church_member') return false;
         if (filter === 'guests' && r.personType === 'church_member') return false;
         if (filter === 'walkins' && !r.isWalkIn) return false;
@@ -360,6 +454,13 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
         if (r.invitedBy.toLowerCase().includes(q)) return true;
         if (r.location.toLowerCase().includes(q)) return true;
         if (r.notes.toLowerCase().includes(q)) return true;
+        const catMeta = getCategoryMeta(r.category);
+        if (
+          catMeta &&
+          (catMeta.label.toLowerCase().includes(q) || catMeta.shortLabel.toLowerCase().includes(q))
+        ) {
+          return true;
+        }
         if (qDigits.length >= 3) {
           const phoneDigits = normalizeDialDigits(r.phone, r.normalizedPhone, 'jb');
           if (phoneDigits.includes(qDigits) || r.phone.replace(/\D/g, '').includes(qDigits)) {
@@ -369,7 +470,6 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
         return false;
       })
       .sort((a, b) => {
-        // When viewing All or Arriving, put recently checked-in or arriving cleanly
         if (filter === 'checked_in') {
           return (b.attendedAt || '').localeCompare(a.attendedAt || '');
         }
@@ -381,7 +481,10 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
   }, [data, filter, search]);
 
   const stats = data?.stats;
-  const targetDenominator = Math.max(1, stats?.expectedComingSeats || stats?.totalReservedSeats || 1);
+  const targetDenominator = Math.max(
+    1,
+    stats?.expectedComingSeats || stats?.totalReservedSeats || 1
+  );
   const progressPct = Math.min(
     100,
     Math.round(((stats?.checkedInSeats ?? 0) / targetDenominator) * 100)
@@ -393,6 +496,7 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
       all: records.length,
       arriving: records.filter((r) => !r.attended).length,
       checked_in: records.filter((r) => r.attended).length,
+      untagged: records.filter((r) => !r.category).length,
       members: records.filter((r) => r.personType === 'church_member').length,
       guests: records.filter((r) => r.personType !== 'church_member').length,
       walkins: records.filter((r) => r.isWalkIn).length,
@@ -405,9 +509,7 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
     onLoggedOut();
   };
 
-  const isSgAdminBlocked = currentUser?.role === 'sg_admin';
-
-  if (isSgAdminBlocked) {
+  if (currentUser?.role === 'sg_admin') {
     return (
       <div className="come-shell">
         <div className="come-error-card">
@@ -434,9 +536,7 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
             </div>
           </div>
           <div className="come-hero__actions">
-            {currentUser?.name && (
-              <span className="come-crew-chip">{currentUser.name}</span>
-            )}
+            {currentUser?.name && <span className="come-crew-chip">{currentUser.name}</span>}
             <button
               type="button"
               className="come-icon-btn"
@@ -464,7 +564,8 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
               <div className="come-headcount__value">
                 <span>{stats?.checkedInSeats ?? 0}</span>
                 <span className="come-headcount__of">
-                  / {stats?.expectedComingSeats ?? 0} expected ({stats?.totalReservedSeats ?? 0} reserved)
+                  / {stats?.expectedComingSeats ?? 0} expected ({stats?.totalReservedSeats ?? 0}{' '}
+                  reserved)
                 </span>
               </div>
             </div>
@@ -496,10 +597,10 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
               </span>
             </div>
             <div className="come-kpi come-kpi--gold">
-              <span className="come-kpi__label">Walk-Ins In</span>
+              <span className="come-kpi__label">Walk-Ins / Tagged</span>
               <span className="come-kpi__val">
                 {stats?.walkInsInSeats ?? 0}
-                <small> ({stats?.walkInsRecords ?? 0})</small>
+                <small> · {stats?.taggedRecords ?? 0} tagged</small>
               </span>
             </div>
           </div>
@@ -510,12 +611,14 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
       <div className="come-toolbar">
         <div className="come-search-row">
           <div className="come-search-wrap">
-            <span className="come-search-icon" aria-hidden="true">⌕</span>
+            <span className="come-search-icon" aria-hidden="true">
+              ⌕
+            </span>
             <input
               ref={searchInputRef}
               type="search"
               className="come-search-input"
-              placeholder="Search name, phone, code, area, or inviter…"
+              placeholder="Search name, phone, area, category, or inviter…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               autoComplete="off"
@@ -550,6 +653,7 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
               ['all', `All (${filterCounts.all})`],
               ['arriving', `⏳ Arriving (${filterCounts.arriving})`],
               ['checked_in', `✅ Checked In (${filterCounts.checked_in})`],
+              ['untagged', `🏷️ Untagged (${filterCounts.untagged})`],
               ['members', `Members (${filterCounts.members})`],
               ['guests', `Guests (${filterCounts.guests})`],
               ['walkins', `Walk-Ins (${filterCounts.walkins})`],
@@ -575,7 +679,11 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
         {error && (
           <div className="come-alert come-alert--error">
             <span>{error}</span>
-            <button type="button" className="come-btn come-btn--ghost" onClick={() => void loadData(false)}>
+            <button
+              type="button"
+              className="come-btn come-btn--ghost"
+              onClick={() => void loadData(false)}
+            >
               Retry
             </button>
           </div>
@@ -599,10 +707,10 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
           <div className="come-list">
             {filteredRecords.map((rec) => {
               const role = getRoleMeta(rec);
+              const catMeta = getCategoryMeta(rec.category);
               const displayPhone = formatPhoneWithPrefix(rec.phone, rec.normalizedPhone, 'jb');
               const dialDigits = normalizeDialDigits(rec.phone, rec.normalizedPhone, 'jb');
               const isBusy = busyUid === rec.uid;
-              const isEditing = editingUid === rec.uid;
 
               return (
                 <article
@@ -610,9 +718,29 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
                   className={`come-card ${rec.attended ? 'is-checked-in' : ''}`}
                 >
                   <div className="come-card__top">
-                    <div className="come-card__info">
+                    {/* Tap anywhere on profile info to open lightning-speed tag & edit pop-up */}
+                    <div
+                      className="come-card__info come-card__info--tap"
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Open profile and tag ${rec.name}`}
+                      onClick={() => openProfileSheet(rec)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          openProfileSheet(rec);
+                        }
+                      }}
+                    >
                       <div className="come-card__badges">
                         <span className={`come-badge come-badge--${role.tone}`}>{role.label}</span>
+                        {catMeta ? (
+                          <span className="come-badge come-badge--cat">
+                            {catMeta.emoji} {catMeta.shortLabel}
+                          </span>
+                        ) : (
+                          <span className="come-badge come-badge--untagged">+ Tag</span>
+                        )}
                         {rec.needsTransport && (
                           <span className="come-badge come-badge--transport">🚐 Transport</span>
                         )}
@@ -628,6 +756,7 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
                           <a
                             href={`tel:+${dialDigits}`}
                             className="come-card__phone"
+                            onClick={(e) => e.stopPropagation()}
                           >
                             📞 {displayPhone}
                           </a>
@@ -684,91 +813,14 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
                         </button>
                         <button
                           type="button"
-                          className={`come-edit-btn ${isEditing ? 'is-open' : ''}`}
-                          onClick={() => startEdit(rec)}
+                          className="come-edit-btn"
+                          onClick={() => openProfileSheet(rec)}
                         >
-                          {isEditing ? 'Close' : 'Edit'}
+                          Tag / Edit
                         </button>
                       </div>
                     </div>
                   </div>
-
-                  {isEditing && (
-                    <div className="come-edit-panel">
-                      <div className="come-edit-grid">
-                        <div>
-                          <label className="come-field-label" htmlFor={`edit-name-${rec.uid}`}>
-                            Name
-                          </label>
-                          <input
-                            id={`edit-name-${rec.uid}`}
-                            type="text"
-                            className="come-input"
-                            value={editDraft.name}
-                            onChange={(e) => setEditDraft((d) => ({ ...d, name: e.target.value }))}
-                          />
-                        </div>
-                        <div>
-                          <label className="come-field-label" htmlFor={`edit-phone-${rec.uid}`}>
-                            Phone
-                          </label>
-                          <input
-                            id={`edit-phone-${rec.uid}`}
-                            type="tel"
-                            className="come-input"
-                            value={editDraft.phone}
-                            onChange={(e) => setEditDraft((d) => ({ ...d, phone: e.target.value }))}
-                          />
-                        </div>
-                        <SearchableCombo
-                          id={`edit-loc-${rec.uid}`}
-                          label="Location / Area"
-                          value={editDraft.location}
-                          onChange={(v) => setEditDraft((d) => ({ ...d, location: v }))}
-                          options={data?.locations ?? []}
-                          placeholder="Search or type area…"
-                        />
-                        <SearchableCombo
-                          id={`edit-inv-${rec.uid}`}
-                          label="Invited By"
-                          value={editDraft.invitedBy}
-                          onChange={(v) => setEditDraft((d) => ({ ...d, invitedBy: v }))}
-                          options={data?.inviters ?? []}
-                          placeholder="Search or type inviter…"
-                        />
-                        <div className="come-edit-full">
-                          <label className="come-field-label" htmlFor={`edit-notes-${rec.uid}`}>
-                            Notes
-                          </label>
-                          <input
-                            id={`edit-notes-${rec.uid}`}
-                            type="text"
-                            className="come-input"
-                            value={editDraft.notes}
-                            placeholder="Optional door / family / seating note"
-                            onChange={(e) => setEditDraft((d) => ({ ...d, notes: e.target.value }))}
-                          />
-                        </div>
-                      </div>
-                      <div className="come-edit-actions">
-                        <button
-                          type="button"
-                          className="come-btn come-btn--ghost"
-                          onClick={() => setEditingUid(null)}
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="button"
-                          className="come-btn come-btn--primary"
-                          disabled={isBusy}
-                          onClick={() => void handleSaveEdit(rec)}
-                        >
-                          {isBusy ? 'Saving…' : 'Save Changes'}
-                        </button>
-                      </div>
-                    </div>
-                  )}
                 </article>
               );
             })}
@@ -776,10 +828,213 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
         )}
       </div>
 
+      {/* Lightning-Speed Profile Tag & Update Pop-Up Sheet */}
+      {profileRecord && (
+        <div
+          className="come-modal-backdrop come-modal-backdrop--sheet"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="profile-sheet-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setProfileRecord(null);
+          }}
+        >
+          <form
+            className="come-modal come-sheet"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submitProfileSheet(profileRecord.attended ? undefined : true);
+            }}
+          >
+            <div className="come-modal__head">
+              <div className="come-sheet__title-wrap">
+                <div className="come-card__badges">
+                  <span className={`come-badge come-badge--${getRoleMeta(profileRecord).tone}`}>
+                    {getRoleMeta(profileRecord).label}
+                  </span>
+                  {profileRecord.attended && (
+                    <span className="come-badge come-badge--time">
+                      ✓ Checked In {formatTimeShort(profileRecord.attendedAt)}
+                    </span>
+                  )}
+                </div>
+                <h2 id="profile-sheet-title" className="come-modal__title">
+                  {profileRecord.name}
+                </h2>
+                {profileRecord.phone && (
+                  <a
+                    href={`tel:+${normalizeDialDigits(profileRecord.phone, profileRecord.normalizedPhone, 'jb')}`}
+                    className="come-card__phone"
+                  >
+                    📞{' '}
+                    {formatPhoneWithPrefix(
+                      profileRecord.phone,
+                      profileRecord.normalizedPhone,
+                      'jb'
+                    )}
+                  </a>
+                )}
+              </div>
+              <button
+                type="button"
+                className="come-icon-btn"
+                aria-label="Close profile pop-up"
+                onClick={() => setProfileRecord(null)}
+              >
+                ×
+              </button>
+            </div>
+
+            {profileError && <div className="come-alert come-alert--error">{profileError}</div>}
+
+            <div className="come-modal__fields">
+              <div>
+                <span className="come-field-label">1-Tap Category Tag</span>
+                <CategoryPicker
+                  idPrefix="profile-cat"
+                  value={profileDraft.category}
+                  onChange={(next) => setProfileDraft((d) => ({ ...d, category: next }))}
+                />
+              </div>
+
+              <div className="come-sheet__two-col">
+                <div>
+                  <span className="come-field-label">Seats</span>
+                  <div className="come-stepper come-stepper--wide">
+                    <button
+                      type="button"
+                      className="come-stepper__btn"
+                      onClick={() =>
+                        setProfileDraft((d) => ({ ...d, seats: Math.max(1, d.seats - 1) }))
+                      }
+                      aria-label="Decrease profile seats"
+                    >
+                      −
+                    </button>
+                    <span className="come-stepper__val">
+                      <strong>{profileDraft.seats}</strong>
+                      <small>{profileDraft.seats === 1 ? 'seat' : 'seats'}</small>
+                    </span>
+                    <button
+                      type="button"
+                      className="come-stepper__btn"
+                      onClick={() =>
+                        setProfileDraft((d) => ({ ...d, seats: Math.min(50, d.seats + 1) }))
+                      }
+                      aria-label="Increase profile seats"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label className="come-field-label" htmlFor="profile-phone">
+                    Phone
+                  </label>
+                  <input
+                    id="profile-phone"
+                    type="tel"
+                    className="come-input"
+                    value={profileDraft.phone}
+                    onChange={(e) => setProfileDraft((d) => ({ ...d, phone: e.target.value }))}
+                  />
+                </div>
+              </div>
+
+              <SearchableCombo
+                id="profile-location"
+                label="Address / Location"
+                value={profileDraft.location}
+                onChange={(v) => setProfileDraft((d) => ({ ...d, location: v }))}
+                options={data?.locations ?? []}
+                placeholder="Type address or pick JB area…"
+              />
+
+              <SearchableCombo
+                id="profile-inviter"
+                label="Invited By"
+                value={profileDraft.invitedBy}
+                onChange={(v) => setProfileDraft((d) => ({ ...d, invitedBy: v }))}
+                options={data?.inviters ?? []}
+                placeholder="Search member or type name…"
+              />
+
+              <div className="come-sheet__two-col">
+                <div>
+                  <label className="come-field-label" htmlFor="profile-name">
+                    Name
+                  </label>
+                  <input
+                    id="profile-name"
+                    type="text"
+                    className="come-input"
+                    value={profileDraft.name}
+                    onChange={(e) => setProfileDraft((d) => ({ ...d, name: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <label className="come-field-label" htmlFor="profile-notes">
+                    Notes
+                  </label>
+                  <input
+                    id="profile-notes"
+                    type="text"
+                    className="come-input"
+                    value={profileDraft.notes}
+                    placeholder="Optional note…"
+                    onChange={(e) => setProfileDraft((d) => ({ ...d, notes: e.target.value }))}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="come-sheet__footer">
+              {profileRecord.attended ? (
+                <>
+                  <button
+                    type="button"
+                    className="come-btn come-btn--ghost"
+                    disabled={profileSaving}
+                    onClick={() => void submitProfileSheet(false)}
+                  >
+                    Undo Check-In
+                  </button>
+                  <button
+                    type="submit"
+                    className="come-btn come-btn--primary come-sheet__submit"
+                    disabled={profileSaving}
+                  >
+                    {profileSaving ? 'Saving…' : 'Save Changes ✓'}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="come-btn come-btn--ghost"
+                    disabled={profileSaving}
+                    onClick={() => void submitProfileSheet(undefined)}
+                  >
+                    Save Only
+                  </button>
+                  <button
+                    type="submit"
+                    className="come-btn come-btn--primary come-sheet__submit"
+                    disabled={profileSaving}
+                  >
+                    {profileSaving ? 'Saving…' : `Save & Check In (${profileDraft.seats}) ✓`}
+                  </button>
+                </>
+              )}
+            </div>
+          </form>
+        </div>
+      )}
+
       {/* Walk-In Modal */}
       {walkInOpen && (
         <div
-          className="come-modal-backdrop"
+          className="come-modal-backdrop come-modal-backdrop--sheet"
           role="dialog"
           aria-modal="true"
           aria-labelledby="walkin-modal-title"
@@ -787,7 +1042,7 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
             if (e.target === e.currentTarget) setWalkInOpen(false);
           }}
         >
-          <form className="come-modal" onSubmit={handleWalkInSubmit}>
+          <form className="come-modal come-sheet" onSubmit={handleWalkInSubmit}>
             <div className="come-modal__head">
               <div>
                 <div className="come-brand__kicker">Fast Registration</div>
@@ -808,34 +1063,44 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
             {walkInError && <div className="come-alert come-alert--error">{walkInError}</div>}
 
             <div className="come-modal__fields">
-              <div>
-                <label className="come-field-label" htmlFor="walkin-name">
-                  Full Name *
-                </label>
-                <input
-                  id="walkin-name"
-                  type="text"
-                  className="come-input"
-                  placeholder="e.g. Priya Nair"
-                  value={walkInDraft.name}
-                  onChange={(e) => setWalkInDraft((d) => ({ ...d, name: e.target.value }))}
-                  autoFocus
-                  required
-                />
+              <div className="come-sheet__two-col">
+                <div>
+                  <label className="come-field-label" htmlFor="walkin-name">
+                    Full Name *
+                  </label>
+                  <input
+                    id="walkin-name"
+                    type="text"
+                    className="come-input"
+                    placeholder="e.g. Priya Nair"
+                    value={walkInDraft.name}
+                    onChange={(e) => setWalkInDraft((d) => ({ ...d, name: e.target.value }))}
+                    autoFocus
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="come-field-label" htmlFor="walkin-phone">
+                    Phone *
+                  </label>
+                  <input
+                    id="walkin-phone"
+                    type="tel"
+                    className="come-input"
+                    placeholder="0123456789"
+                    value={walkInDraft.phone}
+                    onChange={(e) => setWalkInDraft((d) => ({ ...d, phone: e.target.value }))}
+                    required
+                  />
+                </div>
               </div>
 
               <div>
-                <label className="come-field-label" htmlFor="walkin-phone">
-                  Phone Number *
-                </label>
-                <input
-                  id="walkin-phone"
-                  type="tel"
-                  className="come-input"
-                  placeholder="e.g. 0123456789 or 91234567"
-                  value={walkInDraft.phone}
-                  onChange={(e) => setWalkInDraft((d) => ({ ...d, phone: e.target.value }))}
-                  required
+                <span className="come-field-label">1-Tap Category Tag</span>
+                <CategoryPicker
+                  idPrefix="walkin-cat"
+                  value={walkInDraft.category}
+                  onChange={(next) => setWalkInDraft((d) => ({ ...d, category: next }))}
                 />
               </div>
 
@@ -871,11 +1136,11 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
 
               <SearchableCombo
                 id="walkin-location"
-                label="Location / Area"
+                label="Address / Location"
                 value={walkInDraft.location}
                 onChange={(v) => setWalkInDraft((d) => ({ ...d, location: v }))}
                 options={data?.locations ?? []}
-                placeholder="Search area or type new…"
+                placeholder="Type address or pick JB area…"
               />
 
               <SearchableCombo
@@ -911,7 +1176,7 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
               </label>
             </div>
 
-            <div className="come-modal__footer">
+            <div className="come-sheet__footer">
               <button
                 type="button"
                 className="come-btn come-btn--ghost"
@@ -921,13 +1186,13 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
               </button>
               <button
                 type="submit"
-                className="come-btn come-btn--walkin"
+                className="come-btn come-btn--walkin come-sheet__submit"
                 disabled={walkInSubmitting}
               >
                 {walkInSubmitting
                   ? 'Saving…'
                   : walkInDraft.attended
-                    ? `Save & Check In (${walkInDraft.seats})`
+                    ? `Save & Check In (${walkInDraft.seats}) ✓`
                     : `Save Guest (${walkInDraft.seats})`}
               </button>
             </div>
