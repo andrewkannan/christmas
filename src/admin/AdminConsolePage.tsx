@@ -2662,7 +2662,10 @@ export function AdminConsolePage({
 
           {/* Follow-Up Worker Personal Progress Cards + Visual Progress Bars */}
           {isFollowupUser ? (() => {
-            const myRecords = data?.records ?? [];
+            const myRecords =
+              isFollowupUser && currentUser?.id
+                ? (data?.records ?? []).filter((r) => r.assignedToMemberId === currentUser.id)
+                : (data?.records ?? []);
             const myTotal = myRecords.length;
             const myTotalSeats = myRecords.reduce((s, r) => s + r.memberCount, 0);
             const myContacted = myRecords.filter(
@@ -2883,7 +2886,11 @@ export function AdminConsolePage({
             onClick={() => setRoshanTab('followup')}
           >
             <span>📋 Follow-Up List</span>
-            <span className="adm-tab__count">{(data?.records ?? []).length}</span>
+            <span className="adm-tab__count">
+              {isFollowupUser && currentUser?.id
+                ? (data?.records ?? []).filter((r) => r.assignedToMemberId === currentUser.id).length
+                : (data?.records ?? []).length}
+            </span>
           </button>
           <button
             type="button"
@@ -3322,7 +3329,11 @@ export function AdminConsolePage({
       {/* TAB: Registrations — Clean Mobile Workspace for Follow-Up Team, Full Console for Admin/SG Admin */}
       {effectiveTab === 'registrations' && isFollowupUser && (
         <FollowupWorkerList
-          records={data?.records ?? []}
+          records={
+            currentUser?.id
+              ? (data?.records ?? []).filter((r) => r.assignedToMemberId === currentUser.id)
+              : (data?.records ?? [])
+          }
           loading={loading}
           followUpStage={followUpStage}
           onChangeFollowUpStage={setFollowUpStage}
