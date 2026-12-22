@@ -3025,9 +3025,10 @@ export class ArcadeDatabase {
   }
 
   /**
-   * Idempotently ensures the 10 configured Follow-Up Team accounts exist with role='followup'
-   * and their configured passcodes (RS2612, PL2612, JS2612, AK2612, HN2612, SL2612, KM2612, NC2612, DR2612, ZC2612).
+   * Idempotently ensures the 9 configured Follow-Up Team accounts exist with role='followup'
+   * and their configured passcodes (RS2612, PL2612, JS2612, AK2612, HN2612, SL2612, KM2612, DR2612, ZC2612).
    * If a legacy 'member' row with the same name already exists in Postgres, upgrades it to 'followup'.
+   * Also removes retired 'Nancy' follow-up account and releases any guests assigned to her.
    */
   ensureDefaultFollowupAccounts(): PersistedTeamUserRow[] {
     const defaults: ReadonlyArray<{ name: string; passcode: string }> = [
@@ -3038,10 +3039,27 @@ export class ArcadeDatabase {
       { name: 'Hannah', passcode: process.env.FOLLOWUP_PIN_HANNAH || 'HN2612' },
       { name: 'Selena Frederica', passcode: process.env.FOLLOWUP_PIN_SELENA || 'SL2612' },
       { name: 'Michelle', passcode: process.env.FOLLOWUP_PIN_MICHELLE || 'KM2612' },
-      { name: 'Nancy', passcode: process.env.FOLLOWUP_PIN_NANCY || 'NC2612' },
       { name: 'Doro', passcode: process.env.FOLLOWUP_PIN_DORO || 'DR2612' },
       { name: 'Zech', passcode: process.env.FOLLOWUP_PIN_ZECH || 'ZC2612' },
     ];
+    // Retire removed follow-up accounts cleanly & release any assigned guests back to unassigned pool
+    const retired = this.db
+      .prepare("SELECT id FROM team_users WHERE LOWER(TRIM(name)) = 'nancy' AND role = 'followup'")
+      .all() as Array<{ id: number }>;
+    for (const row of retired) {
+      this.db
+        .prepare(
+          "UPDATE soul_registrations SET assigned_to_member_id = NULL, assigned_to_name = '' WHERE assigned_to_member_id = ?"
+        )
+        .run(row.id);
+      this.db
+        .prepare(
+          "UPDATE leads SET assigned_to_member_id = NULL, assigned_to_name = '' WHERE assigned_to_member_id = ?"
+        )
+        .run(row.id);
+      this.db.prepare('DELETE FROM team_users WHERE id = ?').run(row.id);
+      this.syncDeleteTeamUser(row.id);
+    }
     const touched: PersistedTeamUserRow[] = [];
     const nowIso = new Date(this.now()).toISOString();
 

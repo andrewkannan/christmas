@@ -828,7 +828,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
       (u: { role: string }) => u.role !== 'followup'
     );
     expect(nonFollowupUsers).toHaveLength(2);
-    expect(listRes.body.users.filter((u: { role: string }) => u.role === 'followup')).toHaveLength(10);
+    expect(listRes.body.users.filter((u: { role: string }) => u.role === 'followup')).toHaveLength(9);
     expect(JSON.stringify(listRes.body)).not.toContain('AK2708');
     expect(JSON.stringify(listRes.body)).not.toContain('AK2612');
     expect(JSON.stringify(listRes.body)).not.toContain('HN2612');
@@ -3552,7 +3552,6 @@ describe('Christmas Pocket Arcade API & Security', () => {
       'Hannah',
       'Selena Frederica',
       'Michelle',
-      'Nancy',
       'Doro',
       'Zech',
     ]);
@@ -3640,11 +3639,12 @@ describe('Christmas Pocket Arcade API & Security', () => {
         .body.user
     ).toMatchObject({ name: 'Michelle', role: 'followup' });
 
-    const nancyAgent = request.agent(app);
-    expect(
-      (await nancyAgent.post('/api/team/login').set('X-Forwarded-For', '203.0.113.104').send({ pin: 'NC2612' }).expect(200))
-        .body.user
-    ).toMatchObject({ name: 'Nancy', role: 'followup' });
+    // Nancy was retired — her old passcode must now be rejected
+    await request(app)
+      .post('/api/team/login')
+      .set('X-Forwarded-For', '203.0.113.104')
+      .send({ pin: 'NC2612' })
+      .expect(401);
 
     // 5. Strict isolation: Roshan ONLY sees his assigned guest(s) and is blocked from admin routes & Paulina's guest!
     const roshanOverview = await roshanAgent.get('/api/team/admin-overview').expect(200);
