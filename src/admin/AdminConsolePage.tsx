@@ -431,7 +431,7 @@ export function AdminConsolePage({
   const isTransportCoordinator =
     isFollowupUser &&
     ['roshan', 'jesse', 'ak'].includes((currentUser?.name || '').trim().toLowerCase());
-  const [roshanTab, setRoshanTab] = useState<'transport' | 'followup'>('transport');
+  const [roshanTab, setRoshanTab] = useState<'transport' | 'followup'>('followup');
   const effectiveTab: AdminTab = isSgAdmin
     ? 'registrations'
     : isTransportCoordinator
@@ -2872,9 +2872,19 @@ export function AdminConsolePage({
           )}
         </header>
 
-      {/* Roshan Transport Coordinator 2-Tab Navigation */}
+      {/* Transport Coordinator 2-Tab Navigation (Follow-Up primary, Transport second) */}
       {isTransportCoordinator && (
-        <nav className="adm-tabs adm-evang-tabs" aria-label="Roshan workspace tabs" role="tablist">
+        <nav className="adm-tabs adm-evang-tabs" aria-label="Follow-up and transport workspace tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={roshanTab === 'followup'}
+            className={`adm-tab${roshanTab === 'followup' ? ' is-active' : ''}`}
+            onClick={() => setRoshanTab('followup')}
+          >
+            <span>📋 Follow-Up List</span>
+            <span className="adm-tab__count">{(data?.records ?? []).length}</span>
+          </button>
           <button
             type="button"
             role="tab"
@@ -2886,16 +2896,6 @@ export function AdminConsolePage({
             <span className="adm-tab__count">
               {(data?.records ?? []).filter((r) => r.campus === 'jb' && r.needsTransport).length}
             </span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={roshanTab === 'followup'}
-            className={`adm-tab${roshanTab === 'followup' ? ' is-active' : ''}`}
-            onClick={() => setRoshanTab('followup')}
-          >
-            <span>📋 Follow-Up List</span>
-            <span className="adm-tab__count">{(data?.records ?? []).length}</span>
           </button>
         </nav>
       )}
