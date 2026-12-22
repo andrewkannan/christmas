@@ -589,6 +589,18 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
     <div className="come-shell">
       {/* Header & Live Headcount Banner */}
       <header className="come-hero">
+        <div className="come-lights" aria-hidden="true">
+          {Array.from({ length: 14 }).map((_, i) => (
+            <span key={i} className={`come-bulb come-bulb--${i % 4}`} />
+          ))}
+        </div>
+        <div className="come-snow" aria-hidden="true">
+          {['❄', '✦', '·', '❄', '✧', '·', '✦', '❄'].map((g, i) => (
+            <span key={i} className={`come-flake come-flake--${i}`}>
+              {g}
+            </span>
+          ))}
+        </div>
         <div className="come-hero__top">
           <div className="come-brand">
             <img src="/favicon.svg" alt="" width="34" height="34" className="come-brand__logo" />
@@ -705,7 +717,8 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
             className="come-btn come-btn--walkin"
             onClick={openWalkInModal}
           >
-            + New Walk-In
+            <span className="come-btn__full">+ New Walk-In</span>
+            <span className="come-btn__short">+ Walk-In</span>
           </button>
         </div>
 
