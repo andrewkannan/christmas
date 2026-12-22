@@ -79,6 +79,7 @@ type RoleFilter =
   | 'direct_invited'
   | 'direct_guest'
   | 'new_guests'
+  | 'unassigned_newcomers'
   | 'needs_transport'
   | 'arcade_guest';
 type AttendanceFilter =
@@ -1093,6 +1094,8 @@ export function AdminConsolePage({
     let arcadePax = 0;
     let transport = 0;
     let transportPax = 0;
+    let unassignedNewcomers = 0;
+    let unassignedNewcomersPax = 0;
     let allPax = 0;
 
     for (const r of campusRecords) {
@@ -1121,6 +1124,11 @@ export function AdminConsolePage({
         transport += 1;
         transportPax += r.memberCount;
       }
+      const isMemberTagged = parseGuestCategories(r.guestCategory).includes('church_member_tag');
+      if (r.personType !== 'church_member' && !isMemberTagged && !r.assignedToMemberId) {
+        unassignedNewcomers += 1;
+        unassignedNewcomersPax += r.memberCount;
+      }
     }
 
     return {
@@ -1138,6 +1146,8 @@ export function AdminConsolePage({
       directInvitedPax,
       newGuests: invited + direct + arcade,
       newGuestsPax: invitedPax + directPax + arcadePax,
+      unassignedNewcomers,
+      unassignedNewcomersPax,
       arcade,
       transport,
       transportPax,
@@ -1160,6 +1170,14 @@ export function AdminConsolePage({
       if (roleFilter === 'direct_invited' && !hasDirectRegisterInviter(r)) return false;
       if (roleFilter === 'arcade_guest' && r.personType !== 'arcade_guest') return false;
       if (roleFilter === 'new_guests' && r.personType === 'church_member') return false;
+      if (
+        roleFilter === 'unassigned_newcomers' &&
+        (r.personType === 'church_member' ||
+          parseGuestCategories(r.guestCategory).includes('church_member_tag') ||
+          Boolean(r.assignedToMemberId))
+      ) {
+        return false;
+      }
       if (roleFilter === 'needs_transport' && !r.needsTransport) return false;
 
       if (attendanceFilter === 'attended' && !r.attended) return false;
@@ -3660,6 +3678,14 @@ export function AdminConsolePage({
                   <b>{roleCounts.invitedPax}</b>
                 </button>
               )}
+              <button
+                type="button"
+                className={`adm-pill adm-pill--direct${roleFilter === 'unassigned_newcomers' ? ' is-active' : ''}`}
+                onClick={() => setRoleFilter('unassigned_newcomers')}
+              >
+                <span>🌱 Unassigned New Comers</span>
+                <b>{roleCounts.unassignedNewcomers}</b>
+              </button>
               <button
                 type="button"
                 className={`adm-pill adm-pill--direct${roleFilter === 'direct_no_inviter' ? ' is-active' : ''}`}

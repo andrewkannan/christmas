@@ -828,7 +828,7 @@ describe('Christmas Pocket Arcade API & Security', () => {
       (u: { role: string }) => u.role !== 'followup'
     );
     expect(nonFollowupUsers).toHaveLength(2);
-    expect(listRes.body.users.filter((u: { role: string }) => u.role === 'followup')).toHaveLength(8);
+    expect(listRes.body.users.filter((u: { role: string }) => u.role === 'followup')).toHaveLength(10);
     expect(JSON.stringify(listRes.body)).not.toContain('AK2708');
     expect(JSON.stringify(listRes.body)).not.toContain('AK2612');
     expect(JSON.stringify(listRes.body)).not.toContain('HN2612');
@@ -3553,6 +3553,8 @@ describe('Christmas Pocket Arcade API & Security', () => {
       'Selena Frederica',
       'Michelle',
       'Nancy',
+      'Doro',
+      'Zech',
     ]);
     expect(initOverview.body.followupMonitor.unassignedJbGuestsCount).toBe(4);
 
