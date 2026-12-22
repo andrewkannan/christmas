@@ -429,7 +429,8 @@ export function AdminConsolePage({
   const isFollowupUser = currentUser?.role === 'followup';
   const canSeeSingapore = isAdminUser || isSgAdmin;
   const isTransportCoordinator =
-    isFollowupUser && (currentUser?.name || '').trim().toLowerCase() === 'roshan';
+    isFollowupUser &&
+    ['roshan', 'jesse', 'ak'].includes((currentUser?.name || '').trim().toLowerCase());
   const [roshanTab, setRoshanTab] = useState<'transport' | 'followup'>('transport');
   const effectiveTab: AdminTab = isSgAdmin
     ? 'registrations'

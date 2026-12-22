@@ -3184,7 +3184,7 @@ export class ArcadeDatabase {
 
   isTransportCoordinator(actor: TeamSessionUser | undefined): boolean {
     if (!actor || actor.role !== 'followup') return false;
-    return actor.name.trim().toLowerCase() === 'roshan';
+    return ['roshan', 'jesse', 'ak'].includes(actor.name.trim().toLowerCase());
   }
 
   /**

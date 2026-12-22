@@ -555,224 +555,325 @@ export function AdminTransportBoard({
             Whenever a guest checks “Need Transport” on /register or any team member tags a guest with 🚐 Transport, they automatically appear here.
           </span>
         </div>
-      ) : (
-        <div className="adm-tr-grid">
-          {filtered.map((rec) => {
-            const draft = getDraft(rec);
-            const isBusy = busyUid === rec.uid;
-            const currentStatus = rec.transportStatus || 'pending';
-            const statusMeta = STATUS_META[currentStatus];
-            const isWillCome =
-              rec.followupOutcome === 'will_come' || rec.rsvpStatus === 'confirmed';
-            const hasChanges =
-              draft.pickupArea.trim() !== (rec.pickupArea || rec.address || '').trim() ||
-              draft.transportPickupTime.trim() !== (rec.transportPickupTime || '').trim() ||
-              draft.transportDriver.trim() !== (rec.transportDriver || '').trim() ||
-              draft.transportStatus !== currentStatus ||
-              draft.notes.trim() !== (rec.notes || '').trim();
-            const cleanTel = normalizeDialDigits(rec.soulPhone, rec.soulNormalizedPhone, rec.campus);
-            const displayPhone = formatPhoneWithPrefix(rec.soulPhone, rec.soulNormalizedPhone, rec.campus);
+      ) : (() => {
+        const comingList = filtered.filter(
+          (r) => r.followupOutcome === 'will_come' || r.rsvpStatus === 'confirmed'
+        );
+        const pendingList = filtered.filter(
+          (r) => r.followupOutcome !== 'will_come' && r.rsvpStatus !== 'confirmed'
+        );
 
-            return (
-              <article
-                key={rec.uid}
-                className={`adm-tr-card adm-tr-card--${currentStatus}${isWillCome ? ' is-coming' : ''}`}
-              >
-                <div className="adm-tr-card__head">
-                  <div>
-                    <div className="adm-tr-card__title-row">
-                      <strong>{rec.soulName}</strong>
-                      <div className="fu-seat-stepper" role="group" aria-label={`Seats for ${rec.soulName}`}>
-                        <button
-                          type="button"
-                          className="fu-seat-stepper__btn"
-                          aria-label={`Decrease seats for ${rec.soulName}`}
-                          disabled={isBusy || rec.memberCount <= 1}
-                          onClick={() => void handleUpdateSeats(rec, Math.max(1, rec.memberCount - 1))}
-                        >
-                          −
-                        </button>
-                        <span className="fu-seat-stepper__val">
-                          {rec.memberCount} {rec.memberCount === 1 ? 'Seat' : 'Seats'}
-                        </span>
-                        <button
-                          type="button"
-                          className="fu-seat-stepper__btn fu-seat-stepper__btn--plus"
-                          aria-label={`Add seat for ${rec.soulName}`}
-                          disabled={isBusy || rec.memberCount >= 50}
-                          onClick={() => void handleUpdateSeats(rec, Math.min(50, rec.memberCount + 1))}
-                        >
-                          +
-                        </button>
-                      </div>
-                      <span className={`adm-tr-status-badge ${statusMeta.className}`}>
-                        {statusMeta.label}
-                      </span>
-                    </div>
-                    <div className="adm-tr-card__meta">
-                      {cleanTel ? (
-                        <a href={`tel:+${cleanTel}`} className="adm-tr-phone-link">
-                          📞 {displayPhone}
-                        </a>
-                      ) : (
-                        <span>📱 {displayPhone || 'No phone'}</span>
-                      )}
-                      {rec.memberName &&
-                        rec.memberName !== 'Self sign-up (invitation card)' &&
-                        rec.memberName !== 'Church Member Self Sign-Up' &&
-                        rec.memberName !== 'Singapore Guest Self Sign-Up' && (
-                          <span className="adm-tr-person-chip adm-tr-person-chip--inviter">
-                            🤝 Invited by: {rec.memberName}
-                          </span>
-                        )}
-                      {rec.assignedToName && (
-                        <span className="adm-tr-person-chip adm-tr-person-chip--fu">
-                          👤 Follow-Up: {rec.assignedToName}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    className={`btn btn--sm adm-willcome-btn adm-tr-willcome ${
-                      isWillCome ? 'adm-willcome-btn--yes' : 'adm-willcome-btn--no'
-                    }`}
-                    onClick={() => void handleToggleWillCome(rec)}
-                  >
-                    <CheckCircleIcon size={14} />
-                    <span>{isWillCome ? 'Will Be Coming ✓' : 'Mark Will Come'}</span>
-                  </button>
+        return (
+          <>
+            {comingList.length > 0 && (
+              <div className="adm-tr-section">
+                <div className="adm-tr-section__head">
+                  <h3>✅ Confirmed Coming — Manage Transport ({comingList.length})</h3>
+                  <span>{comingList.reduce((s, r) => s + r.memberCount, 0)} seats confirmed</span>
                 </div>
+                <div className="adm-tr-grid">
+                  {comingList.map((rec) => {
+                    const draft = getDraft(rec);
+                    const isBusy = busyUid === rec.uid;
+                    const currentStatus = rec.transportStatus || 'pending';
+                    const statusMeta = STATUS_META[currentStatus];
+                    const hasChanges =
+                      draft.pickupArea.trim() !== (rec.pickupArea || rec.address || '').trim() ||
+                      draft.transportPickupTime.trim() !== (rec.transportPickupTime || '').trim() ||
+                      draft.transportDriver.trim() !== (rec.transportDriver || '').trim() ||
+                      draft.transportStatus !== currentStatus ||
+                      draft.notes.trim() !== (rec.notes || '').trim();
+                    const cleanTel = normalizeDialDigits(rec.soulPhone, rec.soulNormalizedPhone, rec.campus);
+                    const displayPhone = formatPhoneWithPrefix(rec.soulPhone, rec.soulNormalizedPhone, rec.campus);
 
-                <div className="adm-tr-form-grid">
-                  <div className="adm-tr-field">
-                    <label htmlFor={`tr-area-${rec.uid}`}>📍 Pickup Point / Area</label>
-                    <input
-                      id={`tr-area-${rec.uid}`}
-                      type="text"
-                      className="form-input"
-                      placeholder="e.g. Tampoi Giant, Skudai Taman U"
-                      value={draft.pickupArea}
-                      onChange={(e) => setDraftField(rec, 'pickupArea', e.target.value)}
-                    />
-                  </div>
+                    return (
+                      <article
+                        key={rec.uid}
+                        className={`adm-tr-card adm-tr-card--${currentStatus} is-coming`}
+                      >
+                        <div className="adm-tr-card__head">
+                          <div>
+                            <div className="adm-tr-card__title-row">
+                              <strong>{rec.soulName}</strong>
+                              <div className="fu-seat-stepper" role="group" aria-label={`Seats for ${rec.soulName}`}>
+                                <button
+                                  type="button"
+                                  className="fu-seat-stepper__btn"
+                                  aria-label={`Decrease seats for ${rec.soulName}`}
+                                  disabled={isBusy || rec.memberCount <= 1}
+                                  onClick={() => void handleUpdateSeats(rec, Math.max(1, rec.memberCount - 1))}
+                                >
+                                  −
+                                </button>
+                                <span className="fu-seat-stepper__val">
+                                  {rec.memberCount} {rec.memberCount === 1 ? 'Seat' : 'Seats'}
+                                </span>
+                                <button
+                                  type="button"
+                                  className="fu-seat-stepper__btn fu-seat-stepper__btn--plus"
+                                  aria-label={`Add seat for ${rec.soulName}`}
+                                  disabled={isBusy || rec.memberCount >= 50}
+                                  onClick={() => void handleUpdateSeats(rec, Math.min(50, rec.memberCount + 1))}
+                                >
+                                  +
+                                </button>
+                              </div>
+                              <span className={`adm-tr-status-badge ${statusMeta.className}`}>
+                                {statusMeta.label}
+                              </span>
+                            </div>
+                            <div className="adm-tr-card__meta">
+                              {cleanTel ? (
+                                <a href={`tel:+${cleanTel}`} className="adm-tr-phone-link">
+                                  📞 {displayPhone}
+                                </a>
+                              ) : (
+                                <span>📱 {displayPhone || 'No phone'}</span>
+                              )}
+                              {rec.memberName &&
+                                rec.memberName !== 'Self sign-up (invitation card)' &&
+                                rec.memberName !== 'Church Member Self Sign-Up' &&
+                                rec.memberName !== 'Singapore Guest Self Sign-Up' && (
+                                  <span className="adm-tr-person-chip adm-tr-person-chip--inviter">
+                                    🤝 Invited by: {rec.memberName}
+                                  </span>
+                                )}
+                              {rec.assignedToName && (
+                                <span className="adm-tr-person-chip adm-tr-person-chip--fu">
+                                  👤 Follow-Up: {rec.assignedToName}
+                                </span>
+                              )}
+                            </div>
+                          </div>
 
-                  <div className="adm-tr-field">
-                    <label htmlFor={`tr-time-${rec.uid}`}>⏰ Pickup Timing</label>
-                    <input
-                      id={`tr-time-${rec.uid}`}
-                      type="text"
-                      className="form-input"
-                      placeholder="e.g. 6:45 PM"
-                      value={draft.transportPickupTime}
-                      onChange={(e) => setDraftField(rec, 'transportPickupTime', e.target.value)}
-                    />
-                    <div className="adm-tr-time-chips">
-                      {TIME_PRESETS.map((preset) => (
-                        <button
-                          key={preset}
-                          type="button"
-                          className={`adm-tr-time-chip${
-                            draft.transportPickupTime === preset ? ' is-active' : ''
-                          }`}
-                          onClick={() => setDraftField(rec, 'transportPickupTime', preset)}
-                        >
-                          {preset}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="adm-tr-field">
-                    <label htmlFor={`tr-driver-${rec.uid}`}>🚗 Driver / Vehicle</label>
-                    <input
-                      id={`tr-driver-${rec.uid}`}
-                      type="text"
-                      className="form-input"
-                      placeholder="e.g. Bro David · Van 1 / Car"
-                      value={draft.transportDriver}
-                      onChange={(e) => setDraftField(rec, 'transportDriver', e.target.value)}
-                    />
-                  </div>
-
-                  <div className="adm-tr-field adm-tr-field--full">
-                    <span className="adm-tr-field-label">📊 Pickup Status (1-Tap Save)</span>
-                    <div className="adm-tr-status-chips" role="group" aria-label={`Pickup status for ${rec.soulName}`}>
-                      {(
-                        [
-                          ['pending', '⏳ Needs Arrangement'],
-                          ['arranged', '🚐 Arranged'],
-                          ['confirmed', '✅ Confirmed'],
-                          ['picked_up', '🎉 Picked Up'],
-                        ] as Array<[TransportArrangementStatus, string]>
-                      ).map(([val, label]) => {
-                        const active = currentStatus === val;
-                        return (
                           <button
-                            key={val}
                             type="button"
                             disabled={isBusy}
-                            aria-pressed={active}
-                            className={`adm-tr-status-chip adm-tr-status-chip--${val}${active ? ' is-active' : ''}`}
-                            onClick={() => void handleQuickStatusChange(rec, val)}
+                            className="btn btn--sm adm-willcome-btn adm-tr-willcome adm-willcome-btn--yes"
+                            onClick={() => void handleToggleWillCome(rec)}
                           >
-                            {label}
+                            <CheckCircleIcon size={14} />
+                            <span>Will Be Coming ✓</span>
                           </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                        </div>
 
-                  <div className="adm-tr-field adm-tr-field--full">
-                    <label htmlFor={`tr-note-${rec.uid}`}>📝 Transport / Follow-Up Note</label>
-                    <input
-                      id={`tr-note-${rec.uid}`}
-                      type="text"
-                      className="form-input"
-                      placeholder="e.g. Waiting at guardhouse, needs baby seat, returning after service…"
-                      value={draft.notes}
-                      onChange={(e) => setDraftField(rec, 'notes', e.target.value)}
-                    />
-                  </div>
+                        <div className="adm-tr-form-grid">
+                          <div className="adm-tr-field">
+                            <label htmlFor={`tr-area-${rec.uid}`}>📍 Pickup Point / Area</label>
+                            <input
+                              id={`tr-area-${rec.uid}`}
+                              type="text"
+                              className="form-input"
+                              placeholder="e.g. Tampoi Giant, Skudai Taman U"
+                              value={draft.pickupArea}
+                              onChange={(e) => setDraftField(rec, 'pickupArea', e.target.value)}
+                            />
+                          </div>
+
+                          <div className="adm-tr-field">
+                            <label htmlFor={`tr-time-${rec.uid}`}>⏰ Pickup Timing</label>
+                            <input
+                              id={`tr-time-${rec.uid}`}
+                              type="text"
+                              className="form-input"
+                              placeholder="e.g. 6:45 PM"
+                              value={draft.transportPickupTime}
+                              onChange={(e) => setDraftField(rec, 'transportPickupTime', e.target.value)}
+                            />
+                            <div className="adm-tr-time-chips">
+                              {TIME_PRESETS.map((preset) => (
+                                <button
+                                  key={preset}
+                                  type="button"
+                                  className={`adm-tr-time-chip${
+                                    draft.transportPickupTime === preset ? ' is-active' : ''
+                                  }`}
+                                  onClick={() => setDraftField(rec, 'transportPickupTime', preset)}
+                                >
+                                  {preset}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="adm-tr-field">
+                            <label htmlFor={`tr-driver-${rec.uid}`}>🚗 Driver / Vehicle</label>
+                            <input
+                              id={`tr-driver-${rec.uid}`}
+                              type="text"
+                              className="form-input"
+                              placeholder="e.g. Bro David · Van 1 / Car"
+                              value={draft.transportDriver}
+                              onChange={(e) => setDraftField(rec, 'transportDriver', e.target.value)}
+                            />
+                          </div>
+
+                          <div className="adm-tr-field adm-tr-field--full">
+                            <span className="adm-tr-field-label">📊 Pickup Status (1-Tap Save)</span>
+                            <div className="adm-tr-status-chips" role="group" aria-label={`Pickup status for ${rec.soulName}`}>
+                              {(
+                                [
+                                  ['pending', '⏳ Needs Arrangement'],
+                                  ['arranged', '🚐 Arranged'],
+                                  ['confirmed', '✅ Confirmed'],
+                                  ['picked_up', '🎉 Picked Up'],
+                                ] as Array<[TransportArrangementStatus, string]>
+                              ).map(([val, label]) => {
+                                const active = currentStatus === val;
+                                return (
+                                  <button
+                                    key={val}
+                                    type="button"
+                                    disabled={isBusy}
+                                    aria-pressed={active}
+                                    className={`adm-tr-status-chip adm-tr-status-chip--${val}${active ? ' is-active' : ''}`}
+                                    onClick={() => void handleQuickStatusChange(rec, val)}
+                                  >
+                                    {label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          <div className="adm-tr-field adm-tr-field--full">
+                            <label htmlFor={`tr-note-${rec.uid}`}>📝 Transport / Follow-Up Note</label>
+                            <input
+                              id={`tr-note-${rec.uid}`}
+                              type="text"
+                              className="form-input"
+                              placeholder="e.g. Waiting at guardhouse, needs baby seat, returning after service…"
+                              value={draft.notes}
+                              onChange={(e) => setDraftField(rec, 'notes', e.target.value)}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="adm-tr-card__actions">
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            className={`btn btn--sm ${hasChanges ? 'btn--primary' : 'btn--subtle'}`}
+                            onClick={() => void handleSaveArrangement(rec)}
+                          >
+                            <span>{isBusy ? 'Saving…' : '💾 Save Arrangement'}</span>
+                          </button>
+
+                          <a
+                            href={buildPickupWhatsappUrl(rec, draft)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn btn--whatsapp btn--sm"
+                            onClick={() => void handleTrackPickupWa(rec, draft)}
+                          >
+                            <WhatsAppIcon size={14} />
+                            <span>Send Pickup Time (WA)</span>
+                          </a>
+
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            className="btn btn--ghost btn--sm"
+                            onClick={() => void handleRemoveTransport(rec)}
+                          >
+                            Remove Transport
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
                 </div>
+              </div>
+            )}
 
-                <div className="adm-tr-card__actions">
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    className={`btn btn--sm ${hasChanges ? 'btn--primary' : 'btn--subtle'}`}
-                    onClick={() => void handleSaveArrangement(rec)}
-                  >
-                    <span>{isBusy ? 'Saving…' : '💾 Save Arrangement'}</span>
-                  </button>
-
-                  <a
-                    href={buildPickupWhatsappUrl(rec, draft)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn btn--whatsapp btn--sm"
-                    onClick={() => void handleTrackPickupWa(rec, draft)}
-                  >
-                    <WhatsAppIcon size={14} />
-                    <span>Send Pickup Time (WA)</span>
-                  </a>
-
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    className="btn btn--ghost btn--sm"
-                    onClick={() => void handleRemoveTransport(rec)}
-                  >
-                    Remove Transport
-                  </button>
+            {pendingList.length > 0 && (
+              <div className="adm-tr-section adm-tr-section--pending">
+                <div className="adm-tr-section__head">
+                  <h3>⏳ Pending Update — Not Confirmed Coming Yet ({pendingList.length})</h3>
+                  <span>{pendingList.reduce((s, r) => s + r.memberCount, 0)} seats waiting confirmation</span>
                 </div>
-              </article>
-            );
-          })}
-        </div>
-      )}
+                <div className="adm-tr-pending-list">
+                  {pendingList.map((rec) => {
+                    const isBusy = busyUid === rec.uid;
+                    const isDeclined =
+                      rec.followupOutcome === 'declined' || rec.rsvpStatus === 'declined';
+                    const cleanTel = normalizeDialDigits(
+                      rec.soulPhone,
+                      rec.soulNormalizedPhone,
+                      rec.campus
+                    );
+                    const displayPhone = formatPhoneWithPrefix(
+                      rec.soulPhone,
+                      rec.soulNormalizedPhone,
+                      rec.campus
+                    );
+                    const area = (rec.pickupArea || rec.address || '').trim();
+
+                    return (
+                      <div key={rec.uid} className="adm-tr-pending-row">
+                        <div className="adm-tr-pending-row__main">
+                          <div className="adm-tr-pending-row__title">
+                            <strong>{rec.soulName}</strong>
+                            <span className="adm-tr-pending-seats">
+                              {rec.memberCount} {rec.memberCount === 1 ? 'seat' : 'seats'}
+                            </span>
+                            <span
+                              className={`adm-tr-pending-badge${isDeclined ? ' is-declined' : ''}`}
+                            >
+                              {isDeclined ? '❌ Can’t Make It' : '⏳ Pending Update'}
+                            </span>
+                          </div>
+                          <div className="adm-tr-card__meta">
+                            {cleanTel && (
+                              <a href={`tel:+${cleanTel}`} className="adm-tr-phone-link">
+                                📞 {displayPhone}
+                              </a>
+                            )}
+                            {area && <span>📍 {area}</span>}
+                            {rec.memberName &&
+                              rec.memberName !== 'Self sign-up (invitation card)' &&
+                              rec.memberName !== 'Church Member Self Sign-Up' &&
+                              rec.memberName !== 'Singapore Guest Self Sign-Up' && (
+                                <span className="adm-tr-person-chip adm-tr-person-chip--inviter">
+                                  🤝 Invited by: {rec.memberName}
+                                </span>
+                              )}
+                            {rec.assignedToName && (
+                              <span className="adm-tr-person-chip adm-tr-person-chip--fu">
+                                👤 Follow-Up: {rec.assignedToName}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="adm-tr-pending-row__actions">
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            className="btn btn--sm adm-willcome-btn adm-willcome-btn--no"
+                            onClick={() => void handleToggleWillCome(rec)}
+                          >
+                            <CheckCircleIcon size={14} />
+                            <span>Mark Will Come</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            className="btn btn--ghost btn--sm"
+                            onClick={() => void handleRemoveTransport(rec)}
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </>
+        );
+      })()}
     </section>
   );
 }
