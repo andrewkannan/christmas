@@ -877,7 +877,8 @@ export interface SoulRegistrationRecord {
   waTextLastBy?: string;
   notesUpdatedAt?: string;
   notesUpdatedBy?: string;
-  guestCategory?: GuestAgeCategory | '';
+  guestCategory?: string;
+  checkedInBy?: string;
 }
 
 export interface CrownZoneStat {
@@ -1087,7 +1088,8 @@ export interface AdminUnifiedRecord {
   waTextLastBy?: string;
   notesUpdatedAt?: string;
   notesUpdatedBy?: string;
-  guestCategory?: GuestAgeCategory | '';
+  guestCategory?: string;
+  checkedInBy?: string;
 }
 
 export interface AdminOverviewStats {
@@ -1335,15 +1337,31 @@ export interface HomeChurchAdminResponse {
    ========================================================================== */
 
 export const GUEST_AGE_CATEGORIES = [
-  { value: 'youth', label: 'Youth (Below 24 Years Old)', shortLabel: 'Youth (<24)', emoji: '🧑' },
-  { value: 'young_adult', label: 'Young Adult', shortLabel: 'Young Adult', emoji: '✨' },
-  { value: 'young_couple', label: 'Young Couple', shortLabel: 'Young Couple', emoji: '💑' },
-  { value: 'family_kids', label: 'Family with Children (All Below 12 Years Old)', shortLabel: 'Family (<12)', emoji: '👨‍👩‍👧' },
-  { value: 'family_mixed', label: 'Family with Mixed Age Children (Youth and Below 12 Years Old)', shortLabel: 'Family (Mixed)', emoji: '👨‍👩‍👧‍👦' },
-  { value: 'senior', label: 'Senior Citizen', shortLabel: 'Senior', emoji: '🤍' },
+  { value: 'kids', label: 'Kids (Below 12 Years Old)', shortLabel: 'Kids (<12)', sub: 'Below 12 yrs', emoji: '🧒' },
+  { value: 'youth', label: 'Youth (Below 24 Years Old)', shortLabel: 'Youth (<24)', sub: 'Below 24 yrs', emoji: '🧑' },
+  { value: 'young_adult', label: 'Young Adult (Above 24 Years Old)', shortLabel: 'Young Adult (24+)', sub: 'Above 24 yrs', emoji: '✨' },
+  { value: 'young_couple', label: 'Young Couple', shortLabel: 'Young Couple', sub: '', emoji: '💑' },
+  { value: 'senior_couple', label: 'Senior Couple', shortLabel: 'Senior Couple', sub: '', emoji: '🤍' },
+  { value: 'single_parent', label: 'Single Parent', shortLabel: 'Single Parent', sub: '', emoji: '🫶' },
+  { value: 'family_kids', label: 'Family with Children (All Below 12 Years Old)', shortLabel: 'Family (<12)', sub: 'All below 12 yrs', emoji: '👨‍👩‍👧' },
+  { value: 'family_mixed', label: 'Family with Mixed Age Children (Youth and Below 12 Years Old)', shortLabel: 'Family (Mixed)', sub: 'Youth & below 12', emoji: '👨‍👩‍👧‍👦' },
+  { value: 'senior', label: 'Senior Citizen', shortLabel: 'Senior', sub: '', emoji: '🧓' },
 ] as const;
 
 export type GuestAgeCategory = (typeof GUEST_AGE_CATEGORIES)[number]['value'];
+
+export function parseGuestCategories(raw: string | undefined | null): GuestAgeCategory[] {
+  if (!raw) return [];
+  const valid = new Set<string>(GUEST_AGE_CATEGORIES.map((c) => c.value));
+  const out: GuestAgeCategory[] = [];
+  for (const part of String(raw).split(',')) {
+    const v = part.trim().toLowerCase();
+    if (v && valid.has(v) && !out.includes(v as GuestAgeCategory)) {
+      out.push(v as GuestAgeCategory);
+    }
+  }
+  return out;
+}
 
 export interface ComeAttendeeRecord {
   uid: string;
@@ -1358,9 +1376,10 @@ export interface ComeAttendeeRecord {
   location: string;
   invitedBy: string;
   notes: string;
-  category: GuestAgeCategory | '';
+  category: string;
   attended: boolean;
   attendedAt: string;
+  checkedInBy: string;
   rsvpStatus: GuestRsvpStatus;
   followupOutcome: GuestFollowupOutcome;
   needsTransport: boolean;
@@ -1399,7 +1418,7 @@ export interface ComeWalkInInput {
   location?: string;
   invitedBy?: string;
   notes?: string;
-  category?: GuestAgeCategory | '';
+  category?: string;
   attended?: boolean;
 }
 
@@ -1411,7 +1430,7 @@ export interface ComeRecordPatchInput {
   location?: string;
   invitedBy?: string;
   notes?: string;
-  category?: GuestAgeCategory | '';
+  category?: string;
 }
 
 

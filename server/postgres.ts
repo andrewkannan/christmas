@@ -50,6 +50,7 @@ export interface PersistedLeadRow {
   transport_status?: string;
   member_count?: number;
   guest_category?: string;
+  checked_in_by?: string;
 }
 
 export interface PersistedAnalyticsEventRow {
@@ -147,6 +148,7 @@ export interface PersistedSoulRegistrationRow {
   transport_driver?: string;
   transport_status?: string;
   guest_category?: string;
+  checked_in_by?: string;
 }
 
 export interface PersistedFollowupActionLogRow {
@@ -341,6 +343,7 @@ export const POSTGRES_SCHEMA_SQL = `
   ALTER TABLE leads ADD COLUMN IF NOT EXISTS transport_status TEXT NOT NULL DEFAULT 'pending';
   ALTER TABLE leads ADD COLUMN IF NOT EXISTS member_count INTEGER NOT NULL DEFAULT 1;
   ALTER TABLE leads ADD COLUMN IF NOT EXISTS guest_category TEXT NOT NULL DEFAULT '';
+  ALTER TABLE leads ADD COLUMN IF NOT EXISTS checked_in_by TEXT NOT NULL DEFAULT '';
 
   CREATE INDEX IF NOT EXISTS idx_pg_leads_created_at ON leads(created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_pg_leads_volunteer ON leads(volunteer_name);
@@ -457,6 +460,7 @@ export const POSTGRES_SCHEMA_SQL = `
   ALTER TABLE soul_registrations ADD COLUMN IF NOT EXISTS transport_driver TEXT NOT NULL DEFAULT '';
   ALTER TABLE soul_registrations ADD COLUMN IF NOT EXISTS transport_status TEXT NOT NULL DEFAULT 'pending';
   ALTER TABLE soul_registrations ADD COLUMN IF NOT EXISTS guest_category TEXT NOT NULL DEFAULT '';
+  ALTER TABLE soul_registrations ADD COLUMN IF NOT EXISTS checked_in_by TEXT NOT NULL DEFAULT '';
 
   CREATE INDEX IF NOT EXISTS idx_pg_soul_registrations_created_at ON soul_registrations(created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_pg_soul_registrations_zone ON soul_registrations(church_zone);
@@ -727,6 +731,7 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       transport_status: String(r.transport_status || 'pending'),
       member_count: Math.max(1, Number(r.member_count ?? 1)),
       guest_category: String(r.guest_category ?? ''),
+      checked_in_by: String(r.checked_in_by ?? ''),
     }));
 
     const events: PersistedAnalyticsEventRow[] = eventsRes.rows.map((r) => ({
@@ -838,6 +843,7 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       transport_driver: String(r.transport_driver ?? ''),
       transport_status: String(r.transport_status || 'pending'),
       guest_category: String(r.guest_category ?? ''),
+      checked_in_by: String(r.checked_in_by ?? ''),
     }));
 
     const memberDirectory: PersistedMemberDirectoryRow[] = (
@@ -974,7 +980,7 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
          assigned_to_member_id, assigned_to_name, followup_outcome,
          card_wa_clicks, card_wa_last_at, card_wa_last_by,
          wa_text_clicks, wa_text_last_at, wa_text_last_by, notes_updated_by,
-         transport_pickup_time, transport_driver, transport_status, member_count, guest_category
+         transport_pickup_time, transport_driver, transport_status, member_count, guest_category, checked_in_by
        ) VALUES (
          $1, $2, $3, $4, $5,
          $6, $7, $8, $9, $10, $11,
@@ -984,7 +990,7 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
          $26, $27, $28,
          $29, $30, $31,
          $32, $33, $34, $35,
-         $36, $37, $38, $39, $40
+         $36, $37, $38, $39, $40, $41
        )
        ON CONFLICT (id) DO UPDATE SET
          visitor_id = EXCLUDED.visitor_id,
@@ -1021,7 +1027,8 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
          transport_driver = EXCLUDED.transport_driver,
          transport_status = EXCLUDED.transport_status,
          member_count = EXCLUDED.member_count,
-         guest_category = EXCLUDED.guest_category`,
+         guest_category = EXCLUDED.guest_category,
+         checked_in_by = EXCLUDED.checked_in_by`,
       [
         row.id,
         row.client_request_id,
@@ -1063,6 +1070,7 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
         row.transport_status || 'pending',
         Math.max(1, Number(row.member_count ?? 1)),
         row.guest_category ?? '',
+        row.checked_in_by ?? '',
       ]
     );
   }
@@ -1206,7 +1214,7 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
          card_wa_clicks, card_wa_last_at, card_wa_last_by,
          wa_text_clicks, wa_text_last_at, wa_text_last_by,
          notes_updated_at, notes_updated_by,
-         transport_pickup_time, transport_driver, transport_status, guest_category
+         transport_pickup_time, transport_driver, transport_status, guest_category, checked_in_by
        ) VALUES (
          $1, $2, $3, $4, $5, $6,
          $7, $8, $9, $10,
@@ -1216,7 +1224,7 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
          $26, $27, $28,
          $29, $30, $31,
          $32, $33,
-         $34, $35, $36, $37
+         $34, $35, $36, $37, $38
        )
        ON CONFLICT (id) DO UPDATE SET
          person_type = EXCLUDED.person_type,
@@ -1251,7 +1259,8 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
          transport_pickup_time = EXCLUDED.transport_pickup_time,
          transport_driver = EXCLUDED.transport_driver,
          transport_status = EXCLUDED.transport_status,
-         guest_category = EXCLUDED.guest_category`,
+         guest_category = EXCLUDED.guest_category,
+         checked_in_by = EXCLUDED.checked_in_by`,
       [
         row.id,
         row.client_request_id,
@@ -1290,6 +1299,7 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
         row.transport_driver ?? '',
         row.transport_status || 'pending',
         row.guest_category ?? '',
+        row.checked_in_by ?? '',
       ]
     );
   }

@@ -4251,7 +4251,13 @@ describe('Christmas Pocket Arcade API & Security', () => {
     const daniel = ov1.body.records.find((r: { name: string }) => r.name === 'Daniel Guest');
     const patchReg = await adminAgent
       .patch(`/api/team/come/register/${daniel.recordId}`)
-      .send({ attended: true, seats: 5, location: 'Tasek Central', notes: 'Front row', category: 'family_mixed' })
+      .send({
+        attended: true,
+        seats: 5,
+        location: 'Tasek Central',
+        notes: 'Front row',
+        category: 'single_parent,kids',
+      })
       .expect(200);
 
     expect(patchReg.body.record).toMatchObject({
@@ -4259,7 +4265,8 @@ describe('Christmas Pocket Arcade API & Security', () => {
       seats: 5,
       location: 'Tasek Central',
       notes: 'Front row',
-      category: 'family_mixed',
+      category: 'single_parent,kids',
+      checkedInBy: 'Team Admin',
     });
     expect(patchReg.body.overview.stats.checkedInSeats).toBe(9); // 4 + 5
     expect(patchReg.body.overview.stats.taggedRecords).toBe(2);

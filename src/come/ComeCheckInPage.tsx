@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   GUEST_AGE_CATEGORIES,
+  parseGuestCategories,
   type ComeAttendeeRecord,
   type ComeOverviewResponse,
   type GuestAgeCategory,
@@ -50,22 +51,36 @@ function getRoleMeta(record: ComeAttendeeRecord): { label: string; tone: string 
   return { label: 'Direct Guest', tone: 'direct' };
 }
 
-function getCategoryMeta(cat: GuestAgeCategory | '' | undefined) {
-  if (!cat) return null;
-  return GUEST_AGE_CATEGORIES.find((c) => c.value === cat) ?? null;
+function getCategoryMetaList(raw: string | undefined) {
+  return parseGuestCategories(raw)
+    .map((val) => GUEST_AGE_CATEGORIES.find((c) => c.value === val))
+    .filter((c): c is (typeof GUEST_AGE_CATEGORIES)[number] => Boolean(c));
+}
+
+function formatCategorySummary(raw: string | undefined): string {
+  return getCategoryMetaList(raw)
+    .map((c) => c.shortLabel)
+    .join(', ');
 }
 
 interface CategoryPickerProps {
-  value: GuestAgeCategory | '';
-  onChange: (next: GuestAgeCategory | '') => void;
+  values: GuestAgeCategory[];
+  onChange: (next: GuestAgeCategory[]) => void;
   idPrefix: string;
 }
 
-function CategoryPicker({ value, onChange, idPrefix }: CategoryPickerProps) {
+function CategoryPicker({ values, onChange, idPrefix }: CategoryPickerProps) {
+  const toggle = (val: GuestAgeCategory) => {
+    if (values.includes(val)) {
+      onChange(values.filter((v) => v !== val));
+    } else {
+      onChange([...values, val]);
+    }
+  };
   return (
-    <div className="come-cat-grid" role="group" aria-label="Guest category">
+    <div className="come-cat-grid" role="group" aria-label="Guest categories (multi-select)">
       {GUEST_AGE_CATEGORIES.map((cat) => {
-        const active = value === cat.value;
+        const active = values.includes(cat.value);
         return (
           <button
             key={cat.value}
@@ -73,16 +88,14 @@ function CategoryPicker({ value, onChange, idPrefix }: CategoryPickerProps) {
             type="button"
             className={`come-cat-chip ${active ? 'is-selected' : ''}`}
             aria-pressed={active}
-            onClick={() => onChange(active ? '' : cat.value)}
+            onClick={() => toggle(cat.value)}
           >
             <span className="come-cat-chip__emoji" aria-hidden="true">
               {cat.emoji}
             </span>
             <span className="come-cat-chip__text">
               <strong>{cat.shortLabel}</strong>
-              {cat.value === 'youth' && <small>Below 24 yrs</small>}
-              {cat.value === 'family_kids' && <small>All below 12 yrs</small>}
-              {cat.value === 'family_mixed' && <small>Youth &amp; below 12</small>}
+              {cat.sub && <small>{cat.sub}</small>}
             </span>
           </button>
         );
@@ -208,7 +221,7 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
     name: string;
     phone: string;
     seats: number;
-    category: GuestAgeCategory | '';
+    categories: GuestAgeCategory[];
     location: string;
     invitedBy: string;
     notes: string;
@@ -216,7 +229,7 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
     name: '',
     phone: '',
     seats: 1,
-    category: '',
+    categories: [],
     location: '',
     invitedBy: '',
     notes: '',
@@ -230,7 +243,7 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
     name: string;
     phone: string;
     seats: number;
-    category: GuestAgeCategory | '';
+    categories: GuestAgeCategory[];
     location: string;
     invitedBy: string;
     notes: string;
@@ -239,7 +252,7 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
     name: '',
     phone: '',
     seats: 1,
-    category: '',
+    categories: [],
     location: '',
     invitedBy: '',
     notes: '',
@@ -298,7 +311,7 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
       name: rec.name,
       phone: formatPhoneWithPrefix(rec.phone, rec.normalizedPhone, 'jb') || rec.phone,
       seats: rec.seats,
-      category: rec.category || '',
+      categories: parseGuestCategories(rec.category),
       location: rec.location,
       invitedBy: rec.invitedBy,
       notes: rec.notes,
@@ -312,7 +325,7 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
       name: looksLikePhone ? '' : q,
       phone: looksLikePhone ? q : '',
       seats: 1,
-      category: '',
+      categories: [],
       location: '',
       invitedBy: '',
       notes: '',
@@ -368,7 +381,7 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
         name: profileDraft.name.trim(),
         phone: profileDraft.phone.trim(),
         seats: profileDraft.seats,
-        category: profileDraft.category,
+        category: profileDraft.categories.join(','),
         location: profileDraft.location.trim(),
         invitedBy: profileDraft.invitedBy.trim(),
         notes: profileDraft.notes.trim(),
@@ -376,7 +389,7 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
       });
       setData(res.overview);
       setProfileRecord(null);
-      const catLabel = getCategoryMeta(res.record.category)?.shortLabel;
+      const catLabel = formatCategorySummary(res.record.category);
       const catSuffix = catLabel ? ` · ${catLabel}` : '';
       showToast(
         markAttended === true
@@ -410,7 +423,7 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
         name: walkInDraft.name.trim(),
         phone: walkInDraft.phone.trim(),
         seats: walkInDraft.seats,
-        category: walkInDraft.category,
+        category: walkInDraft.categories.join(','),
         location: walkInDraft.location.trim(),
         invitedBy: walkInDraft.invitedBy.trim(),
         notes: walkInDraft.notes.trim(),
@@ -419,7 +432,7 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
       setData(res.overview);
       setWalkInOpen(false);
       setSearch('');
-      const catLabel = getCategoryMeta(res.record.category)?.shortLabel;
+      const catLabel = formatCategorySummary(res.record.category);
       showToast(
         res.created
           ? `🎉 ${res.record.name} added${res.record.attended ? ' & checked in' : ''}${catLabel ? ` · ${catLabel}` : ''}`
@@ -454,13 +467,15 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
         if (r.invitedBy.toLowerCase().includes(q)) return true;
         if (r.location.toLowerCase().includes(q)) return true;
         if (r.notes.toLowerCase().includes(q)) return true;
-        const catMeta = getCategoryMeta(r.category);
+        const catList = getCategoryMetaList(r.category);
         if (
-          catMeta &&
-          (catMeta.label.toLowerCase().includes(q) || catMeta.shortLabel.toLowerCase().includes(q))
+          catList.some(
+            (c) => c.label.toLowerCase().includes(q) || c.shortLabel.toLowerCase().includes(q)
+          )
         ) {
           return true;
         }
+        if (r.checkedInBy && r.checkedInBy.toLowerCase().includes(q)) return true;
         if (qDigits.length >= 3) {
           const phoneDigits = normalizeDialDigits(r.phone, r.normalizedPhone, 'jb');
           if (phoneDigits.includes(qDigits) || r.phone.replace(/\D/g, '').includes(qDigits)) {
@@ -707,7 +722,7 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
           <div className="come-list">
             {filteredRecords.map((rec) => {
               const role = getRoleMeta(rec);
-              const catMeta = getCategoryMeta(rec.category);
+              const catList = getCategoryMetaList(rec.category);
               const displayPhone = formatPhoneWithPrefix(rec.phone, rec.normalizedPhone, 'jb');
               const dialDigits = normalizeDialDigits(rec.phone, rec.normalizedPhone, 'jb');
               const isBusy = busyUid === rec.uid;
@@ -734,19 +749,22 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
                     >
                       <div className="come-card__badges">
                         <span className={`come-badge come-badge--${role.tone}`}>{role.label}</span>
-                        {catMeta ? (
-                          <span className="come-badge come-badge--cat">
-                            {catMeta.emoji} {catMeta.shortLabel}
-                          </span>
+                        {catList.length > 0 ? (
+                          catList.map((cat) => (
+                            <span key={cat.value} className="come-badge come-badge--cat">
+                              {cat.emoji} {cat.shortLabel}
+                            </span>
+                          ))
                         ) : (
                           <span className="come-badge come-badge--untagged">+ Tag</span>
                         )}
                         {rec.needsTransport && (
                           <span className="come-badge come-badge--transport">🚐 Transport</span>
                         )}
-                        {rec.attended && rec.attendedAt && (
+                        {rec.attended && (rec.attendedAt || rec.checkedInBy) && (
                           <span className="come-badge come-badge--time">
                             In {formatTimeShort(rec.attendedAt)}
+                            {rec.checkedInBy ? ` · ${rec.checkedInBy}` : ''}
                           </span>
                         )}
                       </div>
@@ -854,7 +872,8 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
                   </span>
                   {profileRecord.attended && (
                     <span className="come-badge come-badge--time">
-                      ✓ Checked In {formatTimeShort(profileRecord.attendedAt)}
+                      ✓ In {formatTimeShort(profileRecord.attendedAt)}
+                      {profileRecord.checkedInBy ? ` · by ${profileRecord.checkedInBy}` : ''}
                     </span>
                   )}
                 </div>
@@ -889,11 +908,13 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
 
             <div className="come-modal__fields">
               <div>
-                <span className="come-field-label">1-Tap Category Tag</span>
+                <span className="come-field-label">
+                  Category Tags (Tap 1 or more{profileDraft.categories.length > 0 ? ` · ${profileDraft.categories.length} selected` : ''})
+                </span>
                 <CategoryPicker
                   idPrefix="profile-cat"
-                  value={profileDraft.category}
-                  onChange={(next) => setProfileDraft((d) => ({ ...d, category: next }))}
+                  values={profileDraft.categories}
+                  onChange={(next) => setProfileDraft((d) => ({ ...d, categories: next }))}
                 />
               </div>
 
@@ -1096,11 +1117,13 @@ export function ComeCheckInPage({ currentUser, onLoggedOut }: ComeCheckInPagePro
               </div>
 
               <div>
-                <span className="come-field-label">1-Tap Category Tag</span>
+                <span className="come-field-label">
+                  Category Tags (Tap 1 or more{walkInDraft.categories.length > 0 ? ` · ${walkInDraft.categories.length} selected` : ''})
+                </span>
                 <CategoryPicker
                   idPrefix="walkin-cat"
-                  value={walkInDraft.category}
-                  onChange={(next) => setWalkInDraft((d) => ({ ...d, category: next }))}
+                  values={walkInDraft.categories}
+                  onChange={(next) => setWalkInDraft((d) => ({ ...d, categories: next }))}
                 />
               </div>
 

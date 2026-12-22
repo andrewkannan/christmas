@@ -1612,9 +1612,7 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
 
   // --- /come JB Christmas Eve Door Check-In & Walk-In Crew Station ---
 
-  const GuestCategorySchema = z
-    .enum(['', 'youth', 'young_adult', 'young_couple', 'family_kids', 'family_mixed', 'senior'])
-    .optional();
+  const GuestCategorySchema = z.string().trim().max(240).optional();
 
   const ComeWalkInSchema = z.object({
     name: z.string().trim().min(2, 'Please enter a name (at least 2 characters).').max(80),

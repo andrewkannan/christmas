@@ -6,7 +6,7 @@ import {
   DEFAULT_CAMPAIGN_TARGETS,
   DEFAULT_CHURCH_ZONES,
   GAME_LABELS_MAP,
-  GUEST_AGE_CATEGORIES,
+  parseGuestCategories,
   type ActiveGameId,
   type ActivityLogCategory,
   type ActivityLogEntry,
@@ -54,7 +54,6 @@ import {
   type GameAnalyticsRow,
   type GameId,
   type GameLeaderboard,
-  type GuestAgeCategory,
   type GuestFollowupOutcome,
   type GuestRsvpStatus,
   type PersonalInviteRecord,
@@ -233,6 +232,7 @@ interface RawLeadRow {
   transport_status?: string;
   member_count?: number;
   guest_category?: string;
+  checked_in_by?: string;
 }
 
 interface LeadEventAggRow {
@@ -401,8 +401,8 @@ export class ArcadeDatabase {
             assigned_to_member_id, assigned_to_name, followup_outcome,
             card_wa_clicks, card_wa_last_at, card_wa_last_by,
             wa_text_clicks, wa_text_last_at, wa_text_last_by, notes_updated_by,
-            transport_pickup_time, transport_driver, transport_status, member_count, guest_category
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            transport_pickup_time, transport_driver, transport_status, member_count, guest_category, checked_in_by
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
         for (const l of snap.leads) {
           insertLead.run(
@@ -445,7 +445,8 @@ export class ArcadeDatabase {
             l.transport_driver || '',
             l.transport_status || 'pending',
             Math.max(1, Number(l.member_count ?? 1)),
-            l.guest_category || ''
+            l.guest_category || '',
+            l.checked_in_by || ''
           );
         }
 
@@ -550,8 +551,8 @@ export class ArcadeDatabase {
             card_wa_clicks, card_wa_last_at, card_wa_last_by,
             wa_text_clicks, wa_text_last_at, wa_text_last_by,
             notes_updated_at, notes_updated_by,
-            transport_pickup_time, transport_driver, transport_status, guest_category
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            transport_pickup_time, transport_driver, transport_status, guest_category, checked_in_by
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
         for (const sr of snapSoulRegistrations) {
           insertSoulReg.run(
@@ -591,7 +592,8 @@ export class ArcadeDatabase {
             sr.transport_pickup_time || '',
             sr.transport_driver || '',
             sr.transport_status || 'pending',
-            sr.guest_category || ''
+            sr.guest_category || '',
+            sr.checked_in_by || ''
           );
         }
 
@@ -1357,6 +1359,9 @@ export class ArcadeDatabase {
     if (!leadCols.some((c) => c.name === 'guest_category')) {
       this.db.exec("ALTER TABLE leads ADD COLUMN guest_category TEXT NOT NULL DEFAULT ''");
     }
+    if (!leadCols.some((c) => c.name === 'checked_in_by')) {
+      this.db.exec("ALTER TABLE leads ADD COLUMN checked_in_by TEXT NOT NULL DEFAULT ''");
+    }
     if (!leadCols.some((c) => c.name === 'member_count')) {
       this.db.exec('ALTER TABLE leads ADD COLUMN member_count INTEGER NOT NULL DEFAULT 1');
     }
@@ -1451,6 +1456,9 @@ export class ArcadeDatabase {
     }
     if (!soulCols.some((c) => c.name === 'guest_category')) {
       this.db.exec("ALTER TABLE soul_registrations ADD COLUMN guest_category TEXT NOT NULL DEFAULT ''");
+    }
+    if (!soulCols.some((c) => c.name === 'checked_in_by')) {
+      this.db.exec("ALTER TABLE soul_registrations ADD COLUMN checked_in_by TEXT NOT NULL DEFAULT ''");
     }
 
     this.ensureDefaultFollowupAccounts();
@@ -6265,6 +6273,7 @@ export class ArcadeDatabase {
         waTextLastBy: sr.wa_text_last_by || '',
         notesUpdatedAt: sr.notes_updated_at || '',
         guestCategory: this.normalizeGuestCategory(sr.guest_category),
+        checkedInBy: sr.checked_in_by || '',
         notesUpdatedBy: sr.notes_updated_by || '',
       };
       unified.push(item);
@@ -6406,6 +6415,7 @@ export class ArcadeDatabase {
         waTextLastBy: l.wa_text_last_by || '',
         notesUpdatedAt: l.notes_updated_at || '',
         guestCategory: this.normalizeGuestCategory(l.guest_category),
+        checkedInBy: l.checked_in_by || '',
         notesUpdatedBy: l.notes_updated_by || '',
       });
     }
@@ -6956,9 +6966,8 @@ export class ArcadeDatabase {
      /come — JB Christmas Eve Door Check-In & Walk-In Crew Station
      ========================================================================== */
 
-  private normalizeGuestCategory(raw: string | undefined): GuestAgeCategory | '' {
-    const val = (raw || '').trim().toLowerCase();
-    return GUEST_AGE_CATEGORIES.some((c) => c.value === val) ? (val as GuestAgeCategory) : '';
+  private normalizeGuestCategory(raw: string | undefined): string {
+    return parseGuestCategories(raw).join(',');
   }
 
   private toComeAttendeeRecord(rec: AdminUnifiedRecord): ComeAttendeeRecord {
@@ -6985,6 +6994,7 @@ export class ArcadeDatabase {
       category: rec.guestCategory || '',
       attended: Boolean(rec.attended),
       attendedAt: rec.attendedAt || '',
+      checkedInBy: rec.checkedInBy || '',
       rsvpStatus: rec.rsvpStatus || 'pending',
       followupOutcome: rec.followupOutcome || 'pending',
       needsTransport: Boolean(rec.needsTransport),
@@ -7155,6 +7165,9 @@ export class ArcadeDatabase {
       const nextAttendedAt = markAttended
         ? existing.attended_at || nowIso
         : existing.attended_at || '';
+      const nextCheckedInBy = markAttended
+        ? existing.checked_in_by || actor.name
+        : existing.checked_in_by || '';
 
       this.db
         .prepare(
@@ -7168,6 +7181,7 @@ export class ArcadeDatabase {
                guest_category = CASE WHEN ? != '' THEN ? ELSE guest_category END,
                attended = ?,
                attended_at = ?,
+               checked_in_by = ?,
                rsvp_status = CASE WHEN ? = 1 THEN 'confirmed' ELSE rsvp_status END,
                rsvp_confirmed_at = CASE WHEN ? = 1 AND (rsvp_confirmed_at IS NULL OR rsvp_confirmed_at = '') THEN ? ELSE rsvp_confirmed_at END,
                notes_updated_at = ?,
@@ -7185,6 +7199,7 @@ export class ArcadeDatabase {
           category,
           nextAttended,
           nextAttendedAt,
+          nextCheckedInBy,
           markAttended ? 1 : 0,
           markAttended ? 1 : 0,
           nowIso,
@@ -7209,9 +7224,9 @@ export class ArcadeDatabase {
            client_request_id, confirmation_code, person_type, member_name, member_phone,
            member_normalized_phone, church_zone, soul_name, member_count,
            soul_phone, soul_normalized_phone, address, needs_transport, pickup_area,
-           attended, attended_at, rsvp_status, rsvp_confirmed_at,
+           attended, attended_at, checked_in_by, rsvp_status, rsvp_confirmed_at,
            followup_outcome, whatsapp_sent, notes, notes_updated_at, notes_updated_by, guest_category, created_at
-         ) VALUES (?, ?, 'direct_guest', ?, '', '', ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`
+         ) VALUES (?, ?, 'direct_guest', ?, '', '', ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`
       )
       .run(
         clientRequestId,
@@ -7226,6 +7241,7 @@ export class ArcadeDatabase {
         location,
         markAttended ? 1 : 0,
         markAttended ? nowIso : '',
+        markAttended ? actor.name : '',
         markAttended ? 'confirmed' : 'pending',
         markAttended ? nowIso : '',
         markAttended ? 'will_come' : 'pending',
@@ -7324,6 +7340,12 @@ export class ArcadeDatabase {
           : patch.attended
             ? sr.attended_at || nowIso
             : '';
+      const nextCheckedInBy =
+        patch.attended === undefined
+          ? sr.checked_in_by || ''
+          : patch.attended
+            ? sr.checked_in_by || actor.name
+            : '';
 
       this.db
         .prepare(
@@ -7340,7 +7362,8 @@ export class ArcadeDatabase {
                notes_updated_by = ?,
                guest_category = ?,
                attended = ?,
-               attended_at = ?
+               attended_at = ?,
+               checked_in_by = ?
            WHERE id = ?`
         )
         .run(
@@ -7357,6 +7380,7 @@ export class ArcadeDatabase {
           nextCategory,
           nextAttended,
           nextAttendedAt,
+          nextCheckedInBy,
           recordId
         );
       this.syncSoulRegistrationById(recordId);
@@ -7424,6 +7448,12 @@ export class ArcadeDatabase {
           : patch.attended
             ? lead.attended_at || nowIso
             : '';
+      const nextCheckedInBy =
+        patch.attended === undefined
+          ? lead.checked_in_by || ''
+          : patch.attended
+            ? lead.checked_in_by || actor.name
+            : '';
 
       this.db
         .prepare(
@@ -7439,7 +7469,8 @@ export class ArcadeDatabase {
                notes_updated_by = ?,
                guest_category = ?,
                attended = ?,
-               attended_at = ?
+               attended_at = ?,
+               checked_in_by = ?
            WHERE id = ?`
         )
         .run(
@@ -7455,6 +7486,7 @@ export class ArcadeDatabase {
           nextCategory,
           nextAttended,
           nextAttendedAt,
+          nextCheckedInBy,
           recordId
         );
       this.syncLeadById(recordId);
