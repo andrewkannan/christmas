@@ -48,32 +48,28 @@ export function buildTomorrowReminderText(rec: AdminUnifiedRecord): string {
     return [
       `Hi ${name}! *TOMORROW IS THE NIGHT!* 🎄🔥`,
       ``,
-      `We’ve saved *${seatWord}* just for you — and *we’re coming to pick you up* to celebrate Christmas together! 🚐❤️✨`,
+      `We’ve saved *${seatWord}* just for you — and *we’re coming to pick you up!* Come ready for an unforgettable Christmas Eve! 🚐❤️✨`,
       ``,
-      `📅 Thu, 24 Dec 2026`,
-      `⏰ *7:30 PM* (Doors open *7:15 PM*)`,
       `📍 Menara Zurich, Level 8, Auditorium 3, JB`,
       `🚐 *Pickup:* ${pickupParts.join(' · ')}`,
-      `_(Be ready 5 mins earlier — we’ll bring you right there!)_`,
+      `_(Be ready 5 mins earlier — do call us if you need help, we will be right there for you!)_`,
       ``,
-      `See you tomorrow night! 🙌✨`,
+      `Excited to welcome you tomorrow night! 🙌✨`,
     ].join('\n');
   }
 
   return [
     `Hi ${name}! *TOMORROW IS THE NIGHT!* 🎄🔥`,
     ``,
-    `We’ve saved *${seatWord}* just for you at *Jesus, the King of Glory* — come ready for joy, music, drama & an unforgettable Christmas Eve! ❤️✨`,
+    `We’ve saved *${seatWord}* just for you. Come ready for an unforgettable Christmas Eve! ❤️✨`,
     ``,
-    `📅 Thu, 24 Dec 2026`,
-    `⏰ *7:30 PM* (Doors open *7:15 PM*)`,
     `📍 Menara Zurich, Level 8, Auditorium 3, JB`,
-    `🅿️ *Parking:* Drive up & park at *Level 4+* → take the lift to *Level 8*.`,
-    ``,
+    `🅿️ *Parking:* Drive up & park at *Level 4+* → take the parking lift to *Level G*, go to the main lobby & take lift to *Level 8*.`,
+    `Do call us if you need help, we will be right there for you!`,
     `🗺️ Google Maps: ${JB_MAPS_URL}`,
     `🚗 Waze: ${JB_WAZE_URL}`,
     ``,
-    `See you tomorrow night! 🙌✨`,
+    `Excited to welcome you tomorrow night! 🙌✨`,
   ].join('\n');
 }
 
