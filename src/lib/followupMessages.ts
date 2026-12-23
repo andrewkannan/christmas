@@ -36,25 +36,10 @@ export function buildTomorrowReminderText(rec: AdminUnifiedRecord): string {
   }
 
   if (rec.needsTransport) {
-    const area = (rec.pickupArea || rec.address || '').trim();
-    const time = (rec.transportPickupTime || '').trim();
-    const driver = (rec.transportDriver || '').trim();
-    const pickupParts = [
-      area || 'Location TBC',
-      time ? `⏰ ${time}` : '',
-      driver ? `🚗 ${driver}` : '',
-    ].filter(Boolean);
-
     return [
       `Hi ${name}! *TOMORROW IS THE NIGHT!* 🎄🔥`,
       ``,
-      `We’ve saved *${seatWord}* just for you — and *we’re coming to pick you up!* Come ready for an unforgettable Christmas Eve! 🚐❤️✨`,
-      ``,
-      `📍 Menara Zurich, Level 8, Auditorium 3, JB`,
-      ``,
-      `🚐 *Pickup:* ${pickupParts.join(' · ')}`,
-      ``,
-      `*Be ready 5 mins earlier — do call us if you need help, we will be right there for you!*`,
+      `We’ve saved *${seatWord}* just for you and *we’re coming to pick you up!* Come ready for an unforgettable Christmas Eve! 🚐❤️✨`,
       ``,
       `Excited to welcome you tomorrow night! 🙌✨`,
     ].join('\n');
