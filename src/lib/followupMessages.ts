@@ -68,7 +68,7 @@ export function buildTomorrowReminderText(rec: AdminUnifiedRecord): string {
     `📅 Thu, 24 Dec 2026`,
     `⏰ *7:30 PM* (Doors open *7:15 PM*)`,
     `📍 Menara Zurich, Level 8, Auditorium 3, JB`,
-    `🅿️ *Parking:* Park at *Menara Zurich* basement / nearby street lots & take the lift to *Level 8*.`,
+    `🅿️ *Parking:* Drive up & park at *Level 4+* → take the lift to *Level 8*.`,
     ``,
     `🗺️ Google Maps: ${JB_MAPS_URL}`,
     `🚗 Waze: ${JB_WAZE_URL}`,
