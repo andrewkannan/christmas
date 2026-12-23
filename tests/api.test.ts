@@ -3928,6 +3928,53 @@ describe('Christmas Pocket Arcade API & Security', () => {
       .send({ transportPickupTime: '7:00 PM' })
       .expect(403);
 
+    // Jesse & AK CAN update pickup time, assign driver (Jesse/AK/Roshan/custom), and save remarks on JB transport riders!
+    const jesseTrAgent = request.agent(app);
+    await jesseTrAgent
+      .post('/api/team/login')
+      .set('X-Forwarded-For', '203.0.113.224')
+      .send({ pin: 'JS2612' })
+      .expect(200);
+    await jesseTrAgent
+      .patch(`/api/team/followup-record/register/${rider1.recordId}`)
+      .send({
+        transportPickupTime: '6:30 PM',
+        transportDriver: 'AK',
+        notes: 'Wait near main guardhouse',
+      })
+      .expect(200);
+
+    const akTrAgent = request.agent(app);
+    await akTrAgent
+      .post('/api/team/login')
+      .set('X-Forwarded-For', '203.0.113.225')
+      .send({ pin: 'AK2612' })
+      .expect(200);
+    await akTrAgent
+      .patch(`/api/team/followup-record/register/${rider2.recordId}`)
+      .send({
+        transportPickupTime: '6:45 PM',
+        transportDriver: 'Jesse',
+        notes: 'Wheelchair access needed',
+      })
+      .expect(200);
+
+    const ov3 = await adminAgent.get('/api/team/admin-overview').expect(200);
+    expect(
+      ov3.body.records.find((r: { soulName: string }) => r.soulName === 'Transport Rider One')
+    ).toMatchObject({
+      transportPickupTime: '6:30 PM',
+      transportDriver: 'AK',
+      notes: 'Wait near main guardhouse',
+    });
+    expect(
+      ov3.body.records.find((r: { soulName: string }) => r.soulName === 'Transport Rider Two')
+    ).toMatchObject({
+      transportPickupTime: '6:45 PM',
+      transportDriver: 'Jesse',
+      notes: 'Wheelchair access needed',
+    });
+
     // Singapore records NEVER leak to Roshan, Paulina, Jesse, or regular 'member' users
     await request(app)
       .post('/api/public/guest-signup')
