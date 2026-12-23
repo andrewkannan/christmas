@@ -44,6 +44,7 @@ import { formatPhoneWithPrefix, normalizeDialDigits } from '../lib/phoneFormat.t
 import {
   buildThankYouAttendedWaUrl,
   buildTomorrowReminderWaUrl,
+  shareTomorrowReminderWithImage,
 } from '../lib/followupMessages.ts';
 import {
   buildBilingualFollowUpMessage,
@@ -2230,18 +2231,17 @@ export function AdminConsolePage({
 
                           {(rec.rsvpStatus === 'confirmed' || rec.followupOutcome === 'will_come') &&
                             buildTomorrowReminderWaUrl(rec) && (
-                              <a
-                                href={buildTomorrowReminderWaUrl(rec)}
-                                target="_blank"
-                                rel="noopener noreferrer"
+                              <button
+                                type="button"
                                 className="btn btn--sm fu-mini-btn--remind"
-                                title="Send 'Excited to see you tomorrow!' WhatsApp reminder"
-                                onClick={() =>
-                                  void handleTrackWhatsappClick(rec, 'wa_text_click', 'reminder_tmr')
-                                }
+                                title="Share exciting 'TOMORROW!' image + reminder text on WhatsApp"
+                                onClick={() => {
+                                  void handleTrackWhatsappClick(rec, 'wa_text_click', 'reminder_tmr');
+                                  void shareTomorrowReminderWithImage(rec);
+                                }}
                               >
                                 <span>🔔 Remind Tmr</span>
-                              </a>
+                              </button>
                             )}
 
                           {rec.attended && buildThankYouAttendedWaUrl(rec) && (

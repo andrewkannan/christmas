@@ -16,6 +16,7 @@ import { formatPhoneWithPrefix, normalizeDialDigits } from '../lib/phoneFormat.t
 import {
   buildThankYouAttendedWaUrl,
   buildTomorrowReminderWaUrl,
+  shareTomorrowReminderWithImage,
 } from '../lib/followupMessages.ts';
 
 interface FollowupWorkerListProps {
@@ -403,16 +404,17 @@ export function FollowupWorkerList({
                         <span>WA Text</span>
                       </a>
                       {isWillCome && buildTomorrowReminderWaUrl(rec) && (
-                        <a
-                          href={buildTomorrowReminderWaUrl(rec)}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                        <button
+                          type="button"
                           className="fu-mini-btn fu-mini-btn--remind"
-                          title="Send 'Excited to see you tomorrow!' WhatsApp reminder"
-                          onClick={() => void onTrackWaTextClick(rec)}
+                          title="Share exciting 'TOMORROW!' image + reminder text on WhatsApp"
+                          onClick={() => {
+                            void onTrackWaTextClick(rec);
+                            void shareTomorrowReminderWithImage(rec);
+                          }}
                         >
                           <span>🔔 Remind Tmr</span>
-                        </a>
+                        </button>
                       )}
                       {rec.attended && buildThankYouAttendedWaUrl(rec) && (
                         <a
