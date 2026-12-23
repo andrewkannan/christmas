@@ -106,16 +106,18 @@ export async function shareTomorrowReminderWithImage(rec: AdminUnifiedRecord): P
 }
 
 /**
- * 1-tap "Thank you for joining us!" post-event message for guests who attended on Christmas Eve.
+ * 1-tap "Send Wishes" Christmas greetings + thank-you message for guests who attended.
  */
-export function buildThankYouAttendedWaUrl(rec: AdminUnifiedRecord): string {
+export function buildChristmasWishesWaUrl(rec: AdminUnifiedRecord): string {
   const digits = normalizeDialDigits(rec.soulPhone, rec.soulNormalizedPhone, rec.campus);
   const name = (rec.soulName || 'friend').trim();
 
   const msg =
     rec.campus === 'sg'
-      ? `Hi ${name}! 💛🎄\n\nThank you so much for joining us at our *Christmas Celebration Service*! It was truly a joy having you with us.\n\nWe pray this Christmas brings peace, joy, and blessings to you and your loved ones. We’d love to welcome you back anytime! ❤️`
-      : `Hi ${name}! 💛🎄\n\nThank you so much for joining us at *Jesus, the King of Glory — Christmas Celebration*! It was truly a joy having you with us.\n\nWe pray this Christmas brings peace, joy, and blessings to you and your loved ones. We’d love to welcome you back anytime! ❤️`;
+      ? `Hi ${name}! 🎄✨\n\nMerry Christmas and thank you so much for celebrating with us! It was truly a joy having you with us. 💛\n\nWe pray this Christmas season fills your home with peace, joy, and abundant blessings. We’d love to welcome you back anytime! ❤️`
+      : `Hi ${name}! 🎄✨\n\nMerry Christmas and thank you so much for celebrating with us at *Menara Zurich*! It was truly a joy having you with us. 💛\n\nWe pray this Christmas season fills your home with peace, joy, and abundant blessings. We’d love to welcome you back anytime! ❤️`;
 
   return buildWaLink(digits, msg);
 }
+
+export const buildThankYouAttendedWaUrl = buildChristmasWishesWaUrl;

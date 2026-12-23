@@ -3753,6 +3753,58 @@ describe('Christmas Pocket Arcade API & Security', () => {
           a.guestName === 'Guest Alpha'
       )
     ).toBe(true);
+
+    // 8. Roshan sends Send Reminder and (once attended) Christmas Wishes, and Admin Monitor tracks both progress bars
+    await adminAgent
+      .patch(`/api/team/soul-registrations/${alphaInit.recordId}`)
+      .send({ attended: true })
+      .expect(200);
+    await roshanAgent
+      .post('/api/team/followup-action')
+      .send({
+        source: 'register',
+        recordId: alphaInit.recordId,
+        actionType: 'send_reminder_click',
+        detail: 'send_reminder_transport',
+      })
+      .expect(200);
+    await roshanAgent
+      .post('/api/team/followup-action')
+      .send({
+        source: 'register',
+        recordId: alphaInit.recordId,
+        actionType: 'send_wishes_click',
+        detail: 'christmas_wishes',
+      })
+      .expect(200);
+
+    const campaignOverview = await adminAgent.get('/api/team/admin-overview').expect(200);
+    const campaignRoshanStat = campaignOverview.body.followupMonitor.workers.find(
+      (w: { name: string }) => w.name === 'Roshan'
+    );
+    expect(campaignRoshanStat).toMatchObject({
+      name: 'Roshan',
+      reminderSentCount: 1,
+      wishesTargetCount: 1,
+      wishesSentCount: 1,
+    });
+    const campaignAlpha = campaignOverview.body.records.find(
+      (r: { soulName: string }) => r.soulName === 'Guest Alpha'
+    );
+    expect(campaignAlpha).toMatchObject({
+      reminderSent: true,
+      reminderSentBy: 'Roshan',
+      wishesSent: true,
+      wishesSentBy: 'Roshan',
+    });
+    const roshanCampaignOverview = await roshanAgent.get('/api/team/admin-overview').expect(200);
+    const roshanAlpha = roshanCampaignOverview.body.records.find(
+      (r: { soulName: string }) => r.soulName === 'Guest Alpha'
+    );
+    expect(roshanAlpha).toMatchObject({
+      reminderSent: true,
+      wishesSent: true,
+    });
   });
 
   it('auto-assigns all JB transport guests to Roshan and lets him arrange pickup point, timing, driver, and transport status', async () => {

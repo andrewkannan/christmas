@@ -42,7 +42,7 @@ import { AdminTransportBoard } from './AdminTransportBoard.tsx';
 import { FollowupWorkerList } from './FollowupWorkerList.tsx';
 import { formatPhoneWithPrefix, normalizeDialDigits } from '../lib/phoneFormat.ts';
 import {
-  buildThankYouAttendedWaUrl,
+  buildChristmasWishesWaUrl,
   buildTomorrowReminderWaUrl,
   shareTomorrowReminderWithImage,
 } from '../lib/followupMessages.ts';
@@ -332,6 +332,10 @@ function formatFollowupActionLabel(type: FollowupActionType, detail: string): st
       return `🎟️ Clicked Card + WA${detail ? ` (${detail})` : ''}`;
     case 'wa_text_click':
       return `💬 Clicked WA Text${detail ? ` (${detail})` : ''}`;
+    case 'send_reminder_click':
+      return '🔔 Sent Reminder';
+    case 'send_wishes_click':
+      return '🎄 Sent Christmas Wishes';
     case 'outcome_changed': {
       const map: Record<string, string> = {
         will_come: '✅ Marked Will Be Coming',
@@ -613,7 +617,7 @@ export function AdminConsolePage({
 
   const handleTrackWhatsappClick = async (
     rec: AdminUnifiedRecord,
-    actionType: 'card_wa_click' | 'wa_text_click',
+    actionType: 'card_wa_click' | 'wa_text_click' | 'send_reminder_click' | 'send_wishes_click',
     detail?: string
   ) => {
     try {
@@ -2233,29 +2237,51 @@ export function AdminConsolePage({
                             buildTomorrowReminderWaUrl(rec) && (
                               <button
                                 type="button"
-                                className="btn btn--sm fu-mini-btn--remind"
-                                title="Share exciting 'TOMORROW!' image + reminder text on WhatsApp"
+                                className={`btn btn--sm fu-mini-btn--remind ${
+                                  rec.reminderSent ? 'is-sent' : 'is-flashing'
+                                }`}
+                                title={
+                                  rec.reminderSent
+                                    ? 'Reminder sent — click to resend'
+                                    : 'Share SEE YOU TOMORROW! poster + reminder on WhatsApp'
+                                }
                                 onClick={() => {
-                                  void handleTrackWhatsappClick(rec, 'wa_text_click', 'reminder_tmr');
+                                  void handleTrackWhatsappClick(
+                                    rec,
+                                    'send_reminder_click',
+                                    'reminder_tmr'
+                                  );
                                   void shareTomorrowReminderWithImage(rec);
                                 }}
                               >
-                                <span>🔔 Remind Tmr</span>
+                                <span>
+                                  {rec.reminderSent ? '✅ Reminder Sent' : '🔔 Send Reminder'}
+                                </span>
                               </button>
                             )}
 
-                          {rec.attended && buildThankYouAttendedWaUrl(rec) && (
+                          {rec.attended && buildChristmasWishesWaUrl(rec) && (
                             <a
-                              href={buildThankYouAttendedWaUrl(rec)}
+                              href={buildChristmasWishesWaUrl(rec)}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="btn btn--sm fu-mini-btn--thanks"
-                              title="Send 'Thank you for joining us!' WhatsApp message"
+                              className={`btn btn--sm fu-mini-btn--wishes ${
+                                rec.wishesSent ? 'is-sent' : 'is-flashing'
+                              }`}
+                              title={
+                                rec.wishesSent
+                                  ? 'Christmas Wishes sent — click to resend'
+                                  : 'Send Christmas Wishes & thank-you message on WhatsApp'
+                              }
                               onClick={() =>
-                                void handleTrackWhatsappClick(rec, 'wa_text_click', 'thank_you')
+                                void handleTrackWhatsappClick(
+                                  rec,
+                                  'send_wishes_click',
+                                  'christmas_wishes'
+                                )
                               }
                             >
-                              <span>💛 Thank You</span>
+                              <span>{rec.wishesSent ? '✅ Wishes Sent' : '🎄 Send Wishes'}</span>
                             </a>
                           )}
                         </>
@@ -2675,6 +2701,9 @@ export function AdminConsolePage({
               (r) => r.followupOutcome === 'will_come' || r.rsvpStatus === 'confirmed'
             );
             const myComingSeats = myComingList.reduce((s, r) => s + r.memberCount, 0);
+            const myRemindersSent = myComingList.filter((r) => Boolean(r.reminderSent)).length;
+            const myAttendedList = myRecords.filter((r) => Boolean(r.attended));
+            const myWishesSent = myAttendedList.filter((r) => Boolean(r.wishesSent)).length;
             const myTransportList = myRecords.filter((r) => r.needsTransport);
             const myTransportArranged = myTransportList.filter(
               (r) => r.transportStatus && r.transportStatus !== 'pending'
@@ -2682,6 +2711,14 @@ export function AdminConsolePage({
 
             const contactedPct = myTotal > 0 ? Math.round((myContacted / myTotal) * 100) : 0;
             const comingPct = myTotal > 0 ? Math.round((myComingList.length / myTotal) * 100) : 0;
+            const remindersPct =
+              myComingList.length > 0
+                ? Math.round((myRemindersSent / myComingList.length) * 100)
+                : 0;
+            const wishesPct =
+              myAttendedList.length > 0
+                ? Math.round((myWishesSent / myAttendedList.length) * 100)
+                : 0;
             const transportPct =
               myTransportList.length > 0
                 ? Math.round((myTransportArranged / myTransportList.length) * 100)
@@ -2698,6 +2735,12 @@ export function AdminConsolePage({
                   </span>
                   <span className="is-green">
                     ✅ <b>{myComingList.length}</b> Coming ({myComingSeats} seats)
+                  </span>
+                  <span className="is-amber">
+                    🔔 <b>{myRemindersSent}/{myComingList.length}</b> Reminders
+                  </span>
+                  <span className="is-rose">
+                    🎄 <b>{myWishesSent}/{myAttendedList.length}</b> Wishes
                   </span>
                   {myTransportList.length > 0 && (
                     <span className="is-amber">
@@ -2733,6 +2776,36 @@ export function AdminConsolePage({
                       <div
                         className="adm-fu-hero-bar-fill adm-fu-hero-bar-fill--green"
                         style={{ width: `${comingPct}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="adm-fu-hero-bar-item">
+                    <div className="adm-fu-hero-bar-head">
+                      <span>🔔 Send Reminder</span>
+                      <strong>
+                        {myRemindersSent}/{myComingList.length} ({remindersPct}%)
+                      </strong>
+                    </div>
+                    <div className="adm-fu-hero-bar-track">
+                      <div
+                        className="adm-fu-hero-bar-fill adm-fu-hero-bar-fill--gold"
+                        style={{ width: `${remindersPct}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="adm-fu-hero-bar-item">
+                    <div className="adm-fu-hero-bar-head">
+                      <span>🎄 Christmas Wishes</span>
+                      <strong>
+                        {myWishesSent}/{myAttendedList.length} ({wishesPct}%)
+                      </strong>
+                    </div>
+                    <div className="adm-fu-hero-bar-track">
+                      <div
+                        className="adm-fu-hero-bar-fill adm-fu-hero-bar-fill--rose"
+                        style={{ width: `${wishesPct}%` }}
                       />
                     </div>
                   </div>
@@ -3350,6 +3423,12 @@ export function AdminConsolePage({
           onTrackWaTextClick={(rec) =>
             handleTrackWhatsappClick(rec, 'wa_text_click', followUpStage)
           }
+          onTrackReminderClick={(rec) =>
+            handleTrackWhatsappClick(rec, 'send_reminder_click', 'reminder_tmr')
+          }
+          onTrackWishesClick={(rec) =>
+            handleTrackWhatsappClick(rec, 'send_wishes_click', 'christmas_wishes')
+          }
           onUpdateOutcome={handleUpdateOutcome}
           onUpdateSeats={handleUpdateSeats}
           onSaveNote={handleSaveNoteText}
@@ -3458,10 +3537,26 @@ export function AdminConsolePage({
                 (s, w) => s + w.willComeSeats,
                 0
               );
+              const totalRemSent = data.followupMonitor.workers.reduce(
+                (s, w) => s + (w.reminderSentCount ?? 0),
+                0
+              );
+              const totalWishesTarget = data.followupMonitor.workers.reduce(
+                (s, w) => s + (w.wishesTargetCount ?? 0),
+                0
+              );
+              const totalWishesSent = data.followupMonitor.workers.reduce(
+                (s, w) => s + (w.wishesSentCount ?? 0),
+                0
+              );
               const overallContactPct =
                 totalAssigned > 0 ? Math.round((totalContacted / totalAssigned) * 100) : 0;
               const overallComingPct =
                 totalAssigned > 0 ? Math.round((totalComing / totalAssigned) * 100) : 0;
+              const overallRemPct =
+                totalComing > 0 ? Math.round((totalRemSent / totalComing) * 100) : 0;
+              const overallWishesPct =
+                totalWishesTarget > 0 ? Math.round((totalWishesSent / totalWishesTarget) * 100) : 0;
               return (
                 <div className="adm-fu-overall-progress">
                   <div className="adm-fu-overall-item">
@@ -3489,6 +3584,34 @@ export function AdminConsolePage({
                       <div
                         className="adm-fu-bar-fill adm-fu-bar-fill--gold"
                         style={{ width: `${overallComingPct}%` }}
+                      />
+                    </div>
+                  </div>
+                  <div className="adm-fu-overall-item">
+                    <div className="adm-fu-progress-row">
+                      <span>
+                        🔔 Team Reminders Sent: <b>{totalRemSent}/{totalComing}</b>
+                      </span>
+                      <strong>{overallRemPct}%</strong>
+                    </div>
+                    <div className="adm-fu-bar-track">
+                      <div
+                        className="adm-fu-bar-fill adm-fu-bar-fill--gold"
+                        style={{ width: `${overallRemPct}%` }}
+                      />
+                    </div>
+                  </div>
+                  <div className="adm-fu-overall-item">
+                    <div className="adm-fu-progress-row">
+                      <span>
+                        🎄 Team Christmas Wishes: <b>{totalWishesSent}/{totalWishesTarget}</b>
+                      </span>
+                      <strong>{overallWishesPct}%</strong>
+                    </div>
+                    <div className="adm-fu-bar-track">
+                      <div
+                        className="adm-fu-bar-fill adm-fu-bar-fill--rose"
+                        style={{ width: `${overallWishesPct}%` }}
                       />
                     </div>
                   </div>
@@ -3574,6 +3697,12 @@ export function AdminConsolePage({
                       <span>🎟️ Card+WA: <b>{worker.cardWaClickedRecords}</b></span>
                       <span>💬 WA: <b>{worker.waTextClickedRecords}</b></span>
                       <span className="is-green">✅ Coming: <b>{worker.willComeCount}</b></span>
+                      <span className="is-amber">
+                        🔔 Rem: <b>{worker.reminderSentCount ?? 0}/{worker.willComeCount}</b>
+                      </span>
+                      <span className="is-rose">
+                        🎄 Wishes: <b>{worker.wishesSentCount ?? 0}/{worker.wishesTargetCount ?? 0}</b>
+                      </span>
                       <span>📝 Notes: <b>{worker.notesCount}</b></span>
                       {(() => {
                         let noWa = 0;

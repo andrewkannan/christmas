@@ -3446,7 +3446,7 @@ export class ArcadeDatabase {
   recordFollowupAction(
     source: 'register' | 'arcade',
     recordId: number,
-    actionType: 'card_wa_click' | 'wa_text_click',
+    actionType: 'card_wa_click' | 'wa_text_click' | 'send_reminder_click' | 'send_wishes_click',
     detail: string,
     actor: TeamSessionUser
   ): { ok: true } | { ok: false; status: number; error: string } {
@@ -3483,7 +3483,7 @@ export class ArcadeDatabase {
              WHERE id = ?`
           )
           .run(nowIso, actor.name, nextOutcome, sr.id);
-      } else {
+      } else if (actionType === 'wa_text_click') {
         this.db
           .prepare(
             `UPDATE soul_registrations
@@ -3495,6 +3495,10 @@ export class ArcadeDatabase {
              WHERE id = ?`
           )
           .run(nowIso, actor.name, nextOutcome, sr.id);
+      } else {
+        this.db
+          .prepare('UPDATE soul_registrations SET whatsapp_sent = 1 WHERE id = ?')
+          .run(sr.id);
       }
       this.syncSoulRegistrationById(sr.id);
       this.insertFollowupActionLog({
@@ -3503,7 +3507,15 @@ export class ArcadeDatabase {
         recordId: sr.id,
         guestName: sr.soul_name,
         actionType,
-        detail: detail || (actionType === 'card_wa_click' ? 'Card + WA clicked' : 'WA Text clicked'),
+        detail:
+          detail ||
+          (actionType === 'card_wa_click'
+            ? 'Card + WA clicked'
+            : actionType === 'send_reminder_click'
+              ? 'Send Reminder clicked'
+              : actionType === 'send_wishes_click'
+                ? 'Christmas Wishes clicked'
+                : 'WA Text clicked'),
       });
       return { ok: true };
     }
@@ -3538,7 +3550,7 @@ export class ArcadeDatabase {
            WHERE id = ?`
         )
         .run(nowIso, actor.name, nextOutcome, lead.id);
-    } else {
+    } else if (actionType === 'wa_text_click') {
       this.db
         .prepare(
           `UPDATE leads
@@ -3551,6 +3563,10 @@ export class ArcadeDatabase {
            WHERE id = ?`
         )
         .run(nowIso, actor.name, nextOutcome, lead.id);
+    } else {
+      this.db
+        .prepare('UPDATE leads SET whatsapp_sent = 1 WHERE id = ?')
+        .run(lead.id);
     }
     this.syncLeadById(lead.id);
     this.insertFollowupActionLog({
@@ -3559,7 +3575,15 @@ export class ArcadeDatabase {
       recordId: lead.id,
       guestName: lead.name,
       actionType,
-      detail: detail || (actionType === 'card_wa_click' ? 'Card + WA clicked' : 'WA Text clicked'),
+      detail:
+        detail ||
+        (actionType === 'card_wa_click'
+          ? 'Card + WA clicked'
+          : actionType === 'send_reminder_click'
+            ? 'Send Reminder clicked'
+            : actionType === 'send_wishes_click'
+              ? 'Christmas Wishes clicked'
+              : 'WA Text clicked'),
     });
     return { ok: true };
   }
@@ -6220,6 +6244,34 @@ export class ArcadeDatabase {
       .prepare('SELECT * FROM leads ORDER BY id DESC')
       .all() as unknown as RawLeadRow[];
 
+    const reminderSentMap = new Map<string, { at: string; by: string }>();
+    const wishesSentMap = new Map<string, { at: string; by: string }>();
+    const campaignMsgRows = this.db
+      .prepare(
+        `SELECT record_source, record_id, action_type, detail, actor_name, created_at
+         FROM followup_action_logs
+         WHERE action_type IN ('send_reminder_click', 'send_wishes_click')
+            OR detail IN ('reminder_tmr', 'thank_you')
+         ORDER BY id ASC`
+      )
+      .all() as Array<{
+      record_source: string;
+      record_id: number;
+      action_type: string;
+      detail: string;
+      actor_name: string;
+      created_at: string;
+    }>;
+    for (const row of campaignMsgRows) {
+      const uidKey = `${row.record_source}-${row.record_id}`;
+      if (row.action_type === 'send_reminder_click' || row.detail === 'reminder_tmr') {
+        reminderSentMap.set(uidKey, { at: row.created_at || '', by: row.actor_name || '' });
+      }
+      if (row.action_type === 'send_wishes_click' || row.detail === 'thank_you') {
+        wishesSentMap.set(uidKey, { at: row.created_at || '', by: row.actor_name || '' });
+      }
+    }
+
     const unified: AdminUnifiedRecord[] = [];
     const soulByPhone = new Map<string, AdminUnifiedRecord>();
     const phonePriority = (type: AdminUnifiedRecord['personType']): number => {
@@ -6295,6 +6347,12 @@ export class ArcadeDatabase {
         guestCategory: this.normalizeGuestCategory(sr.guest_category),
         checkedInBy: sr.checked_in_by || '',
         notesUpdatedBy: sr.notes_updated_by || '',
+        reminderSent: reminderSentMap.has(`register-${rec.id}`),
+        reminderSentAt: reminderSentMap.get(`register-${rec.id}`)?.at || '',
+        reminderSentBy: reminderSentMap.get(`register-${rec.id}`)?.by || '',
+        wishesSent: wishesSentMap.has(`register-${rec.id}`),
+        wishesSentAt: wishesSentMap.get(`register-${rec.id}`)?.at || '',
+        wishesSentBy: wishesSentMap.get(`register-${rec.id}`)?.by || '',
       };
       unified.push(item);
       registerPhoneIndex(rec.soulNormalizedPhone, item);
@@ -6348,6 +6406,18 @@ export class ArcadeDatabase {
         if ((l.wa_text_last_at || '') > (matchedSoul.waTextLastAt || '')) {
           matchedSoul.waTextLastAt = l.wa_text_last_at || '';
           matchedSoul.waTextLastBy = l.wa_text_last_by || '';
+        }
+        const mergedRem = reminderSentMap.get(`arcade-${l.id}`);
+        if (mergedRem && (!matchedSoul.reminderSent || mergedRem.at > (matchedSoul.reminderSentAt || ''))) {
+          matchedSoul.reminderSent = true;
+          matchedSoul.reminderSentAt = mergedRem.at;
+          matchedSoul.reminderSentBy = mergedRem.by;
+        }
+        const mergedWish = wishesSentMap.get(`arcade-${l.id}`);
+        if (mergedWish && (!matchedSoul.wishesSent || mergedWish.at > (matchedSoul.wishesSentAt || ''))) {
+          matchedSoul.wishesSent = true;
+          matchedSoul.wishesSentAt = mergedWish.at;
+          matchedSoul.wishesSentBy = mergedWish.by;
         }
         if (!matchedSoul.needsTransport && Boolean(l.needs_transport)) {
           matchedSoul.needsTransport = true;
@@ -6437,6 +6507,12 @@ export class ArcadeDatabase {
         guestCategory: this.normalizeGuestCategory(l.guest_category),
         checkedInBy: l.checked_in_by || '',
         notesUpdatedBy: l.notes_updated_by || '',
+        reminderSent: reminderSentMap.has(`arcade-${l.id}`),
+        reminderSentAt: reminderSentMap.get(`arcade-${l.id}`)?.at || '',
+        reminderSentBy: reminderSentMap.get(`arcade-${l.id}`)?.by || '',
+        wishesSent: wishesSentMap.has(`arcade-${l.id}`),
+        wishesSentAt: wishesSentMap.get(`arcade-${l.id}`)?.at || '',
+        wishesSentBy: wishesSentMap.get(`arcade-${l.id}`)?.by || '',
       });
     }
 
@@ -6669,6 +6745,9 @@ export class ArcadeDatabase {
           willComeSeats: 0,
           declinedCount: 0,
           transportCount: 0,
+          reminderSentCount: 0,
+          wishesTargetCount: 0,
+          wishesSentCount: 0,
         });
       }
 
@@ -6708,8 +6787,13 @@ export class ArcadeDatabase {
           if (r.followupOutcome === 'will_come' || r.rsvpStatus === 'confirmed') {
             stat.willComeCount += 1;
             stat.willComeSeats += r.memberCount;
+            if (r.reminderSent) stat.reminderSentCount += 1;
           } else if (r.followupOutcome === 'declined' || r.rsvpStatus === 'declined') {
             stat.declinedCount += 1;
+          }
+          if (r.attended) {
+            stat.wishesTargetCount += 1;
+            if (r.wishesSent) stat.wishesSentCount += 1;
           }
           if (r.needsTransport) {
             stat.transportCount += 1;
@@ -8320,6 +8404,34 @@ export class ArcadeDatabase {
     const leadRows = this.db
       .prepare('SELECT * FROM leads ORDER BY id DESC')
       .all() as unknown as RawLeadRow[];
+
+    const reminderSentMap = new Map<string, { at: string; by: string }>();
+    const wishesSentMap = new Map<string, { at: string; by: string }>();
+    const campaignMsgRows = this.db
+      .prepare(
+        `SELECT record_source, record_id, action_type, detail, actor_name, created_at
+         FROM followup_action_logs
+         WHERE action_type IN ('send_reminder_click', 'send_wishes_click')
+            OR detail IN ('reminder_tmr', 'thank_you')
+         ORDER BY id ASC`
+      )
+      .all() as Array<{
+      record_source: string;
+      record_id: number;
+      action_type: string;
+      detail: string;
+      actor_name: string;
+      created_at: string;
+    }>;
+    for (const row of campaignMsgRows) {
+      const uidKey = `${row.record_source}-${row.record_id}`;
+      if (row.action_type === 'send_reminder_click' || row.detail === 'reminder_tmr') {
+        reminderSentMap.set(uidKey, { at: row.created_at || '', by: row.actor_name || '' });
+      }
+      if (row.action_type === 'send_wishes_click' || row.detail === 'thank_you') {
+        wishesSentMap.set(uidKey, { at: row.created_at || '', by: row.actor_name || '' });
+      }
+    }
 
     const existingSoulPhones = new Set<string>();
     for (const sr of soulRows) {

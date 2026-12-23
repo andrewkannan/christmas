@@ -1462,7 +1462,7 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
   const FollowupActionSchema = z.object({
     source: z.enum(['register', 'arcade']),
     recordId: z.number().int().positive(),
-    actionType: z.enum(['card_wa_click', 'wa_text_click']),
+    actionType: z.enum(['card_wa_click', 'wa_text_click', 'send_reminder_click', 'send_wishes_click']),
     detail: z.string().trim().max(220).optional().default(''),
   });
 

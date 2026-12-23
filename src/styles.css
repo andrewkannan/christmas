@@ -21826,9 +21826,9 @@ body:has(.evang-page) {
 }
 
 .fu-secondary-actions {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 0.4rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.42rem;
   align-items: center;
 }
 
@@ -21836,6 +21836,7 @@ body:has(.evang-page) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: 0 0 auto;
   gap: 0.28rem;
   min-block-size: 36px;
   padding: 0.35rem 0.65rem;
@@ -21863,6 +21864,8 @@ body:has(.evang-page) {
 }
 
 .fu-outcome-select {
+  flex: 1 1 135px;
+  min-inline-size: 0;
   min-block-size: 36px;
   padding: 0.3rem 0.5rem;
   border-radius: 0.65rem;
@@ -21871,7 +21874,6 @@ body:has(.evang-page) {
   color: #1e293b;
   font-size: 0.76rem;
   font-weight: 700;
-  inline-size: 100%;
 }
 
 .fu-transport-box {
@@ -23702,4 +23704,92 @@ body:has(.evang-page) {
   border-color: #d97706;
   background: #fef3c7;
   color: #78350f;
+}
+
+/* Follow-Up Flashing Send Reminder & Christmas Wishes Buttons + Progress Bars */
+@keyframes fu-flash-amber {
+  0%, 100% {
+    background: #fef3c7;
+    border-color: #d97706;
+    box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.55);
+  }
+  50% {
+    background: #fde68a;
+    border-color: #b45309;
+    box-shadow: 0 0 0 6px rgba(217, 119, 6, 0);
+  }
+}
+
+@keyframes fu-flash-crimson {
+  0%, 100% {
+    background: #ffe4e6;
+    border-color: #e11d48;
+    box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.5);
+  }
+  50% {
+    background: #fecdd3;
+    border-color: #be123c;
+    box-shadow: 0 0 0 6px rgba(225, 29, 72, 0);
+  }
+}
+
+.fu-mini-btn--remind.is-flashing {
+  color: #78350f !important;
+  animation: fu-flash-amber 1.35s ease-in-out infinite;
+}
+
+.fu-mini-btn--remind.is-sent,
+.fu-mini-btn--wishes.is-sent {
+  background: #dcfce7 !important;
+  color: #166534 !important;
+  border: 1px solid #86efac !important;
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.fu-mini-btn--wishes {
+  background: #ffe4e6 !important;
+  color: #9f1239 !important;
+  border: 1px solid #fda4af !important;
+  text-decoration: none;
+  font-weight: 800;
+}
+
+.fu-mini-btn--wishes.is-flashing {
+  animation: fu-flash-crimson 1.35s ease-in-out infinite;
+}
+
+.fu-pill--red.is-active {
+  background: #9f1239;
+  border-color: #9f1239;
+  color: #fff;
+}
+
+.adm-fu-hero-bar-fill--rose {
+  background: linear-gradient(90deg, #be123c, #e11d48);
+}
+
+.adm-fu-bar-fill--rose {
+  background: linear-gradient(90deg, #be123c, #e11d48);
+}
+
+.adm-fu-hero-summary-pills span.is-rose {
+  background: rgba(225, 29, 72, 0.28);
+  border-color: rgba(253, 164, 175, 0.65);
+  color: #ffe4e6;
+}
+
+.adm-fu-worker-stats span.is-rose {
+  color: #9f1239;
+}
+
+.adm-fu-worker-stats span.is-amber {
+  color: #92400e;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fu-mini-btn--remind.is-flashing,
+  .fu-mini-btn--wishes.is-flashing {
+    animation: none;
+  }
 }

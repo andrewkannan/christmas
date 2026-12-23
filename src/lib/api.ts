@@ -721,7 +721,7 @@ export async function autoSplitUnassignedFollowup(
 export async function recordFollowupAction(input: {
   source: 'register' | 'arcade';
   recordId: number;
-  actionType: 'card_wa_click' | 'wa_text_click';
+  actionType: 'card_wa_click' | 'wa_text_click' | 'send_reminder_click' | 'send_wishes_click';
   detail?: string;
 }): Promise<{ ok: true }> {
   const res = await fetch('/api/team/followup-action', {

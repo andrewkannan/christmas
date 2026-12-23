@@ -14,7 +14,7 @@ import {
 } from '../components/Icons.tsx';
 import { formatPhoneWithPrefix, normalizeDialDigits } from '../lib/phoneFormat.ts';
 import {
-  buildThankYouAttendedWaUrl,
+  buildChristmasWishesWaUrl,
   buildTomorrowReminderWaUrl,
   shareTomorrowReminderWithImage,
 } from '../lib/followupMessages.ts';
@@ -33,6 +33,8 @@ interface FollowupWorkerListProps {
   onSendCardAndWhatsApp: (rec: AdminUnifiedRecord) => Promise<void>;
   onBuildWaUrl: (rec: AdminUnifiedRecord) => string;
   onTrackWaTextClick: (rec: AdminUnifiedRecord) => Promise<void>;
+  onTrackReminderClick: (rec: AdminUnifiedRecord) => Promise<void>;
+  onTrackWishesClick: (rec: AdminUnifiedRecord) => Promise<void>;
   onUpdateOutcome: (rec: AdminUnifiedRecord, next: GuestFollowupOutcome) => Promise<void>;
   onUpdateSeats: (rec: AdminUnifiedRecord, nextSeats: number) => Promise<void>;
   onSaveNote: (rec: AdminUnifiedRecord, noteText: string) => Promise<void>;
@@ -43,7 +45,7 @@ interface FollowupWorkerListProps {
   ) => Promise<void>;
 }
 
-type WorkerFilter = 'all' | 'to_contact' | 'coming' | 'transport';
+type WorkerFilter = 'all' | 'to_contact' | 'coming' | 'need_reminder' | 'need_wishes' | 'transport';
 
 function cleanUserNote(raw: string): string {
   const trimmed = (raw || '').trim();
@@ -65,6 +67,8 @@ export function FollowupWorkerList({
   onSendCardAndWhatsApp,
   onBuildWaUrl,
   onTrackWaTextClick,
+  onTrackReminderClick,
+  onTrackWishesClick,
   onUpdateOutcome,
   onUpdateSeats,
   onSaveNote,
@@ -79,6 +83,8 @@ export function FollowupWorkerList({
   const counts = useMemo(() => {
     let toContact = 0;
     let coming = 0;
+    let needReminder = 0;
+    let needWishes = 0;
     let transport = 0;
     for (const r of records) {
       const contacted =
@@ -89,10 +95,16 @@ export function FollowupWorkerList({
         r.followupOutcome === 'not_reachable';
       const isComing = r.followupOutcome === 'will_come' || r.rsvpStatus === 'confirmed';
       if (!contacted && !isComing) toContact += 1;
-      if (isComing) coming += 1;
+      if (isComing) {
+        coming += 1;
+        if (!r.reminderSent && r.followupOutcome !== 'no_whatsapp') needReminder += 1;
+      }
+      if (r.attended && !r.wishesSent && r.followupOutcome !== 'no_whatsapp') {
+        needWishes += 1;
+      }
       if (r.needsTransport) transport += 1;
     }
-    return { all: records.length, toContact, coming, transport };
+    return { all: records.length, toContact, coming, needReminder, needWishes, transport };
   }, [records]);
 
   const filtered = useMemo(() => {
@@ -103,6 +115,8 @@ export function FollowupWorkerList({
         const isComing = r.followupOutcome === 'will_come' || r.rsvpStatus === 'confirmed';
         if (filter === 'to_contact' && (contacted || isComing)) return false;
         if (filter === 'coming' && !isComing) return false;
+        if (filter === 'need_reminder' && (!isComing || r.reminderSent)) return false;
+        if (filter === 'need_wishes' && (!r.attended || r.wishesSent)) return false;
         if (filter === 'transport' && !r.needsTransport) return false;
         if (q) {
           const hay = [r.soulName, r.soulPhone, r.pickupArea || '', r.notes || '']
@@ -158,6 +172,24 @@ export function FollowupWorkerList({
             >
               ✅ Coming <b>{counts.coming}</b>
             </button>
+            {counts.needReminder > 0 && (
+              <button
+                type="button"
+                className={`fu-pill fu-pill--amber${filter === 'need_reminder' ? ' is-active' : ''}`}
+                onClick={() => setFilter('need_reminder')}
+              >
+                🔔 Need Reminder <b>{counts.needReminder}</b>
+              </button>
+            )}
+            {counts.needWishes > 0 && (
+              <button
+                type="button"
+                className={`fu-pill fu-pill--red${filter === 'need_wishes' ? ' is-active' : ''}`}
+                onClick={() => setFilter('need_wishes')}
+              >
+                🎄 Need Wishes <b>{counts.needWishes}</b>
+              </button>
+            )}
             {counts.transport > 0 && (
               <button
                 type="button"
@@ -406,26 +438,40 @@ export function FollowupWorkerList({
                       {isWillCome && buildTomorrowReminderWaUrl(rec) && (
                         <button
                           type="button"
-                          className="fu-mini-btn fu-mini-btn--remind"
-                          title="Share exciting 'TOMORROW!' image + reminder text on WhatsApp"
+                          className={`fu-mini-btn fu-mini-btn--remind ${
+                            rec.reminderSent ? 'is-sent' : 'is-flashing'
+                          }`}
+                          title={
+                            rec.reminderSent
+                              ? 'Reminder sent — tap to resend poster + reminder message'
+                              : 'Tap to send Christmas Eve reminder poster + message'
+                          }
                           onClick={() => {
-                            void onTrackWaTextClick(rec);
+                            void onTrackReminderClick(rec);
                             void shareTomorrowReminderWithImage(rec);
                           }}
                         >
-                          <span>🔔 Remind Tmr</span>
+                          <span>
+                            {rec.reminderSent ? '✅ Reminder Sent' : '🔔 Send Reminder'}
+                          </span>
                         </button>
                       )}
-                      {rec.attended && buildThankYouAttendedWaUrl(rec) && (
+                      {rec.attended && buildChristmasWishesWaUrl(rec) && (
                         <a
-                          href={buildThankYouAttendedWaUrl(rec)}
+                          href={buildChristmasWishesWaUrl(rec)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="fu-mini-btn fu-mini-btn--thanks"
-                          title="Send 'Thank you for joining us!' WhatsApp message"
-                          onClick={() => void onTrackWaTextClick(rec)}
+                          className={`fu-mini-btn fu-mini-btn--wishes ${
+                            rec.wishesSent ? 'is-sent' : 'is-flashing'
+                          }`}
+                          title={
+                            rec.wishesSent
+                              ? 'Christmas Wishes sent — tap to resend'
+                              : 'Tap to send Christmas Wishes & thank-you message'
+                          }
+                          onClick={() => void onTrackWishesClick(rec)}
                         >
-                          <span>💛 Thank You</span>
+                          <span>{rec.wishesSent ? '✅ Wishes Sent' : '🎄 Send Wishes'}</span>
                         </a>
                       )}
                     </>

@@ -877,6 +877,12 @@ export interface SoulRegistrationRecord {
   waTextLastBy?: string;
   notesUpdatedAt?: string;
   notesUpdatedBy?: string;
+  reminderSent?: boolean;
+  reminderSentAt?: string;
+  reminderSentBy?: string;
+  wishesSent?: boolean;
+  wishesSentAt?: string;
+  wishesSentBy?: string;
   guestCategory?: string;
   checkedInBy?: string;
 }
@@ -978,6 +984,8 @@ export type TransportArrangementStatus =
 export type FollowupActionType =
   | 'card_wa_click'
   | 'wa_text_click'
+  | 'send_reminder_click'
+  | 'send_wishes_click'
   | 'note_saved'
   | 'outcome_changed'
   | 'transport_updated'
@@ -1009,6 +1017,9 @@ export interface FollowupWorkerStat {
   willComeSeats: number;
   declinedCount: number;
   transportCount: number;
+  reminderSentCount: number;
+  wishesTargetCount: number;
+  wishesSentCount: number;
 }
 
 export interface FollowupActionLogEntry {
@@ -1088,6 +1099,12 @@ export interface AdminUnifiedRecord {
   waTextLastBy?: string;
   notesUpdatedAt?: string;
   notesUpdatedBy?: string;
+  reminderSent?: boolean;
+  reminderSentAt?: string;
+  reminderSentBy?: string;
+  wishesSent?: boolean;
+  wishesSentAt?: string;
+  wishesSentBy?: string;
   guestCategory?: string;
   checkedInBy?: string;
 }
