@@ -4391,6 +4391,186 @@ describe('Christmas Pocket Arcade API & Security', () => {
     expect(patchArc.body.overview.stats.checkedInSeats).toBe(11); // 4 + 5 + 2
     expect(patchArc.body.overview.stats.taggedRecords).toBe(3);
   });
+
+  it('auto-assigns unattended-free JB New Comers who attended Christmas to Doro (DR2612), while sparing assigned, Church Member, Visitor & SG records', async () => {
+    // 1. Seed 4 JB records + 1 SG guest + 1 Church Member + 1 Arcade lead
+    await request(app)
+      .post('/api/public/guest-signup')
+      .send({
+        guestName: 'Newcomer Unassigned',
+        guestPhone: '012-301 0001',
+        seats: 2,
+        clientRequestId: 'doro-auto-1',
+      })
+      .expect(201);
+
+    await request(app)
+      .post('/api/public/guest-signup')
+      .send({
+        guestName: 'Newcomer Assigned Paulina',
+        guestPhone: '012-301 0002',
+        seats: 1,
+        clientRequestId: 'doro-auto-2',
+      })
+      .expect(201);
+
+    await request(app)
+      .post('/api/public/guest-signup')
+      .send({
+        guestName: 'Visitor Tagged',
+        guestPhone: '012-301 0003',
+        seats: 1,
+        clientRequestId: 'doro-auto-3',
+      })
+      .expect(201);
+
+    await request(app)
+      .post('/api/public/guest-signup')
+      .send({
+        guestName: 'SG Guest Attended',
+        guestPhone: '9123 0004',
+        countryCode: '65',
+        campus: 'sg',
+        seats: 1,
+        clientRequestId: 'doro-auto-sg',
+      })
+      .expect(201);
+
+    await request(app)
+      .post('/api/public/member-reserve')
+      .send({
+        memberName: 'Bro Member Checkin',
+        memberPhone: '012-301 0005',
+        churchZone: 'Tampoi',
+        attendSelf: true,
+        selfSeats: 1,
+        souls: [],
+        clientRequestId: 'doro-auto-mem',
+      })
+      .expect(201);
+
+    await request(app)
+      .post('/api/leads')
+      .send({
+        clientRequestId: 'doro-auto-arc',
+        gamePlayed: 'gift-breaker',
+        score: 80,
+        targetScore: 15,
+        name: 'Arcade Newcomer',
+        phone: '016-301 0006',
+        countryCode: '60',
+        volunteerName: 'Andrew',
+        visitorId: 'vis-doro-arc',
+      })
+      .expect(201);
+
+    const adminAgent = request.agent(app);
+    await adminAgent
+      .post('/api/team/login')
+      .set('X-Forwarded-For', '203.0.113.240')
+      .send({ pin: '7788' })
+      .expect(200);
+
+    const ov0 = await adminAgent.get('/api/team/admin-overview').expect(200);
+    const paulina = ov0.body.followupTeam.find((m: { name: string }) => m.name === 'Paulina')!;
+    const assignedRec = ov0.body.records.find(
+      (r: { soulName: string }) => r.soulName === 'Newcomer Assigned Paulina'
+    )!;
+    const newcomerRec = ov0.body.records.find(
+      (r: { soulName: string }) => r.soulName === 'Newcomer Unassigned'
+    )!;
+    const visitorRec = ov0.body.records.find(
+      (r: { soulName: string }) => r.soulName === 'Visitor Tagged'
+    )!;
+    const memberRec = ov0.body.records.find(
+      (r: { soulName: string }) => r.soulName === 'Bro Member Checkin'
+    )!;
+    const sgRec = ov0.body.records.find(
+      (r: { soulName: string }) => r.soulName === 'SG Guest Attended'
+    )!;
+    const arcRec = ov0.body.records.find(
+      (r: { soulName: string }) => r.soulName === 'Arcade Newcomer'
+    )!;
+
+    await adminAgent
+      .post('/api/team/followup-assign')
+      .send({
+        records: [{ source: 'register', recordId: assignedRec.recordId }],
+        assigneeId: paulina.id,
+      })
+      .expect(200);
+
+    // 2. Check in everyone as attended
+    await adminAgent
+      .patch(`/api/team/come/register/${newcomerRec.recordId}`)
+      .send({ attended: true })
+      .expect(200);
+
+    await adminAgent
+      .patch(`/api/team/come/register/${assignedRec.recordId}`)
+      .send({ attended: true })
+      .expect(200);
+
+    await adminAgent
+      .patch(`/api/team/come/register/${visitorRec.recordId}`)
+      .send({ attended: true, category: 'visitor' })
+      .expect(200);
+
+    await adminAgent
+      .patch(`/api/team/come/register/${memberRec.recordId}`)
+      .send({ attended: true })
+      .expect(200);
+
+    await adminAgent
+      .patch(`/api/team/soul-registrations/${sgRec.recordId}`)
+      .send({ attended: true })
+      .expect(200);
+
+    await adminAgent
+      .patch(`/api/team/leads/${arcRec.recordId}`)
+      .send({ attended: true })
+      .expect(200);
+
+    // Also add a live walk-in newcomer on /come
+    const walkinRes = await adminAgent
+      .post('/api/team/come/walkin')
+      .send({
+        name: 'Walkin For Doro',
+        phone: '019-301 0007',
+        seats: 2,
+        category: 'newcomer,young_adult',
+        attended: true,
+      })
+      .expect(201);
+    expect(walkinRes.body.record.assignedToName).toBe('Doro');
+
+    // 3. Doro logs in and ONLY sees the unassigned attended JB New Comers!
+    const doroAgent = request.agent(app);
+    const doroLogin = await doroAgent
+      .post('/api/team/login')
+      .set('X-Forwarded-For', '203.0.113.241')
+      .send({ pin: 'DR2612' })
+      .expect(200);
+    expect(doroLogin.body.user).toMatchObject({ name: 'Doro', role: 'followup' });
+
+    const doroOv = await doroAgent.get('/api/team/admin-overview').expect(200);
+    const doroNames = doroOv.body.records.map((r: { soulName: string }) => r.soulName);
+    expect(doroNames).toContain('Newcomer Unassigned');
+    expect(doroNames).toContain('Arcade Newcomer');
+    expect(doroNames).toContain('Walkin For Doro');
+    expect(doroNames).not.toContain('Newcomer Assigned Paulina');
+    expect(doroNames).not.toContain('Visitor Tagged');
+    expect(doroNames).not.toContain('Bro Member Checkin');
+    expect(doroNames).not.toContain('SG Guest Attended');
+
+    // Paulina kept hers
+    const finalOv = await adminAgent.get('/api/team/admin-overview').expect(200);
+    expect(
+      finalOv.body.records.find(
+        (r: { soulName: string }) => r.soulName === 'Newcomer Assigned Paulina'
+      )?.assignedToName
+    ).toBe('Paulina');
+  });
 });
 
 

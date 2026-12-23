@@ -784,6 +784,23 @@ export class ArcadeDatabase {
           await adapter.upsertTeamUser(fu);
         }
       }
+
+      // Auto-assign any attended unassigned JB New Comers to Doro and persist to Postgres
+      const doroBackfill = this.autoAssignAttendedNewcomersToDoro(false);
+      if (typeof adapter.upsertSoulRegistration === 'function') {
+        for (const sid of doroBackfill.soulIds) {
+          const sr = this.db
+            .prepare('SELECT * FROM soul_registrations WHERE id = ?')
+            .get(sid) as unknown as PersistedSoulRegistrationRow | undefined;
+          if (sr) await adapter.upsertSoulRegistration(sr);
+        }
+      }
+      for (const lid of doroBackfill.leadIds) {
+        const lr = this.db
+          .prepare('SELECT * FROM leads WHERE id = ?')
+          .get(lid) as unknown as PersistedLeadRow | undefined;
+        if (lr) await adapter.upsertLead(lr);
+      }
     } else {
       // Brand-new empty PostgreSQL database: push existing initial settings & any local rows
       const settingsRow = this.db
@@ -1536,6 +1553,8 @@ export class ArcadeDatabase {
         // Leave corrupted row for getSettings() fallback
       }
     }
+
+    this.autoAssignAttendedNewcomersToDoro(false);
   }
 
   getSettings(): EventSettings {
@@ -2072,6 +2091,9 @@ export class ArcadeDatabase {
         id
       );
     this.syncLeadById(id);
+    if (nextAttended === 1) {
+      this.autoAssignAttendedNewcomerRecord('arcade', id);
+    }
 
     // Log gift handoff when newly marked claimed from /team
     if (nextGift === 1 && !existing.gift_claimed) {
@@ -3171,15 +3193,130 @@ export class ArcadeDatabase {
   }
 
   /** Finds Roshan (the Transport Coordinator follow-up account). */
-  getTransportCoordinator(): { id: number; name: string } | null {
+  private getFollowupAccountByName(name: string): { id: number; name: string } | null {
     const row = this.db
       .prepare(
         `SELECT id, name FROM team_users
-         WHERE role = 'followup' AND active = 1 AND LOWER(TRIM(name)) = 'roshan'
+         WHERE role = 'followup' AND active = 1 AND LOWER(TRIM(name)) = LOWER(TRIM(?))
          ORDER BY id ASC LIMIT 1`
       )
-      .get() as { id: number; name: string } | undefined;
+      .get(name) as { id: number; name: string } | undefined;
     return row ? { id: row.id, name: row.name } : null;
+  }
+
+  getTransportCoordinator(): { id: number; name: string } | null {
+    return this.getFollowupAccountByName('roshan');
+  }
+
+  getDoroFollowupAccount(): { id: number; name: string } | null {
+    return this.getFollowupAccountByName('doro');
+  }
+
+  private isEligibleAttendedNewcomerSoul(sr: PersistedSoulRegistrationRow): boolean {
+    if (!sr.attended || sr.assigned_to_member_id) return false;
+    const isSg =
+      sr.church_zone === SG_GUEST_SIGNUP_ZONE || /^SG-/i.test(sr.confirmation_code || '');
+    if (isSg) return false;
+    if (this.resolveSoulPersonType(sr) === 'church_member') return false;
+    const cats = parseGuestCategories(sr.guest_category);
+    if (cats.includes('church_member_tag') || cats.includes('visitor')) return false;
+    return true;
+  }
+
+  private isEligibleAttendedNewcomerLead(lead: RawLeadRow): boolean {
+    if (!lead.attended || lead.assigned_to_member_id) return false;
+    if (/^singapore\b/i.test((lead.volunteer_name || '').trim())) return false;
+    if (lead.is_church_member) return false;
+    const cats = parseGuestCategories(lead.guest_category);
+    if (cats.includes('church_member_tag') || cats.includes('visitor')) return false;
+    const normPhone = (lead.normalized_phone || '').trim();
+    if (normPhone.length >= 8) {
+      const mergedSoul = this.db
+        .prepare(
+          `SELECT id FROM soul_registrations
+           WHERE (soul_normalized_phone = ? OR member_normalized_phone = ?)
+             AND church_zone != ?
+             AND UPPER(confirmation_code) NOT LIKE 'SG-%'
+           LIMIT 1`
+        )
+        .get(normPhone, normPhone, SG_GUEST_SIGNUP_ZONE) as { id: number } | undefined;
+      if (mergedSoul) return false;
+    }
+    return true;
+  }
+
+  /**
+   * Auto-assigns a single attended, unassigned JB New Comer to Doro (skipping Church Members, Visitors, SG, and already-assigned guests).
+   */
+  autoAssignAttendedNewcomerRecord(
+    source: 'register' | 'arcade',
+    recordId: number,
+    syncRemote = true
+  ): boolean {
+    const doro = this.getDoroFollowupAccount();
+    if (!doro) return false;
+
+    if (source === 'register') {
+      const sr = this.db
+        .prepare('SELECT * FROM soul_registrations WHERE id = ?')
+        .get(recordId) as unknown as PersistedSoulRegistrationRow | undefined;
+      if (!sr || !this.isEligibleAttendedNewcomerSoul(sr)) return false;
+      this.db
+        .prepare(
+          'UPDATE soul_registrations SET assigned_to_member_id = ?, assigned_to_name = ? WHERE id = ?'
+        )
+        .run(doro.id, doro.name, sr.id);
+      if (syncRemote) this.syncSoulRegistrationById(sr.id);
+      return true;
+    }
+
+    const lead = this.db
+      .prepare('SELECT * FROM leads WHERE id = ?')
+      .get(recordId) as unknown as RawLeadRow | undefined;
+    if (!lead || !this.isEligibleAttendedNewcomerLead(lead)) return false;
+    this.db
+      .prepare('UPDATE leads SET assigned_to_member_id = ?, assigned_to_name = ? WHERE id = ?')
+      .run(doro.id, doro.name, lead.id);
+    if (syncRemote) this.syncLeadById(lead.id);
+    return true;
+  }
+
+  autoAssignAttendedNewcomersToDoro(syncRemote = false): {
+    soulIds: number[];
+    leadIds: number[];
+  } {
+    const doro = this.getDoroFollowupAccount();
+    if (!doro) return { soulIds: [], leadIds: [] };
+
+    const soulRows = this.db
+      .prepare(
+        `SELECT * FROM soul_registrations
+         WHERE attended = 1
+           AND (assigned_to_member_id IS NULL OR assigned_to_member_id = 0)`
+      )
+      .all() as unknown as PersistedSoulRegistrationRow[];
+    const soulIds: number[] = [];
+    for (const sr of soulRows) {
+      if (this.autoAssignAttendedNewcomerRecord('register', sr.id, syncRemote)) {
+        soulIds.push(sr.id);
+      }
+    }
+
+    const leadRows = this.db
+      .prepare(
+        `SELECT * FROM leads
+         WHERE attended = 1
+           AND (assigned_to_member_id IS NULL OR assigned_to_member_id = 0)`
+      )
+      .all() as unknown as RawLeadRow[];
+    const leadIds: number[] = [];
+    for (const l of leadRows) {
+      if (this.autoAssignAttendedNewcomerRecord('arcade', l.id, syncRemote)) {
+        leadIds.push(l.id);
+      }
+    }
+
+    return { soulIds, leadIds };
   }
 
   isTransportCoordinator(actor: TeamSessionUser | undefined): boolean {
@@ -5559,6 +5696,9 @@ export class ArcadeDatabase {
       );
 
     this.syncSoulRegistrationById(id);
+    if (nextAttended === 1) {
+      this.autoAssignAttendedNewcomerRecord('register', id);
+    }
 
     // Keep any merged arcade lead row with the same phone in sync for attendance & transport
     if (
@@ -5605,6 +5745,9 @@ export class ArcadeDatabase {
             )
             .run(leadAtt, leadAttAt, leadNeedsTrans, leadPickup, ml.id);
           this.syncLeadById(ml.id);
+          if (leadAtt === 1) {
+            this.autoAssignAttendedNewcomerRecord('arcade', ml.id);
+          }
         }
       }
     }
@@ -7329,6 +7472,9 @@ export class ArcadeDatabase {
           existing.id
         );
       this.syncSoulRegistrationById(existing.id);
+      if (nextAttended === 1) {
+        this.autoAssignAttendedNewcomerRecord('register', existing.id);
+      }
 
       const overview = this.getComeOverview(publicBaseUrl);
       const record =
@@ -7375,6 +7521,9 @@ export class ArcadeDatabase {
 
     const newId = Number(info.lastInsertRowid);
     this.syncSoulRegistrationById(newId);
+    if (markAttended) {
+      this.autoAssignAttendedNewcomerRecord('register', newId);
+    }
 
     const overview = this.getComeOverview(publicBaseUrl);
     const record =
@@ -7505,6 +7654,9 @@ export class ArcadeDatabase {
           recordId
         );
       this.syncSoulRegistrationById(recordId);
+      if (nextAttended === 1) {
+        this.autoAssignAttendedNewcomerRecord('register', recordId);
+      }
     } else {
       const lead = this.db
         .prepare('SELECT * FROM leads WHERE id = ?')
@@ -7611,6 +7763,9 @@ export class ArcadeDatabase {
           recordId
         );
       this.syncLeadById(recordId);
+      if (nextAttended === 1) {
+        this.autoAssignAttendedNewcomerRecord('arcade', recordId);
+      }
     }
 
     const overview = this.getComeOverview(publicBaseUrl);
