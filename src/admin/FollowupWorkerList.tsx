@@ -53,6 +53,38 @@ function cleanUserNote(raw: string): string {
   return trimmed;
 }
 
+function isGuestContacted(r: AdminUnifiedRecord): boolean {
+  return (
+    (r.cardWaClicks ?? 0) > 0 ||
+    (r.waTextClicks ?? 0) > 0 ||
+    r.whatsappSent ||
+    r.followupOutcome === 'no_whatsapp' ||
+    r.followupOutcome === 'not_reachable'
+  );
+}
+
+function isGuestComing(r: AdminUnifiedRecord): boolean {
+  return r.followupOutcome === 'will_come' || r.rsvpStatus === 'confirmed';
+}
+
+function followupSortRank(r: AdminUnifiedRecord): number {
+  if (isGuestComing(r)) {
+    const needsAction =
+      r.followupOutcome !== 'no_whatsapp' &&
+      (!r.reminderSent || (Boolean(r.attended) && !r.wishesSent));
+    return needsAction ? 0 : 1;
+  }
+  if (
+    r.followupOutcome === 'declined' ||
+    r.rsvpStatus === 'declined' ||
+    r.followupOutcome === 'no_whatsapp' ||
+    r.followupOutcome === 'not_reachable'
+  ) {
+    return 4;
+  }
+  return isGuestContacted(r) ? 3 : 2;
+}
+
 export function FollowupWorkerList({
   records,
   loading,
@@ -87,13 +119,8 @@ export function FollowupWorkerList({
     let needWishes = 0;
     let transport = 0;
     for (const r of records) {
-      const contacted =
-        (r.cardWaClicks ?? 0) > 0 ||
-        (r.waTextClicks ?? 0) > 0 ||
-        r.whatsappSent ||
-        r.followupOutcome === 'no_whatsapp' ||
-        r.followupOutcome === 'not_reachable';
-      const isComing = r.followupOutcome === 'will_come' || r.rsvpStatus === 'confirmed';
+      const contacted = isGuestContacted(r);
+      const isComing = isGuestComing(r);
       if (!contacted && !isComing) toContact += 1;
       if (isComing) {
         coming += 1;
@@ -111,12 +138,22 @@ export function FollowupWorkerList({
     const q = search.trim().toLowerCase();
     return records
       .filter((r) => {
-        const contacted = (r.cardWaClicks ?? 0) > 0 || (r.waTextClicks ?? 0) > 0 || r.whatsappSent;
-        const isComing = r.followupOutcome === 'will_come' || r.rsvpStatus === 'confirmed';
+        const contacted = isGuestContacted(r);
+        const isComing = isGuestComing(r);
         if (filter === 'to_contact' && (contacted || isComing)) return false;
         if (filter === 'coming' && !isComing) return false;
-        if (filter === 'need_reminder' && (!isComing || r.reminderSent)) return false;
-        if (filter === 'need_wishes' && (!r.attended || r.wishesSent)) return false;
+        if (
+          filter === 'need_reminder' &&
+          (!isComing || r.reminderSent || r.followupOutcome === 'no_whatsapp')
+        ) {
+          return false;
+        }
+        if (
+          filter === 'need_wishes' &&
+          (!r.attended || r.wishesSent || r.followupOutcome === 'no_whatsapp')
+        ) {
+          return false;
+        }
         if (filter === 'transport' && !r.needsTransport) return false;
         if (q) {
           const hay = [r.soulName, r.soulPhone, r.pickupArea || '', r.notes || '']
@@ -127,20 +164,8 @@ export function FollowupWorkerList({
         return true;
       })
       .sort((a, b) => {
-        // Put uncontacted guests at the top so the worker flows cleanly top-to-bottom!
-        const aDone =
-          a.followupOutcome === 'will_come' || a.rsvpStatus === 'confirmed'
-            ? 2
-            : (a.cardWaClicks ?? 0) > 0 || (a.waTextClicks ?? 0) > 0 || a.whatsappSent
-              ? 1
-              : 0;
-        const bDone =
-          b.followupOutcome === 'will_come' || b.rsvpStatus === 'confirmed'
-            ? 2
-            : (b.cardWaClicks ?? 0) > 0 || (b.waTextClicks ?? 0) > 0 || b.whatsappSent
-              ? 1
-              : 0;
-        if (aDone !== bDone) return aDone - bDone;
+        const rankDiff = followupSortRank(a) - followupSortRank(b);
+        if (rankDiff !== 0) return rankDiff;
         return b.createdAt.localeCompare(a.createdAt);
       });
   }, [records, filter, search]);
