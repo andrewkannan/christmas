@@ -2473,5 +2473,219 @@ export function createApiRouter(db: ArcadeDatabase, options: { now?: () => numbe
     })
   );
 
+  /* ==========================================================================
+     Christmas @ Shane Home — Isolated Home Party Arcade, TV & Host Admin APIs
+     ========================================================================== */
+
+  const ShaneRegisterSchema = z.object({
+    name: z.string().trim().min(2, 'Please enter your name (at least 2 characters).').max(80),
+    phone: z.string().trim().min(5, 'Please enter your mobile number.').max(30),
+  });
+
+  const ShaneRunStartSchema = z.object({
+    gameId: ActiveGameIdEnum,
+    playerToken: z.string().trim().min(10).max(80),
+  });
+
+  const ShaneRunFinishSchema = z.object({
+    playerToken: z.string().trim().min(10).max(80),
+    score: z.number().int().min(0).max(100000),
+    endReason: z.enum(['time', 'lives', 'moves', 'knockout']),
+  });
+
+  const ShaneAdminPatchSchema = z.object({
+    name: z.string().trim().min(2).max(80).optional(),
+    notes: z.string().max(500).optional(),
+  });
+
+  router.post(
+    '/shane/register',
+    asyncHandler(async (req, res) => {
+      const ip = getClientIp(req);
+      if (!leadLimiter.isAllowed(ip)) {
+        res.status(429).json({
+          error: 'Too many check-ins right now. Please wait a moment and try again.',
+        });
+        return;
+      }
+      const parsed = ShaneRegisterSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({
+          error: parsed.error.issues[0]?.message || 'Please check your name and phone number.',
+        });
+        return;
+      }
+      const outcome = db.registerOrResumeShanePlayer(parsed.data);
+      if (!outcome.ok) {
+        res.status(outcome.status).json({ error: outcome.error });
+        return;
+      }
+      await db.flushPersistence();
+      res.status(outcome.created ? 201 : 200).json({
+        created: outcome.created,
+        player: outcome.player,
+      });
+    })
+  );
+
+  router.get('/shane/player/:playerToken', (req, res) => {
+    const token = String(req.params.playerToken || '').trim();
+    if (token.length < 10 || token.length > 80) {
+      res.status(400).json({ error: 'Invalid player token.' });
+      return;
+    }
+    const player = db.getShanePlayerByToken(token);
+    if (!player) {
+      res.status(404).json({ error: 'Player session not found.' });
+      return;
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ player });
+  });
+
+  router.post(
+    '/shane/runs/start',
+    asyncHandler(async (req, res) => {
+      const ip = getClientIp(req);
+      if (!telemetryLimiter.isAllowed(ip)) {
+        res.status(429).json({ error: 'Rate limit exceeded.' });
+        return;
+      }
+      const parsed = ShaneRunStartSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Invalid game start request.' });
+        return;
+      }
+      const outcome = db.startShaneRun(parsed.data);
+      if (!outcome.ok) {
+        res.status(outcome.status).json({ error: outcome.error });
+        return;
+      }
+      await db.flushPersistence();
+      res.status(201).json({ runId: outcome.runId });
+    })
+  );
+
+  router.post(
+    '/shane/runs/:runId/finish',
+    asyncHandler(async (req, res) => {
+      const ip = getClientIp(req);
+      if (!telemetryLimiter.isAllowed(ip)) {
+        res.status(429).json({ error: 'Rate limit exceeded.' });
+        return;
+      }
+      const runId = String(req.params.runId || '').trim();
+      const parsed = ShaneRunFinishSchema.safeParse(req.body ?? {});
+      if (runId.length < 10 || runId.length > 80 || !parsed.success) {
+        res.status(400).json({ error: 'Invalid round result.' });
+        return;
+      }
+      const outcome = db.finishShaneRun({ runId, ...parsed.data });
+      if (!outcome.ok) {
+        res.status(outcome.status).json({ error: outcome.error });
+        return;
+      }
+      await db.flushPersistence();
+      res.json({ ...outcome.result, player: outcome.player });
+    })
+  );
+
+  router.get('/shane/present', (req, res) => {
+    const token =
+      typeof req.query.playerToken === 'string' ? req.query.playerToken.trim() : undefined;
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(db.getShaneOverviewPublic(getPublicBaseUrl(req), token));
+  });
+
+  router.get('/shane/leaderboard/:gameId', (req, res) => {
+    const gameParsed = ActiveGameIdEnum.safeParse(req.params.gameId);
+    if (!gameParsed.success) {
+      res.status(400).json({ error: 'Invalid game ID.' });
+      return;
+    }
+    const token =
+      typeof req.query.playerToken === 'string' ? req.query.playerToken.trim() : undefined;
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(db.getShaneFullGameLeaderboard(gameParsed.data, token));
+  });
+
+  router.get('/shane/admin/overview', requireTeamAdmin, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(db.getShaneAdminOverview());
+  });
+
+  router.patch(
+    '/shane/admin/players/:id',
+    requireTeamAdmin,
+    asyncHandler(async (req, res) => {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        res.status(400).json({ error: 'Invalid player ID.' });
+        return;
+      }
+      const parsed = ShaneAdminPatchSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({
+          error: parsed.error.issues[0]?.message || 'Invalid player update.',
+        });
+        return;
+      }
+      const updated = db.updateShanePlayerAdmin(id, parsed.data);
+      if (!updated) {
+        res.status(404).json({ error: 'Player not found.' });
+        return;
+      }
+      await db.flushPersistence();
+      res.json({ player: updated });
+    })
+  );
+
+  router.delete(
+    '/shane/admin/players/:id',
+    requireTeamAdmin,
+    asyncHandler(async (req, res) => {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        res.status(400).json({ error: 'Invalid player ID.' });
+        return;
+      }
+      const deleted = db.deleteShanePlayerAdmin(id);
+      if (!deleted) {
+        res.status(404).json({ error: 'Player not found.' });
+        return;
+      }
+      await db.flushPersistence();
+      res.json({ deleted: true });
+    })
+  );
+
+  router.post(
+    '/shane/admin/reset',
+    requireTeamAdmin,
+    asyncHandler(async (req, res) => {
+      const mode =
+        req.body && req.body.mode === 'scores_only' ? 'scores_only' : 'all';
+      db.resetShaneData(mode);
+      await db.flushPersistence();
+      res.json({ reset: true, overview: db.getShaneAdminOverview() });
+    })
+  );
+
+  router.get('/shane/admin/export.csv', requireTeamAdmin, (_req, res) => {
+    const csv = db.buildShaneCsvExport();
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="shane-christmas-players.csv"');
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(csv);
+  });
+
+  router.get('/shane/admin/export.vcf', requireTeamAdmin, (_req, res) => {
+    const { vcf } = db.buildShaneVcardExport();
+    res.setHeader('Content-Type', 'text/vcard; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="shane-christmas-contacts.vcf"');
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(vcf);
+  });
+
   return router;
 }

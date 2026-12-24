@@ -46,6 +46,16 @@ interface RoundResult {
   previousBest: number;
 }
 
+interface GameHomePartyMode {
+  playerToken: string;
+  startRun: (gameId: ActiveGameId) => Promise<{ runId: string }>;
+  finishRun: (
+    runId: string,
+    score: number,
+    endReason: RoundEndReason
+  ) => Promise<RunFinishResult>;
+}
+
 interface GameShellProps {
   game: ArcadeGameMeta;
   Playfield: ComponentType<PlayfieldProps>;
@@ -56,6 +66,7 @@ interface GameShellProps {
   volunteerName: string;
   challengerName?: string;
   targetScore: number;
+  homePartyMode?: GameHomePartyMode;
   onExit: () => void;
   onSelectGame?: (game: ActiveGameId) => void;
   onClaim: (sessionBest: number, projectedRank: number | null, rivalVolunteerName?: string) => void;
@@ -121,6 +132,7 @@ export function GameShell({
   volunteerName,
   challengerName,
   targetScore,
+  homePartyMode,
   onExit,
   onSelectGame,
   onClaim,
@@ -128,7 +140,7 @@ export function GameShell({
   onRoundRecorded,
 }: GameShellProps) {
   const rules = GAME_RULES[game.id];
-  const hasPass = Boolean(claimToken);
+  const hasPass = Boolean(claimToken || homePartyMode);
   const isHockey = (game.id as string) === 'ice-hockey';
 
   const [hockeySession, setHockeySession] = useState<HockeySessionConfig | null>(null);
@@ -184,18 +196,20 @@ export function GameShell({
       try {
         const run = await runRef.current;
         if (!run) throw new Error('Round was not registered');
-        const result = await finishGameRun(run.runId, {
-          visitorId: getOrCreateVisitorId(),
-          score: finalScore,
-          endReason: reason,
-        });
+        const result = homePartyMode
+          ? await homePartyMode.finishRun(run.runId, finalScore, reason)
+          : await finishGameRun(run.runId, {
+              visitorId: getOrCreateVisitorId(),
+              score: finalScore,
+              endReason: reason,
+            });
         setRemote({ state: 'done', result });
         onRoundRecorded(result);
       } catch {
         setRemote({ state: 'offline' });
       }
     },
-    [onRoundRecorded]
+    [onRoundRecorded, homePartyMode]
   );
 
   const endRound = useCallback(
@@ -203,11 +217,15 @@ export function GameShell({
       if (endedRef.current) return;
       endedRef.current = true;
       const finalScore = scoreRef.current;
-      const previousBest = Math.max(loadLocalBest(game.id), passBest);
+      const previousBest = homePartyMode
+        ? passBest
+        : Math.max(loadLocalBest(game.id), passBest);
 
       // Only rank the guest (solo or room host) — evangelist/challenger joiners never pollute local/public boards.
       if (!isJoinerRole) {
-        saveLocalBest(game.id, finalScore);
+        if (!homePartyMode) {
+          saveLocalBest(game.id, finalScore);
+        }
         sessionBestRef.current = Math.max(sessionBestRef.current, finalScore);
       }
 
@@ -272,12 +290,16 @@ export function GameShell({
       runStartedForRoundRef.current = roundKey;
       const effectiveVolunteer =
         volunteerName || (hockeySession?.mode === 'host' ? hockeySession.opponentName : undefined);
-      runRef.current = startGameRun({
-        gameId: game.id,
-        visitorId: getOrCreateVisitorId(),
-        claimToken,
-        volunteerName: effectiveVolunteer || undefined,
-      }).catch(() => null);
+      runRef.current = (
+        homePartyMode
+          ? homePartyMode.startRun(game.id)
+          : startGameRun({
+              gameId: game.id,
+              visitorId: getOrCreateVisitorId(),
+              claimToken,
+              volunteerName: effectiveVolunteer || undefined,
+            })
+      ).catch(() => null);
     }
 
     playArcadeTone('tap');
@@ -602,7 +624,8 @@ export function GameShell({
           result={roundResult}
           remote={remote}
           hasPass={hasPass}
-          claimToken={claimToken}
+          claimToken={homePartyMode?.playerToken ?? claimToken}
+          isHomeParty={Boolean(homePartyMode)}
           volunteerName={displayChallenger}
           targetScore={targetScore}
           matchTallies={isHockey ? matchTallies : null}
@@ -736,6 +759,7 @@ interface RoundResultsProps {
   remote: RemoteResult;
   hasPass: boolean;
   claimToken?: string;
+  isHomeParty?: boolean;
   volunteerName: string;
   targetScore: number;
   matchTallies?: HockeyMatchTallies | null;
@@ -755,6 +779,7 @@ function RoundResults({
   remote,
   hasPass,
   claimToken,
+  isHomeParty = false,
   volunteerName,
   targetScore,
   matchTallies,
@@ -876,7 +901,12 @@ function RoundResults({
       </div>
 
       <div className="victory-body">
-        <RankSpotlight remote={remote} score={result.score} gameTitle={game.title} />
+        <RankSpotlight
+          remote={remote}
+          score={result.score}
+          gameTitle={game.title}
+          isHomeParty={isHomeParty}
+        />
 
         <div className={`results-board${isPodiumWin ? ' results-board--winner-glow' : ''}`}>
           <div className="results-board__header">
@@ -939,10 +969,12 @@ function RoundResults({
                   <span>2-Phone 4-Digit Versus</span>
                 </button>
               )}
-              <button type="button" className="btn btn--ghost btn--full" onClick={onOpenPass}>
-                <TicketPassIcon size={18} />
-                <span>VIP Invitation &amp; Ranks</span>
-              </button>
+              {!isHomeParty && (
+                <button type="button" className="btn btn--ghost btn--full" onClick={onOpenPass}>
+                  <TicketPassIcon size={18} />
+                  <span>VIP Invitation &amp; Ranks</span>
+                </button>
+              )}
             </>
           ) : (
             <>
@@ -982,6 +1014,7 @@ function RoundResults({
         open={fullBoardOpen}
         initialGameId={game.id}
         claimToken={claimToken}
+        leaderboardScope={isHomeParty ? 'shane' : 'church'}
         onClose={() => setFullBoardOpen(false)}
         onPlayGame={(nextGameId) => {
           if (nextGameId === game.id) {
@@ -999,10 +1032,12 @@ function RankSpotlight({
   remote,
   score,
   gameTitle,
+  isHomeParty = false,
 }: {
   remote: RemoteResult;
   score: number;
   gameTitle: string;
+  isHomeParty?: boolean;
 }) {
   if (remote.state === 'loading') {
     return (
@@ -1057,7 +1092,9 @@ function RankSpotlight({
           <span>
             {r === 1
               ? `You hold the crown on ${gameTitle}`
-              : 'Score locked onto your VIP Pass'}
+              : isHomeParty
+                ? 'Score live on Christmas @ Shane Home TV!'
+                : 'Score locked onto your VIP Pass'}
           </span>
         </div>
       </div>

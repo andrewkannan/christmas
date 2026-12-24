@@ -234,6 +234,28 @@ export interface PersistedHomeChurchNewcomerRow {
   created_at: string;
 }
 
+export interface PersistedShanePlayerRow {
+  id: number;
+  player_token: string;
+  name: string;
+  raw_phone: string;
+  normalized_phone: string;
+  notes: string;
+  created_at: string;
+  last_played_at: string;
+}
+
+export interface PersistedShaneRunRow {
+  id: string;
+  player_id: number;
+  game_id: string;
+  status: string;
+  score: number;
+  end_reason: string;
+  started_ms: number;
+  finished_ms: number | null;
+}
+
 export interface HydratedSnapshot {
   settings: PersistedSettingsRow | null;
   leads: PersistedLeadRow[];
@@ -249,6 +271,8 @@ export interface HydratedSnapshot {
   evangelismSignups?: PersistedEvangelismSignupRow[];
   homeChurchNewcomers?: PersistedHomeChurchNewcomerRow[];
   followupActionLogs?: PersistedFollowupActionLogRow[];
+  shanePlayers?: PersistedShanePlayerRow[];
+  shaneRuns?: PersistedShaneRunRow[];
 }
 
 export interface RemotePersistenceAdapter {
@@ -276,6 +300,11 @@ export interface RemotePersistenceAdapter {
   upsertHomeChurchNewcomer?(row: PersistedHomeChurchNewcomerRow): Promise<void>;
   deleteHomeChurchNewcomer?(id: number): Promise<void>;
   upsertFollowupActionLog?(row: PersistedFollowupActionLogRow): Promise<void>;
+  upsertShanePlayer?(row: PersistedShanePlayerRow): Promise<void>;
+  deleteShanePlayer?(playerId: number): Promise<void>;
+  upsertShaneRun?(row: PersistedShaneRunRow): Promise<void>;
+  clearShaneRuns?(): Promise<void>;
+  clearAllShaneData?(): Promise<void>;
   linkVisitorToLead(leadId: number, visitorId: string): Promise<void>;
   close(): Promise<void>;
 }
@@ -569,6 +598,31 @@ export const POSTGRES_SCHEMA_SQL = `
   );
 
   CREATE INDEX IF NOT EXISTS idx_pg_followup_logs_created ON followup_action_logs(created_at DESC);
+
+  CREATE TABLE IF NOT EXISTS shane_players (
+    id INTEGER PRIMARY KEY,
+    player_token TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    raw_phone TEXT NOT NULL,
+    normalized_phone TEXT NOT NULL UNIQUE,
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    last_played_at TEXT NOT NULL DEFAULT ''
+  );
+
+  CREATE TABLE IF NOT EXISTS shane_runs (
+    id TEXT PRIMARY KEY,
+    player_id INTEGER NOT NULL,
+    game_id TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'started',
+    score INTEGER NOT NULL DEFAULT 0,
+    end_reason TEXT NOT NULL DEFAULT '',
+    started_ms BIGINT NOT NULL,
+    finished_ms BIGINT
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_pg_shane_runs_game ON shane_runs(game_id, status, score DESC);
+  CREATE INDEX IF NOT EXISTS idx_pg_shane_runs_player ON shane_runs(player_id);
 `;
 
 /**
@@ -656,6 +710,8 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       evangSignupsRes,
       hcNewcomersRes,
       followupLogsRes,
+      shanePlayersRes,
+      shaneRunsRes,
     ] = await Promise.all([
       this.pool.query<{ id: number; json: string | Record<string, unknown>; updated_at: string }>(
         'SELECT id, json, updated_at FROM settings WHERE id = 1'
@@ -673,6 +729,8 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       this.pool.query<Record<string, unknown>>('SELECT * FROM evangelism_signups ORDER BY id ASC'),
       this.pool.query<Record<string, unknown>>('SELECT * FROM home_church_newcomers ORDER BY id ASC'),
       this.pool.query<Record<string, unknown>>('SELECT * FROM followup_action_logs ORDER BY id ASC'),
+      this.pool.query<Record<string, unknown>>('SELECT * FROM shane_players ORDER BY id ASC'),
+      this.pool.query<Record<string, unknown>>('SELECT * FROM shane_runs ORDER BY started_ms ASC'),
     ]);
 
     const rawSetting = settingsRes.rows[0];
@@ -940,6 +998,29 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       created_at: String(r.created_at ?? ''),
     }));
 
+    const shanePlayers: PersistedShanePlayerRow[] = (shanePlayersRes?.rows ?? []).map((r) => ({
+      id: Number(r.id),
+      player_token: String(r.player_token ?? ''),
+      name: String(r.name ?? ''),
+      raw_phone: String(r.raw_phone ?? ''),
+      normalized_phone: String(r.normalized_phone ?? ''),
+      notes: String(r.notes ?? ''),
+      created_at: String(r.created_at ?? ''),
+      last_played_at: String(r.last_played_at ?? ''),
+    }));
+
+    const shaneRuns: PersistedShaneRunRow[] = (shaneRunsRes?.rows ?? []).map((r) => ({
+      id: String(r.id),
+      player_id: Number(r.player_id),
+      game_id: String(r.game_id ?? ''),
+      status: String(r.status || 'started'),
+      score: Number(r.score ?? 0),
+      end_reason: String(r.end_reason ?? ''),
+      started_ms: Number(r.started_ms),
+      finished_ms:
+        r.finished_ms !== null && r.finished_ms !== undefined ? Number(r.finished_ms) : null,
+    }));
+
     return {
       settings,
       leads,
@@ -955,6 +1036,8 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
       evangelismSignups,
       homeChurchNewcomers,
       followupActionLogs,
+      shanePlayers,
+      shaneRuns,
     };
   }
 
@@ -1515,6 +1598,77 @@ export class PostgresPersistenceAdapter implements RemotePersistenceAdapter {
 
   async deleteHomeChurchNewcomer(id: number): Promise<void> {
     await this.pool.query('DELETE FROM home_church_newcomers WHERE id = $1', [id]);
+  }
+
+  async upsertShanePlayer(row: PersistedShanePlayerRow): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO shane_players (
+         id, player_token, name, raw_phone, normalized_phone, notes, created_at, last_played_at
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       ON CONFLICT (id) DO UPDATE SET
+         player_token = EXCLUDED.player_token,
+         name = EXCLUDED.name,
+         raw_phone = EXCLUDED.raw_phone,
+         normalized_phone = EXCLUDED.normalized_phone,
+         notes = EXCLUDED.notes,
+         last_played_at = EXCLUDED.last_played_at`,
+      [
+        row.id,
+        row.player_token,
+        row.name,
+        row.raw_phone,
+        row.normalized_phone,
+        row.notes || '',
+        row.created_at,
+        row.last_played_at || '',
+      ]
+    );
+  }
+
+  async deleteShanePlayer(playerId: number): Promise<void> {
+    await Promise.all([
+      this.pool.query('DELETE FROM shane_runs WHERE player_id = $1', [playerId]),
+      this.pool.query('DELETE FROM shane_players WHERE id = $1', [playerId]),
+    ]);
+  }
+
+  async upsertShaneRun(row: PersistedShaneRunRow): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO shane_runs (
+         id, player_id, game_id, status, score, end_reason, started_ms, finished_ms
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       ON CONFLICT (id) DO UPDATE SET
+         player_id = EXCLUDED.player_id,
+         game_id = EXCLUDED.game_id,
+         status = EXCLUDED.status,
+         score = EXCLUDED.score,
+         end_reason = EXCLUDED.end_reason,
+         finished_ms = EXCLUDED.finished_ms`,
+      [
+        row.id,
+        row.player_id,
+        row.game_id,
+        row.status,
+        Math.max(0, Math.round(Number(row.score ?? 0))),
+        row.end_reason || '',
+        row.started_ms,
+        row.finished_ms,
+      ]
+    );
+  }
+
+  async clearShaneRuns(): Promise<void> {
+    await Promise.all([
+      this.pool.query('DELETE FROM shane_runs'),
+      this.pool.query("UPDATE shane_players SET last_played_at = ''"),
+    ]);
+  }
+
+  async clearAllShaneData(): Promise<void> {
+    await Promise.all([
+      this.pool.query('DELETE FROM shane_runs'),
+      this.pool.query('DELETE FROM shane_players'),
+    ]);
   }
 
   async linkVisitorToLead(leadId: number, visitorId: string): Promise<void> {

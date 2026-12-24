@@ -76,6 +76,11 @@ import {
   type PublicClaimResult,
   type RecentActivityItem,
   type RunFinishResult,
+  type ShaneAdminOverviewResponse,
+  type ShaneOverallEntry,
+  type ShanePlayerProfile,
+  type ShanePresentResponse,
+  type ShaneRecentRunEntry,
   type SoulPersonType,
   type SoulRegistrationInput,
   type SoulRegistrationPatchInput,
@@ -147,6 +152,8 @@ import type {
   PersistedLeadRow,
   PersistedMemberDirectoryRow,
   PersistedPageVisitRow,
+  PersistedShanePlayerRow,
+  PersistedShaneRunRow,
   PersistedSoulRegistrationRow,
   PersistedTeamUserRow,
   RemotePersistenceAdapter,
@@ -343,6 +350,8 @@ export class ArcadeDatabase {
     const snapEvangSignups = snap.evangelismSignups ?? [];
     const snapHomeChurchNewcomers = snap.homeChurchNewcomers ?? [];
     const snapFollowupActionLogs = snap.followupActionLogs ?? [];
+    const snapShanePlayers = snap.shanePlayers ?? [];
+    const snapShaneRuns = snap.shaneRuns ?? [];
     const remoteHasData = Boolean(
       snap.settings ||
         snap.leads.length > 0 ||
@@ -357,7 +366,9 @@ export class ArcadeDatabase {
         snapEvangSlots.length > 0 ||
         snapEvangSignups.length > 0 ||
         snapHomeChurchNewcomers.length > 0 ||
-        snapFollowupActionLogs.length > 0
+        snapFollowupActionLogs.length > 0 ||
+        snapShanePlayers.length > 0 ||
+        snapShaneRuns.length > 0
     );
 
     if (remoteHasData) {
@@ -377,8 +388,10 @@ export class ArcadeDatabase {
           DELETE FROM evangelism_slots;
           DELETE FROM home_church_newcomers;
           DELETE FROM followup_action_logs;
+          DELETE FROM shane_runs;
+          DELETE FROM shane_players;
           DELETE FROM settings;
-          DELETE FROM sqlite_sequence WHERE name IN ('leads', 'analytics_events', 'team_users', 'booth_winners', 'soul_registrations', 'page_visits', 'deleted_records_backup', 'evangelism_slots', 'evangelism_signups', 'home_church_newcomers', 'followup_action_logs');
+          DELETE FROM sqlite_sequence WHERE name IN ('leads', 'analytics_events', 'team_users', 'booth_winners', 'soul_registrations', 'page_visits', 'deleted_records_backup', 'evangelism_slots', 'evangelism_signups', 'home_church_newcomers', 'followup_action_logs', 'shane_players');
         `);
 
         if (snap.settings) {
@@ -728,6 +741,42 @@ export class ArcadeDatabase {
           );
         }
 
+        const insertShanePlayer = this.db.prepare(`
+          INSERT INTO shane_players (
+            id, player_token, name, raw_phone, normalized_phone, notes, created_at, last_played_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `);
+        for (const sp of snapShanePlayers) {
+          insertShanePlayer.run(
+            sp.id,
+            sp.player_token,
+            sp.name,
+            sp.raw_phone,
+            sp.normalized_phone,
+            sp.notes || '',
+            sp.created_at || '',
+            sp.last_played_at || ''
+          );
+        }
+
+        const insertShaneRun = this.db.prepare(`
+          INSERT INTO shane_runs (
+            id, player_id, game_id, status, score, end_reason, started_ms, finished_ms
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `);
+        for (const sr of snapShaneRuns) {
+          insertShaneRun.run(
+            sr.id,
+            sr.player_id,
+            sr.game_id,
+            sr.status || 'started',
+            sr.score ?? 0,
+            sr.end_reason || '',
+            sr.started_ms,
+            sr.finished_ms ?? null
+          );
+        }
+
         this.db.exec('COMMIT');
       } catch (err) {
         this.db.exec('ROLLBACK');
@@ -895,6 +944,22 @@ export class ArcadeDatabase {
           .all() as unknown as PersistedHomeChurchNewcomerRow[];
         for (const hc of localHcNewcomers) {
           await adapter.upsertHomeChurchNewcomer(hc);
+        }
+      }
+      if (adapter.upsertShanePlayer) {
+        const localShanePlayers = this.db
+          .prepare('SELECT * FROM shane_players ORDER BY id ASC')
+          .all() as unknown as PersistedShanePlayerRow[];
+        for (const sp of localShanePlayers) {
+          await adapter.upsertShanePlayer(sp);
+        }
+      }
+      if (adapter.upsertShaneRun) {
+        const localShaneRuns = this.db
+          .prepare('SELECT * FROM shane_runs ORDER BY started_ms ASC')
+          .all() as unknown as PersistedShaneRunRow[];
+        for (const sr of localShaneRuns) {
+          await adapter.upsertShaneRun(sr);
         }
       }
     }
@@ -1316,6 +1381,32 @@ export class ArcadeDatabase {
       );
 
       CREATE INDEX IF NOT EXISTS idx_followup_logs_created ON followup_action_logs(created_at DESC);
+
+      CREATE TABLE IF NOT EXISTS shane_players (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        player_token TEXT NOT NULL UNIQUE,
+        name TEXT NOT NULL,
+        raw_phone TEXT NOT NULL,
+        normalized_phone TEXT NOT NULL UNIQUE,
+        notes TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        last_played_at TEXT NOT NULL DEFAULT ''
+      );
+
+      CREATE TABLE IF NOT EXISTS shane_runs (
+        id TEXT PRIMARY KEY,
+        player_id INTEGER NOT NULL,
+        game_id TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'started',
+        score INTEGER NOT NULL DEFAULT 0,
+        end_reason TEXT NOT NULL DEFAULT '',
+        started_ms INTEGER NOT NULL,
+        finished_ms INTEGER,
+        FOREIGN KEY (player_id) REFERENCES shane_players(id) ON DELETE CASCADE
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_shane_runs_game ON shane_runs(game_id, status, score DESC);
+      CREATE INDEX IF NOT EXISTS idx_shane_runs_player ON shane_runs(player_id);
     `);
 
     const leadCols = this.db.prepare('PRAGMA table_info(leads)').all() as Array<{ name: string }>;
@@ -9328,5 +9419,583 @@ export class ArcadeDatabase {
       });
     }
     return { deleted: true, groupSlug: existing.group_slug || 'selesajaya' };
+  }
+
+  /* ==========================================================================
+     Christmas @ Shane Home — Isolated Home Party Arcade, TV Screen & Host Admin
+     ========================================================================== */
+
+  private syncShanePlayerById(id: number): void {
+    if (!this.remote?.upsertShanePlayer) return;
+    const row = this.db
+      .prepare('SELECT * FROM shane_players WHERE id = ?')
+      .get(id) as unknown as PersistedShanePlayerRow | undefined;
+    if (!row) return;
+    const upsert = this.remote.upsertShanePlayer.bind(this.remote);
+    this.enqueueRemote(() => upsert(row));
+  }
+
+  private syncDeleteShanePlayer(id: number): void {
+    if (!this.remote?.deleteShanePlayer) return;
+    const del = this.remote.deleteShanePlayer.bind(this.remote);
+    this.enqueueRemote(() => del(id));
+  }
+
+  private syncShaneRunById(runId: string): void {
+    if (!this.remote?.upsertShaneRun) return;
+    const row = this.db
+      .prepare('SELECT * FROM shane_runs WHERE id = ?')
+      .get(runId) as unknown as PersistedShaneRunRow | undefined;
+    if (!row) return;
+    const upsert = this.remote.upsertShaneRun.bind(this.remote);
+    this.enqueueRemote(() => upsert(row));
+  }
+
+  private toShanePlayerProfile(row: PersistedShanePlayerRow): ShanePlayerProfile {
+    const scoreRows = this.db
+      .prepare(
+        `SELECT game_id, MAX(score) AS best, COUNT(*) AS plays
+         FROM shane_runs
+         WHERE player_id = ? AND status = 'verified'
+         GROUP BY game_id`
+      )
+      .all(row.id) as Array<{ game_id: string; best: number; plays: number }>;
+
+    const bestScores: Partial<Record<ActiveGameId, number>> = {};
+    let totalBestScore = 0;
+    let gamesPlayedCount = 0;
+    for (const s of scoreRows) {
+      gamesPlayedCount += Number(s.plays || 0);
+      if (ACTIVE_GAMES.includes(s.game_id as ActiveGameId) && Number(s.best) > 0) {
+        bestScores[s.game_id as ActiveGameId] = Number(s.best);
+        totalBestScore += Number(s.best);
+      }
+    }
+
+    return {
+      id: row.id,
+      playerToken: row.player_token,
+      name: row.name,
+      phone: row.raw_phone,
+      normalizedPhone: row.normalized_phone,
+      notes: row.notes || '',
+      bestScores,
+      totalBestScore,
+      gamesPlayedCount,
+      createdAt: row.created_at,
+      lastPlayedAt: row.last_played_at || '',
+    };
+  }
+
+  registerOrResumeShanePlayer(input: { name: string; phone: string }):
+    | { ok: true; created: boolean; player: ShanePlayerProfile }
+    | { ok: false; status: number; error: string } {
+    const name = (input.name || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+    if (name.length < 2) {
+      return { ok: false, status: 400, error: 'Please enter your name (at least 2 characters).' };
+    }
+
+    const rawPhone = (input.phone || '').trim().slice(0, 30);
+    const digitsOnly = rawPhone.replace(/\D/g, '');
+    const defaultCc =
+      digitsOnly.length === 8 && /^[689]/.test(digitsOnly) ? '65' : '60';
+    const phoneRes = normalizePhoneForWhatsApp(rawPhone, defaultCc);
+    if (!phoneRes.valid) {
+      return {
+        ok: false,
+        status: 400,
+        error: phoneRes.error || 'Please enter a valid mobile number to join.',
+      };
+    }
+
+    const existing = this.db
+      .prepare('SELECT * FROM shane_players WHERE normalized_phone = ? LIMIT 1')
+      .get(phoneRes.normalizedPhone) as unknown as PersistedShanePlayerRow | undefined;
+
+    if (existing) {
+      if (name && name !== existing.name) {
+        this.db
+          .prepare('UPDATE shane_players SET name = ?, raw_phone = ? WHERE id = ?')
+          .run(name, rawPhone, existing.id);
+        this.syncShanePlayerById(existing.id);
+      }
+      const updated = this.db
+        .prepare('SELECT * FROM shane_players WHERE id = ?')
+        .get(existing.id) as unknown as PersistedShanePlayerRow;
+      return { ok: true, created: false, player: this.toShanePlayerProfile(updated) };
+    }
+
+    const playerToken = crypto.randomBytes(18).toString('base64url');
+    const nowIso = new Date(this.now()).toISOString();
+    const info = this.db
+      .prepare(
+        `INSERT INTO shane_players (
+           player_token, name, raw_phone, normalized_phone, notes, created_at, last_played_at
+         ) VALUES (?, ?, ?, ?, '', ?, '')`
+      )
+      .run(playerToken, name, rawPhone, phoneRes.normalizedPhone, nowIso);
+    const newId = Number(info.lastInsertRowid);
+    this.syncShanePlayerById(newId);
+    const inserted = this.db
+      .prepare('SELECT * FROM shane_players WHERE id = ?')
+      .get(newId) as unknown as PersistedShanePlayerRow;
+    return { ok: true, created: true, player: this.toShanePlayerProfile(inserted) };
+  }
+
+  getShanePlayerByToken(playerToken: string): ShanePlayerProfile | null {
+    const clean = (playerToken || '').trim();
+    if (!clean) return null;
+    const row = this.db
+      .prepare('SELECT * FROM shane_players WHERE player_token = ? LIMIT 1')
+      .get(clean) as unknown as PersistedShanePlayerRow | undefined;
+    return row ? this.toShanePlayerProfile(row) : null;
+  }
+
+  startShaneRun(input: { gameId: ActiveGameId; playerToken: string }):
+    | { ok: true; runId: string }
+    | { ok: false; status: number; error: string } {
+    const player = this.db
+      .prepare('SELECT * FROM shane_players WHERE player_token = ? LIMIT 1')
+      .get((input.playerToken || '').trim()) as unknown as PersistedShanePlayerRow | undefined;
+    if (!player) {
+      return {
+        ok: false,
+        status: 401,
+        error: 'Please enter your name and mobile number first to play.',
+      };
+    }
+
+    const runId = crypto.randomBytes(18).toString('base64url');
+    this.db
+      .prepare(
+        `INSERT INTO shane_runs (id, player_id, game_id, status, score, end_reason, started_ms)
+         VALUES (?, ?, ?, 'started', 0, '', ?)`
+      )
+      .run(runId, player.id, input.gameId, this.now());
+    this.syncShaneRunById(runId);
+    return { ok: true, runId };
+  }
+
+  finishShaneRun(input: {
+    runId: string;
+    playerToken: string;
+    score: number;
+    endReason: RoundEndReason;
+  }):
+    | { ok: true; result: RunFinishResult; player: ShanePlayerProfile }
+    | { ok: false; status: number; error: string } {
+    const playerRow = this.db
+      .prepare('SELECT * FROM shane_players WHERE player_token = ? LIMIT 1')
+      .get((input.playerToken || '').trim()) as unknown as PersistedShanePlayerRow | undefined;
+    if (!playerRow) {
+      return { ok: false, status: 401, error: 'Player session not found.' };
+    }
+
+    const run = this.db
+      .prepare('SELECT * FROM shane_runs WHERE id = ?')
+      .get(input.runId.trim()) as unknown as PersistedShaneRunRow | undefined;
+    if (!run || run.player_id !== playerRow.id) {
+      return { ok: false, status: 404, error: 'Round not found.' };
+    }
+    if (run.status !== 'started') {
+      return { ok: false, status: 409, error: 'Round already finished.' };
+    }
+
+    const nowMs = this.now();
+    const elapsedSec = (nowMs - run.started_ms) / 1000;
+    const expired = nowMs - run.started_ms > RUN_EXPIRY_MS;
+    const score = Math.max(0, Math.round(input.score));
+    const gameId = run.game_id as ActiveGameId;
+    const verified = !expired && isPlausibleScore(gameId, score, elapsedSec);
+
+    const prevBest = this.db
+      .prepare(
+        `SELECT MAX(score) AS best FROM shane_runs
+         WHERE game_id = ? AND player_id = ? AND status = 'verified' AND id != ?`
+      )
+      .get(gameId, playerRow.id, run.id) as { best: number | null };
+
+    this.db
+      .prepare(
+        `UPDATE shane_runs
+         SET status = ?, score = ?, end_reason = ?, finished_ms = ?
+         WHERE id = ?`
+      )
+      .run(verified ? 'verified' : 'rejected', score, input.endReason, nowMs, run.id);
+    this.syncShaneRunById(run.id);
+
+    const nowIso = new Date(nowMs).toISOString();
+    this.db
+      .prepare('UPDATE shane_players SET last_played_at = ? WHERE id = ?')
+      .run(nowIso, playerRow.id);
+    this.syncShanePlayerById(playerRow.id);
+
+    const board = this.getShaneGameBoard(gameId, playerRow.id);
+    const isPersonalBest = verified && score > 0 && score > (prevBest.best ?? 0);
+    const refreshedPlayerRow = this.db
+      .prepare('SELECT * FROM shane_players WHERE id = ?')
+      .get(playerRow.id) as unknown as PersistedShanePlayerRow;
+
+    return {
+      ok: true,
+      result: {
+        status: verified ? 'verified' : 'rejected',
+        score,
+        rank: board.me?.rank ?? null,
+        wouldRank: null,
+        isPersonalBest,
+        board,
+        claim: null,
+      },
+      player: this.toShanePlayerProfile(refreshedPlayerRow),
+    };
+  }
+
+  private getShaneGameBoard(
+    gameId: ActiveGameId,
+    viewerPlayerId: number | null,
+    topLimit = 5
+  ): GameLeaderboard {
+    const rows = this.db
+      .prepare(
+        `WITH best AS (
+           SELECT player_id, score, finished_ms,
+                  ROW_NUMBER() OVER (PARTITION BY player_id ORDER BY score DESC, finished_ms ASC) AS rn
+           FROM shane_runs
+           WHERE game_id = ? AND status = 'verified' AND score > 0
+         ),
+         board AS (
+           SELECT b.player_id, b.score, p.name,
+                  ROW_NUMBER() OVER (ORDER BY b.score DESC, b.finished_ms ASC, b.player_id ASC) AS rank
+           FROM best b JOIN shane_players p ON p.id = b.player_id
+           WHERE b.rn = 1
+         )
+         SELECT player_id, score, name, rank, (SELECT COUNT(*) FROM board) AS total
+         FROM board
+         WHERE rank <= ? OR player_id = ?
+         ORDER BY rank`
+      )
+      .all(gameId, topLimit, viewerPlayerId ?? -1) as Array<{
+      player_id: number;
+      score: number;
+      name: string;
+      rank: number;
+      total: number;
+    }>;
+
+    const mine =
+      viewerPlayerId !== null ? rows.find((r) => r.player_id === viewerPlayerId) : undefined;
+
+    return {
+      gameId,
+      totalPlayers: rows[0]?.total ?? 0,
+      top: rows
+        .filter((r) => r.rank <= topLimit)
+        .map((r) => ({
+          rank: r.rank,
+          name: formatBoardName(r.name),
+          score: r.score,
+          isMe: r.player_id === viewerPlayerId,
+        })),
+      me: mine ? { rank: mine.rank, score: mine.score } : null,
+    };
+  }
+
+  getShaneFullGameLeaderboard(gameId: ActiveGameId, playerToken?: string): FullGameLeaderboard {
+    let viewerPlayerId: number | null = null;
+    if (playerToken) {
+      const row = this.db
+        .prepare('SELECT id FROM shane_players WHERE player_token = ?')
+        .get(playerToken.trim()) as { id: number } | undefined;
+      viewerPlayerId = row?.id ?? null;
+    }
+
+    const rows = this.db
+      .prepare(
+        `WITH best AS (
+           SELECT player_id, score, finished_ms,
+                  ROW_NUMBER() OVER (PARTITION BY player_id ORDER BY score DESC, finished_ms ASC) AS rn
+           FROM shane_runs
+           WHERE game_id = ? AND status = 'verified' AND score > 0
+         )
+         SELECT b.player_id, b.score, b.finished_ms, p.name,
+                ROW_NUMBER() OVER (ORDER BY b.score DESC, b.finished_ms ASC, b.player_id ASC) AS rank
+         FROM best b JOIN shane_players p ON p.id = b.player_id
+         WHERE b.rn = 1
+         ORDER BY rank`
+      )
+      .all(gameId) as Array<{
+      player_id: number;
+      score: number;
+      finished_ms: number | null;
+      name: string;
+      rank: number;
+    }>;
+
+    const mine =
+      viewerPlayerId !== null ? rows.find((r) => r.player_id === viewerPlayerId) : undefined;
+
+    return {
+      gameId,
+      totalPlayers: rows.length,
+      entries: rows.map((r) => ({
+        rank: r.rank,
+        name: formatBoardName(r.name),
+        score: r.score,
+        isMe: r.player_id === viewerPlayerId,
+        achievedAt: new Date(r.finished_ms ?? this.now()).toISOString(),
+      })),
+      me: mine ? { rank: mine.rank, score: mine.score } : null,
+    };
+  }
+
+  private getShaneOverallStandings(
+    viewerPlayerId: number | null,
+    maskNames = true
+  ): ShaneOverallEntry[] {
+    const players = this.db
+      .prepare('SELECT * FROM shane_players ORDER BY id ASC')
+      .all() as unknown as PersistedShanePlayerRow[];
+
+    const scored = players
+      .map((p) => {
+        const prof = this.toShanePlayerProfile(p);
+        return { prof, raw: p };
+      })
+      .filter(({ prof }) => prof.totalBestScore > 0);
+
+    scored.sort((a, b) => {
+      if (b.prof.totalBestScore !== a.prof.totalBestScore) {
+        return b.prof.totalBestScore - a.prof.totalBestScore;
+      }
+      if (b.prof.gamesPlayedCount !== a.prof.gamesPlayedCount) {
+        return b.prof.gamesPlayedCount - a.prof.gamesPlayedCount;
+      }
+      return a.raw.id - b.raw.id;
+    });
+
+    return scored.map(({ prof }, idx) => ({
+      rank: idx + 1,
+      playerId: prof.id,
+      name: maskNames ? formatBoardName(prof.name) : prof.name,
+      totalBestScore: prof.totalBestScore,
+      gamesPlayed: prof.gamesPlayedCount,
+      bestScores: prof.bestScores,
+      isMe: prof.id === viewerPlayerId,
+      lastPlayedAt: prof.lastPlayedAt,
+    }));
+  }
+
+  private getShaneRecentRuns(limit = 15): ShaneRecentRunEntry[] {
+    const rows = this.db
+      .prepare(
+        `SELECT r.id, r.game_id, r.score, r.finished_ms, p.name
+         FROM shane_runs r
+         JOIN shane_players p ON p.id = r.player_id
+         WHERE r.status = 'verified' AND r.score > 0
+         ORDER BY COALESCE(r.finished_ms, r.started_ms) DESC
+         LIMIT ?`
+      )
+      .all(limit) as Array<{
+      id: string;
+      game_id: string;
+      score: number;
+      finished_ms: number | null;
+      name: string;
+    }>;
+
+    return rows
+      .filter((r) => ACTIVE_GAMES.includes(r.game_id as ActiveGameId))
+      .map((r) => ({
+        id: r.id,
+        playerName: formatBoardName(r.name),
+        gameId: r.game_id as ActiveGameId,
+        score: r.score,
+        finishedAt: new Date(r.finished_ms ?? this.now()).toISOString(),
+      }));
+  }
+
+  getShaneOverviewPublic(publicBaseUrl: string, playerToken?: string): ShanePresentResponse {
+    let viewerPlayerId: number | null = null;
+    if (playerToken) {
+      const row = this.db
+        .prepare('SELECT id FROM shane_players WHERE player_token = ?')
+        .get(playerToken.trim()) as { id: number } | undefined;
+      viewerPlayerId = row?.id ?? null;
+    }
+
+    const totalPlayersRow = this.db
+      .prepare('SELECT COUNT(*) AS cnt FROM shane_players')
+      .get() as { cnt: number };
+    const totalRunsRow = this.db
+      .prepare("SELECT COUNT(*) AS cnt FROM shane_runs WHERE status = 'verified'")
+      .get() as { cnt: number };
+
+    const standings = this.getShaneOverallStandings(viewerPlayerId, true);
+    const meOverall =
+      viewerPlayerId !== null ? standings.find((e) => e.playerId === viewerPlayerId) ?? null : null;
+
+    return {
+      shaneUrl: `${publicBaseUrl.replace(/\/+$/, '')}/shanechristmas`,
+      totalPlayers: totalPlayersRow.cnt,
+      totalRuns: totalRunsRow.cnt,
+      overallTop: standings.slice(0, 12),
+      games: ACTIVE_GAMES.map((gameId) => this.getShaneGameBoard(gameId, viewerPlayerId, 5)),
+      recentRuns: this.getShaneRecentRuns(12),
+      meOverall,
+      updatedAt: new Date(this.now()).toISOString(),
+    };
+  }
+
+  getShaneAdminOverview(): ShaneAdminOverviewResponse {
+    const rawPlayers = this.db
+      .prepare('SELECT * FROM shane_players ORDER BY id DESC')
+      .all() as unknown as PersistedShanePlayerRow[];
+    const players = rawPlayers.map((p) => this.toShanePlayerProfile(p));
+    const overallStandings = this.getShaneOverallStandings(null, false);
+    const games = ACTIVE_GAMES.map((gameId) => this.getShaneGameBoard(gameId, null, 10));
+    const recentRuns = this.getShaneRecentRuns(30);
+
+    const totalRunsRow = this.db
+      .prepare("SELECT COUNT(*) AS cnt FROM shane_runs WHERE status = 'verified'")
+      .get() as { cnt: number };
+    const popularRow = this.db
+      .prepare(
+        `SELECT game_id, COUNT(*) AS cnt
+         FROM shane_runs
+         WHERE status = 'verified'
+         GROUP BY game_id
+         ORDER BY cnt DESC LIMIT 1`
+      )
+      .get() as { game_id: string; cnt: number } | undefined;
+
+    return {
+      players,
+      overallStandings,
+      games,
+      recentRuns,
+      stats: {
+        totalPlayers: players.length,
+        totalRuns: totalRunsRow.cnt,
+        highestTotalScore: overallStandings[0]?.totalBestScore ?? 0,
+        topPlayerName: overallStandings[0]?.name ?? '',
+        mostPopularGameId:
+          popularRow && ACTIVE_GAMES.includes(popularRow.game_id as ActiveGameId)
+            ? (popularRow.game_id as ActiveGameId)
+            : null,
+      },
+    };
+  }
+
+  updateShanePlayerAdmin(
+    id: number,
+    patch: { name?: string; notes?: string }
+  ): ShanePlayerProfile | null {
+    const existing = this.db
+      .prepare('SELECT * FROM shane_players WHERE id = ?')
+      .get(id) as unknown as PersistedShanePlayerRow | undefined;
+    if (!existing) return null;
+
+    const nextName =
+      patch.name !== undefined && patch.name.trim().length >= 2
+        ? patch.name.trim().replace(/\s+/g, ' ').slice(0, 80)
+        : existing.name;
+    const nextNotes =
+      patch.notes !== undefined ? patch.notes.trim().slice(0, 500) : existing.notes || '';
+
+    this.db
+      .prepare('UPDATE shane_players SET name = ?, notes = ? WHERE id = ?')
+      .run(nextName, nextNotes, id);
+    this.syncShanePlayerById(id);
+
+    const updated = this.db
+      .prepare('SELECT * FROM shane_players WHERE id = ?')
+      .get(id) as unknown as PersistedShanePlayerRow;
+    return this.toShanePlayerProfile(updated);
+  }
+
+  deleteShanePlayerAdmin(id: number): boolean {
+    const existing = this.db
+      .prepare('SELECT id FROM shane_players WHERE id = ?')
+      .get(id) as { id: number } | undefined;
+    if (!existing) return false;
+    this.db.prepare('DELETE FROM shane_runs WHERE player_id = ?').run(id);
+    this.db.prepare('DELETE FROM shane_players WHERE id = ?').run(id);
+    this.syncDeleteShanePlayer(id);
+    return true;
+  }
+
+  resetShaneData(mode: 'scores_only' | 'all'): void {
+    this.db.exec('DELETE FROM shane_runs');
+    if (mode === 'all') {
+      this.db.exec('DELETE FROM shane_players');
+      if (this.remote?.clearAllShaneData) {
+        const clearAll = this.remote.clearAllShaneData.bind(this.remote);
+        this.enqueueRemote(() => clearAll());
+      }
+    } else {
+      this.db.exec("UPDATE shane_players SET last_played_at = ''");
+      if (this.remote?.clearShaneRuns) {
+        const clearRuns = this.remote.clearShaneRuns.bind(this.remote);
+        this.enqueueRemote(() => clearRuns());
+      }
+    }
+  }
+
+  buildShaneCsvExport(): string {
+    const overview = this.getShaneAdminOverview();
+    const headers = [
+      'Name',
+      'Phone',
+      'Total Best Score',
+      'Games Played',
+      ...ACTIVE_GAMES.map((g) => GAME_LABELS_MAP[g] || g),
+      'Notes',
+      'Joined At',
+      'Last Played At',
+    ];
+    const rows = overview.players.map((p) =>
+      [
+        p.name,
+        p.normalizedPhone ? `+${p.normalizedPhone}` : p.phone,
+        String(p.totalBestScore),
+        String(p.gamesPlayedCount),
+        ...ACTIVE_GAMES.map((g) => String(p.bestScores[g] ?? 0)),
+        p.notes,
+        p.createdAt,
+        p.lastPlayedAt,
+      ]
+        .map((cell) => sanitizeCsvCell(cell))
+        .join(',')
+    );
+    return `\uFEFF${[headers.join(','), ...rows].join('\r\n')}`;
+  }
+
+  buildShaneVcardExport(): { vcf: string; count: number } {
+    const overview = this.getShaneAdminOverview();
+    const cards: string[] = [];
+    for (const p of overview.players) {
+      const tel = p.normalizedPhone ? `+${p.normalizedPhone}` : p.phone.trim();
+      if (!tel) continue;
+      const fn = `${p.name.trim()} - Shane Xmas`.replace(/[\r\n]/g, ' ');
+      const note = `Christmas @ Shane Home · Best Total ${p.totalBestScore} pts${
+        p.notes ? ` · ${p.notes.replace(/[\r\n]/g, ' ')}` : ''
+      }`;
+      cards.push(
+        [
+          'BEGIN:VCARD',
+          'VERSION:3.0',
+          `N:;${fn};;;`,
+          `FN:${fn}`,
+          `TEL;TYPE=CELL:${tel}`,
+          `NOTE:${note}`,
+          'END:VCARD',
+        ].join('\r\n')
+      );
+    }
+    return {
+      vcf: cards.join('\r\n'),
+      count: cards.length,
+    };
   }
 }

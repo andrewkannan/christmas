@@ -4571,6 +4571,139 @@ describe('Christmas Pocket Arcade API & Security', () => {
       )?.assignedToName
     ).toBe('Paulina');
   });
+
+  it('runs isolated Christmas @ Shane Home arcade (/shanechristmas, /shanechristmaspresent, /shanechristmasadmin) completely excluded from Dec 24 admin & leaderboards', async () => {
+    let fakeNow = Date.parse('2026-12-24T12:00:00.000Z');
+    const shaneCreated = createApp(':memory:', { now: () => fakeNow });
+    const shaneApp = shaneCreated.app;
+    try {
+      // 1. Cannot start a Shane run without entering Name & Phone first
+      await request(shaneApp)
+        .post('/api/shane/runs/start')
+        .send({ gameId: 'candy-match', playerToken: 'non-existent-token-123' })
+        .expect(401);
+
+      // 2. Register two party guests (MY & SG phones)
+      const regA = await request(shaneApp)
+        .post('/api/shane/register')
+        .send({ name: 'Alice ShaneParty', phone: '012-888 1001' })
+        .expect(201);
+      expect(regA.body.created).toBe(true);
+      const tokenA = regA.body.player.playerToken as string;
+
+      const regB = await request(shaneApp)
+        .post('/api/shane/register')
+        .send({ name: 'Benjamin ShaneParty', phone: '8123 4567' })
+        .expect(201);
+      const tokenB = regB.body.player.playerToken as string;
+
+      // Resuming with same normalized phone does NOT create duplicate
+      const resumeA = await request(shaneApp)
+        .post('/api/shane/register')
+        .send({ name: 'Alice ShaneParty', phone: '+60128881001' })
+        .expect(200);
+      expect(resumeA.body.created).toBe(false);
+      expect(resumeA.body.player.playerToken).toBe(tokenA);
+
+      // 3. Play runs under Shane Home Christmas (advance simulated clock by 12s for plausibility)
+      const startA1 = await request(shaneApp)
+        .post('/api/shane/runs/start')
+        .send({ gameId: 'candy-match', playerToken: tokenA })
+        .expect(201);
+      fakeNow += 12_000;
+      const finA1 = await request(shaneApp)
+        .post(`/api/shane/runs/${startA1.body.runId}/finish`)
+        .send({ playerToken: tokenA, score: 42, endReason: 'moves' })
+        .expect(200);
+      expect(finA1.body).toMatchObject({ status: 'verified', score: 42, rank: 1, isPersonalBest: true });
+      expect(finA1.body.player.totalBestScore).toBe(42);
+
+      const startB1 = await request(shaneApp)
+        .post('/api/shane/runs/start')
+        .send({ gameId: 'candy-match', playerToken: tokenB })
+        .expect(201);
+      fakeNow += 12_000;
+      const finB1 = await request(shaneApp)
+        .post(`/api/shane/runs/${startB1.body.runId}/finish`)
+        .send({ playerToken: tokenB, score: 65, endReason: 'moves' })
+        .expect(200);
+      expect(finB1.body.rank).toBe(1);
+
+      // 4. TV Present endpoint shows live rankings & QR link cleanly with masked public display names & NO phones
+      const tvRes = await request(shaneApp).get('/api/shane/present').expect(200);
+      expect(tvRes.body.totalPlayers).toBe(2);
+      expect(tvRes.body.totalRuns).toBe(2);
+      expect(tvRes.body.shaneUrl).toMatch(/\/shanechristmas$/);
+      expect(tvRes.body.overallTop[0]).toMatchObject({
+        rank: 1,
+        name: 'Benjamin S.',
+        totalBestScore: 65,
+      });
+      expect(JSON.stringify(tvRes.body)).not.toContain('60128881001');
+      expect(JSON.stringify(tvRes.body)).not.toContain('6581234567');
+
+      // 5. Strict Dec 24 Isolation — NEVER leaks into church admin, crown, /come, or church leaderboard!
+      const adminAgent = request.agent(shaneApp);
+      await adminAgent
+        .post('/api/team/login')
+        .set('X-Forwarded-For', '203.0.113.242')
+        .send({ pin: '7788' })
+        .expect(200);
+
+      const churchAdminOv = await adminAgent.get('/api/team/admin-overview').expect(200);
+      expect(
+        churchAdminOv.body.records.some((r: { soulName: string }) =>
+          r.soulName.includes('ShaneParty')
+        )
+      ).toBe(false);
+      const churchVcf = await adminAgent.get('/api/team/admin-export.vcf').expect(200);
+      expect(churchVcf.text).not.toContain('ShaneParty');
+      const churchBoards = await request(shaneApp).get('/api/leaderboard').expect(200);
+      expect(JSON.stringify(churchBoards.body)).not.toContain('Alice');
+      expect(JSON.stringify(churchBoards.body)).not.toContain('Benjamin');
+      const crownRes = await request(shaneApp).get('/api/public/crown-status').expect(200);
+      expect(crownRes.body.totalProgressSouls).toBe(0);
+
+      // 6. Follow-up users (Roshan) are blocked (403) from /api/shane/admin/*
+      const roshanAgent = request.agent(shaneApp);
+      await roshanAgent
+        .post('/api/team/login')
+        .set('X-Forwarded-For', '203.0.113.243')
+        .send({ pin: 'RS2612' })
+        .expect(200);
+      await roshanAgent.get('/api/shane/admin/overview').expect(403);
+      await roshanAgent.get('/api/shane/admin/export.csv').expect(403);
+
+      // 7. Full Admin manages Shane guests, exports CSV & iPhone .vcf, and resets scores cleanly
+      const shaneOv = await adminAgent.get('/api/shane/admin/overview').expect(200);
+      expect(shaneOv.body.players).toHaveLength(2);
+      expect(shaneOv.body.stats.topPlayerName).toBe('Benjamin ShaneParty');
+
+      await adminAgent
+        .patch(`/api/shane/admin/players/${regA.body.player.id}`)
+        .send({ notes: 'Brought fruitcake!' })
+        .expect(200);
+
+      const shaneCsv = await adminAgent.get('/api/shane/admin/export.csv').expect(200);
+      expect(shaneCsv.text).toContain('Alice ShaneParty');
+      expect(shaneCsv.text).toContain('+60128881001');
+      expect(shaneCsv.text).toContain('Brought fruitcake!');
+
+      const shaneVcf = await adminAgent.get('/api/shane/admin/export.vcf').expect(200);
+      expect(shaneVcf.text).toContain('FN:Alice ShaneParty - Shane Xmas\r\n');
+      expect(shaneVcf.text).toContain('TEL;TYPE=CELL:+60128881001\r\n');
+
+      await adminAgent
+        .post('/api/shane/admin/reset')
+        .send({ mode: 'scores_only' })
+        .expect(200);
+      const afterScoreReset = await adminAgent.get('/api/shane/admin/overview').expect(200);
+      expect(afterScoreReset.body.players).toHaveLength(2);
+      expect(afterScoreReset.body.stats.totalRuns).toBe(0);
+    } finally {
+      shaneCreated.db.close();
+    }
+  });
 });
 
 

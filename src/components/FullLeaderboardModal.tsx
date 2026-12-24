@@ -5,7 +5,7 @@ import {
   type FullGameLeaderboard,
   type GameLeaderboard,
 } from '../types.ts';
-import { fetchFullGameLeaderboard } from '../lib/api.ts';
+import { fetchFullGameLeaderboard, fetchShaneFullLeaderboard } from '../lib/api.ts';
 import {
   CloseIcon,
   CrownIcon,
@@ -20,6 +20,7 @@ interface FullLeaderboardModalProps {
   open: boolean;
   initialGameId: ActiveGameId;
   claimToken?: string;
+  leaderboardScope?: 'church' | 'shane';
   summaryBoards?: GameLeaderboard[] | null;
   onClose: () => void;
   onPlayGame?: (gameId: ActiveGameId) => void;
@@ -50,6 +51,7 @@ export function FullLeaderboardModal({
   open,
   initialGameId,
   claimToken,
+  leaderboardScope = 'church',
   summaryBoards,
   onClose,
   onPlayGame,
@@ -97,7 +99,12 @@ export function FullLeaderboardModal({
     setLoading(true);
     setError(false);
 
-    fetchFullGameLeaderboard(activeGameId, claimToken)
+    const fetchBoard =
+      leaderboardScope === 'shane'
+        ? fetchShaneFullLeaderboard(activeGameId, claimToken)
+        : fetchFullGameLeaderboard(activeGameId, claimToken);
+
+    fetchBoard
       .then((data) => {
         if (!active) return;
         setBoardCache((prev) => ({ ...prev, [activeGameId]: data }));
@@ -112,7 +119,7 @@ export function FullLeaderboardModal({
     return () => {
       active = false;
     };
-  }, [open, activeGameId, claimToken, boardCache]);
+  }, [open, activeGameId, claimToken, leaderboardScope, boardCache]);
 
   const requestClose = useCallback(async () => {
     if (closingRef.current) return;
@@ -184,7 +191,11 @@ export function FullLeaderboardModal({
           <div className="leaderboard-dialog__title-wrap">
             <span className="leaderboard-dialog__kicker">
               <TrophyBoardIcon size={13} />
-              <span>All-Time Hall of Champions</span>
+              <span>
+                {leaderboardScope === 'shane'
+                  ? 'Christmas @ Shane Home · Leaderboard'
+                  : 'All-Time Hall of Champions'}
+              </span>
             </span>
             <h2 id={titleId} className="leaderboard-dialog__title">
               {activeGame.title} Rankings

@@ -59,9 +59,15 @@ import { HomeChurchSelesaJayaPage } from './homechurch/HomeChurchSelesaJayaPage.
 import { HomeChurchPosterPage } from './homechurch/HomeChurchPosterPage.tsx';
 import { PersonalInvitePage } from './invite/PersonalInvitePage.tsx';
 import { ComeCheckInPage } from './come/ComeCheckInPage.tsx';
+import { ShaneArcadePage } from './shane/ShaneArcadePage.tsx';
+import { ShanePresentPage } from './shane/ShanePresentPage.tsx';
+import { ShaneAdminPage } from './shane/ShaneAdminPage.tsx';
 
 type RouteMode =
   | 'player'
+  | 'shane'
+  | 'shane-present'
+  | 'shane-admin'
   | 'sggame'
   | 'sggame-poster'
   | 'sgregister'
@@ -84,6 +90,9 @@ type RouteMode =
 
 function resolveRouteMode(pathname: string): RouteMode {
   const normalized = pathname.toLowerCase();
+  if (normalized.startsWith('/shanechristmasadmin')) return 'shane-admin';
+  if (normalized.startsWith('/shanechristmaspresent')) return 'shane-present';
+  if (normalized.startsWith('/shanechristmas')) return 'shane';
   if (normalized.startsWith('/invite/')) return 'invite';
   if (normalized.startsWith('/sggame/poster')) return 'sggame-poster';
   if (normalized.startsWith('/sggame')) return 'sggame';
@@ -301,7 +310,12 @@ export function App() {
   }, [urlPassToken, volunteerName, boothVoucherCode]);
 
   useEffect(() => {
-    if (routeMode === 'team' || routeMode === 'admin' || routeMode === 'come') {
+    if (
+      routeMode === 'team' ||
+      routeMode === 'admin' ||
+      routeMode === 'come' ||
+      routeMode === 'shane-admin'
+    ) {
       checkTeamSession()
         .then((res) => {
           setTeamAuthed(res.authenticated);
@@ -323,6 +337,18 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    if (routeMode === 'shane') {
+      document.title = 'Christmas @ Shane Home · Party Arcade';
+      return;
+    }
+    if (routeMode === 'shane-present') {
+      document.title = 'Live Arcade Rankings · Christmas @ Shane Home';
+      return;
+    }
+    if (routeMode === 'shane-admin') {
+      document.title = 'Host Admin · Christmas @ Shane Home';
+      return;
+    }
     const isSgRoute =
       routeMode === 'sggame' ||
       routeMode === 'sggame-poster' ||
@@ -335,7 +361,10 @@ export function App() {
 
   // Background Christmas music on Lobby, Claim, VIP Invitation & Church Booth
   useEffect(() => {
+    if (routeMode === 'shane') return;
     if (
+      routeMode === 'shane-present' ||
+      routeMode === 'shane-admin' ||
       routeMode === 'team' ||
       routeMode === 'admin' ||
       routeMode === 'come' ||
@@ -514,6 +543,42 @@ export function App() {
     routeMode === 'poster' ||
     routeMode === 'sggame-poster' ||
     routeMode === 'sgregister-poster';
+
+  if (routeMode === 'shane') {
+    return <ShaneArcadePage />;
+  }
+  if (routeMode === 'shane-present') {
+    return <ShanePresentPage />;
+  }
+  if (routeMode === 'shane-admin') {
+    if (teamAuthed === true) {
+      return (
+        <ShaneAdminPage
+          currentUser={teamUser}
+          onLoggedOut={() => {
+            setTeamUser(null);
+            setTeamAuthed(false);
+          }}
+        />
+      );
+    }
+    return (
+      <div className="shane-shell">
+        <main id="main-content" tabIndex={-1} className="shane-admin-wrap">
+          {teamAuthed === null ? (
+            <div className="card-panel">Checking session…</div>
+          ) : (
+            <TeamLogin
+              onAuthenticated={(user) => {
+                setTeamUser(user);
+                setTeamAuthed(true);
+              }}
+            />
+          )}
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div

@@ -40,6 +40,9 @@ import type {
   PersonalInviteRecord,
   PublicClaimResult,
   RunFinishResult,
+  ShaneAdminOverviewResponse,
+  ShanePlayerProfile,
+  ShanePresentResponse,
   SoulRegistrationInput,
   GuestSignupInput,
   GuestSignupResult,
@@ -789,6 +792,114 @@ export async function patchComeRecord(
   });
   return parseJsonOrThrow(res);
 }
+
+// --- Christmas @ Shane Home APIs ---
+
+export async function registerOrResumeShanePlayer(input: {
+  name: string;
+  phone: string;
+}): Promise<{ created: boolean; player: ShanePlayerProfile }> {
+  const res = await fetch('/api/shane/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  return parseJsonOrThrow(res);
+}
+
+export async function fetchShanePlayer(
+  playerToken: string
+): Promise<{ player: ShanePlayerProfile }> {
+  const res = await fetch(`/api/shane/player/${encodeURIComponent(playerToken)}`);
+  return parseJsonOrThrow(res);
+}
+
+export async function startShaneGameRun(params: {
+  gameId: ActiveGameId;
+  playerToken: string;
+}): Promise<{ runId: string }> {
+  const res = await fetch('/api/shane/runs/start', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  return parseJsonOrThrow(res);
+}
+
+export async function finishShaneGameRun(
+  runId: string,
+  body: {
+    playerToken: string;
+    score: number;
+    endReason: RoundEndReason;
+  }
+): Promise<RunFinishResult & { player: ShanePlayerProfile }> {
+  const res = await fetch(`/api/shane/runs/${encodeURIComponent(runId)}/finish`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return parseJsonOrThrow(res);
+}
+
+export async function fetchShanePresent(playerToken?: string): Promise<ShanePresentResponse> {
+  const qs = playerToken ? `?playerToken=${encodeURIComponent(playerToken)}` : '';
+  const res = await fetch(`/api/shane/present${qs}`, { cache: 'no-store' });
+  return parseJsonOrThrow(res);
+}
+
+export async function fetchShaneFullLeaderboard(
+  gameId: ActiveGameId,
+  playerToken?: string
+): Promise<FullGameLeaderboard> {
+  const qs = playerToken ? `?playerToken=${encodeURIComponent(playerToken)}` : '';
+  const res = await fetch(`/api/shane/leaderboard/${encodeURIComponent(gameId)}${qs}`, {
+    cache: 'no-store',
+  });
+  return parseJsonOrThrow(res);
+}
+
+export async function fetchShaneAdminOverview(): Promise<ShaneAdminOverviewResponse> {
+  const res = await fetch('/api/shane/admin/overview', {
+    credentials: 'include',
+    cache: 'no-store',
+  });
+  return parseJsonOrThrow(res);
+}
+
+export async function patchShaneAdminPlayer(
+  id: number,
+  patch: { name?: string; notes?: string }
+): Promise<{ player: ShanePlayerProfile }> {
+  const res = await fetch(`/api/shane/admin/players/${id}`, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch),
+  });
+  return parseJsonOrThrow(res);
+}
+
+export async function deleteShaneAdminPlayer(id: number): Promise<{ deleted: true }> {
+  const res = await fetch(`/api/shane/admin/players/${id}`, {
+    method: 'DELETE',
+    credentials: 'include',
+  });
+  return parseJsonOrThrow(res);
+}
+
+export async function resetShaneAdminData(
+  mode: 'scores_only' | 'all'
+): Promise<{ reset: true; overview: ShaneAdminOverviewResponse }> {
+  const res = await fetch('/api/shane/admin/reset', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mode }),
+  });
+  return parseJsonOrThrow(res);
+}
+
 
 
 

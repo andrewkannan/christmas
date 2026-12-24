@@ -1454,5 +1454,68 @@ export interface ComeRecordPatchInput {
   category?: string;
 }
 
+/* ============================================================================
+   Christmas @ Shane Home — Isolated Home Arcade, TV Present & Host Admin Types
+   ============================================================================ */
+
+export interface ShanePlayerProfile {
+  id: number;
+  playerToken: string;
+  name: string;
+  phone: string;
+  normalizedPhone: string;
+  notes: string;
+  bestScores: Partial<Record<ActiveGameId, number>>;
+  totalBestScore: number;
+  gamesPlayedCount: number;
+  createdAt: string;
+  lastPlayedAt: string;
+}
+
+export interface ShaneOverallEntry {
+  rank: number;
+  playerId: number;
+  name: string;
+  totalBestScore: number;
+  gamesPlayed: number;
+  bestScores: Partial<Record<ActiveGameId, number>>;
+  isMe: boolean;
+  lastPlayedAt: string;
+}
+
+export interface ShaneRecentRunEntry {
+  id: string;
+  playerName: string;
+  gameId: ActiveGameId;
+  score: number;
+  finishedAt: string;
+}
+
+export interface ShanePresentResponse {
+  shaneUrl: string;
+  totalPlayers: number;
+  totalRuns: number;
+  overallTop: ShaneOverallEntry[];
+  games: GameLeaderboard[];
+  recentRuns: ShaneRecentRunEntry[];
+  meOverall: ShaneOverallEntry | null;
+  updatedAt: string;
+}
+
+export interface ShaneAdminOverviewResponse {
+  players: ShanePlayerProfile[];
+  overallStandings: ShaneOverallEntry[];
+  games: GameLeaderboard[];
+  recentRuns: ShaneRecentRunEntry[];
+  stats: {
+    totalPlayers: number;
+    totalRuns: number;
+    highestTotalScore: number;
+    topPlayerName: string;
+    mostPopularGameId: ActiveGameId | null;
+  };
+}
+
+
 
 
