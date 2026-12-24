@@ -25,6 +25,7 @@ import {
   VolumeOffIcon,
   VolumeOnIcon,
 } from '../components/Icons.tsx';
+import { ConfettiBurst } from '../components/ConfettiBurst.tsx';
 import { FullLeaderboardModal } from '../components/FullLeaderboardModal.tsx';
 import { GameShell } from '../components/games/GameShell.tsx';
 import { GiftBreakerGame } from '../components/games/GiftBreakerGame.tsx';
@@ -47,12 +48,40 @@ const PLAYFIELDS: Record<ActiveGameId, ComponentType<PlayfieldProps>> = {
   'candy-match': CandyMatchGame,
 };
 
-const SHANE_GAME_ACCENTS: Record<ActiveGameId, { bg: string; fg: string; badge: string }> = {
-  'gift-breaker': { bg: 'linear-gradient(135deg, #be123c, #f43f5e)', fg: '#fffbeb', badge: 'Bounce & Pop' },
-  'santa-dash': { bg: 'linear-gradient(135deg, #047857, #10b981)', fg: '#fffbeb', badge: 'Fast Reflex' },
-  'present-drop': { bg: 'linear-gradient(135deg, #b45309, #f59e0b)', fg: '#1e1b4b', badge: 'Precision Drop' },
-  'gift-slash': { bg: 'linear-gradient(135deg, #7c3aed, #a855f7)', fg: '#fffbeb', badge: 'Arcade Swipe' },
-  'candy-match': { bg: 'linear-gradient(135deg, #0f766e, #14b8a6)', fg: '#fffbeb', badge: '3-Match Rush' },
+const SHANE_GAME_ACCENTS: Record<
+  ActiveGameId,
+  { bg: string; fg: string; badge: string; glow: string }
+> = {
+  'gift-breaker': {
+    bg: 'linear-gradient(135deg, #be123c, #f43f5e)',
+    fg: '#fffbeb',
+    badge: 'Bounce & Pop',
+    glow: '#f43f5e',
+  },
+  'santa-dash': {
+    bg: 'linear-gradient(135deg, #047857, #10b981)',
+    fg: '#fffbeb',
+    badge: 'Fast Reflex',
+    glow: '#10b981',
+  },
+  'present-drop': {
+    bg: 'linear-gradient(135deg, #b45309, #f59e0b)',
+    fg: '#1e1b4b',
+    badge: 'Precision Drop',
+    glow: '#f59e0b',
+  },
+  'gift-slash': {
+    bg: 'linear-gradient(135deg, #7c3aed, #a855f7)',
+    fg: '#fffbeb',
+    badge: 'Arcade Swipe',
+    glow: '#a855f7',
+  },
+  'candy-match': {
+    bg: 'linear-gradient(135deg, #0f766e, #14b8a6)',
+    fg: '#fffbeb',
+    badge: '3-Match Rush',
+    glow: '#14b8a6',
+  },
 };
 
 export function ShaneArcadePage() {
@@ -67,6 +96,7 @@ export function ShaneArcadePage() {
   const [phoneDraft, setPhoneDraft] = useState('');
   const [regBusy, setRegBusy] = useState(false);
   const [regError, setRegError] = useState('');
+  const [justJoinedKey, setJustJoinedKey] = useState<string | null>(null);
 
   const refreshPresent = useCallback(
     async (tokenOverride?: string) => {
@@ -133,6 +163,7 @@ export function ShaneArcadePage() {
       });
       saveShanePlayerLocal(registered);
       setPlayer(registered);
+      setJustJoinedKey(`joined-${Date.now()}`);
       playArcadeTone('fanfare');
       void refreshPresent(registered.playerToken);
     } catch (err) {
@@ -188,6 +219,7 @@ export function ShaneArcadePage() {
   return (
     <div className="shane-shell">
       <ShaneFestiveBackdrop />
+      {justJoinedKey && <ConfettiBurst key={justJoinedKey} intensity="medium" />}
 
       {/* Warm Living-Room Top Header */}
       <header className="shane-topbar">
@@ -442,6 +474,7 @@ export function ShaneArcadePage() {
                     <button
                       type="button"
                       className={`shane-game-card${myRank !== null && myRank <= 3 ? ` is-top-${myRank}` : ''}`}
+                      style={{ '--card-glow': accent.glow } as React.CSSProperties}
                       onClick={() => setActiveGameId(game.id)}
                     >
                       <div

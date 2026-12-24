@@ -24156,7 +24156,7 @@ body:has(.evang-page) {
   --accent-gold: #b45309;
   position: relative;
   min-height: 100dvh;
-  background: radial-gradient(circle at 18% 12%, #3b172d 0%, #1a152b 44%, #0d1b1e 100%);
+  background: radial-gradient(circle at 20% 10%, #4a1530 0%, #17122b 45%, #07191c 100%);
   color: #fffaf0;
   overflow-x: hidden;
   padding-bottom: 2.5rem;
@@ -24170,35 +24170,140 @@ body:has(.evang-page) {
   overflow: hidden;
 }
 
+@keyframes shane-aurora-drift {
+  0% { transform: translate3d(-6%, -2%, 0) rotate(-3deg) scaleX(1); opacity: 0.55; }
+  50% { transform: translate3d(5%, 3%, 0) rotate(2deg) scaleX(1.08); opacity: 0.78; }
+  100% { transform: translate3d(-2%, 1%, 0) rotate(-1deg) scaleX(0.98); opacity: 0.6; }
+}
+
+.shane-aurora {
+  position: absolute;
+  top: -18vh;
+  left: -12vw;
+  width: 124vw;
+  height: 48vh;
+  filter: blur(56px);
+  mix-blend-mode: screen;
+  animation: shane-aurora-drift 16s ease-in-out infinite alternate;
+}
+
+.shane-aurora--one {
+  background: linear-gradient(
+    105deg,
+    rgba(16, 185, 129, 0.34) 0%,
+    rgba(245, 158, 11, 0.36) 48%,
+    rgba(225, 29, 72, 0.34) 100%
+  );
+}
+
+.shane-aurora--two {
+  top: -10vh;
+  animation-duration: 21s;
+  animation-delay: -7s;
+  background: linear-gradient(
+    75deg,
+    rgba(251, 191, 36, 0.25) 0%,
+    rgba(168, 85, 247, 0.24) 50%,
+    rgba(52, 211, 153, 0.28) 100%
+  );
+}
+
+@keyframes shane-orb-breathe {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.38; }
+  100% { transform: translate3d(14px, -12px, 0) scale(1.12); opacity: 0.56; }
+}
+
 .shane-orb {
   position: absolute;
   border-radius: 999px;
-  filter: blur(75px);
-  opacity: 0.42;
+  filter: blur(78px);
+  opacity: 0.45;
+  animation: shane-orb-breathe 12s ease-in-out infinite alternate;
 }
 
 .shane-orb--amber {
-  width: 380px;
-  height: 380px;
+  width: 400px;
+  height: 400px;
   top: -80px;
   right: -60px;
-  background: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.48);
 }
 
 .shane-orb--berry {
-  width: 340px;
-  height: 340px;
+  width: 360px;
+  height: 360px;
   bottom: 8%;
   left: -80px;
-  background: rgba(225, 29, 72, 0.36);
+  animation-delay: -4s;
+  background: rgba(225, 29, 72, 0.38);
 }
 
 .shane-orb--pine {
-  width: 360px;
-  height: 360px;
+  width: 380px;
+  height: 380px;
   bottom: -90px;
   right: 12%;
-  background: rgba(16, 185, 129, 0.25);
+  animation-delay: -8s;
+  background: rgba(16, 185, 129, 0.28);
+}
+
+.shane-magic-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+@keyframes shane-sway {
+  0%, 100% { transform: rotate(-3.2deg); }
+  50% { transform: rotate(3.2deg); }
+}
+
+.shane-ornament-wrap {
+  position: fixed;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform-origin: top center;
+  animation: shane-sway 6.5s ease-in-out infinite;
+  pointer-events: none;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.45));
+}
+
+.shane-ornament-cord {
+  width: 2px;
+  background: linear-gradient(180deg, rgba(253, 230, 138, 0.25), rgba(253, 230, 138, 0.88));
+}
+
+.shane-ornament-cap {
+  width: 14px;
+  height: 8px;
+  border-radius: 3px 3px 1px 1px;
+  background: linear-gradient(90deg, #b45309, #fde68a, #b45309);
+  border: 1px solid rgba(255, 251, 235, 0.55);
+}
+
+.shane-ornament-ball {
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+
+.shane-ornament-ball.is-crimson {
+  background: radial-gradient(circle at 32% 28%, #fda4af 0%, #e11d48 36%, #881337 100%);
+  box-shadow: 0 0 22px rgba(225, 29, 72, 0.45);
+}
+
+.shane-ornament-ball.is-gold {
+  background: radial-gradient(circle at 32% 28%, #fef3c7 0%, #f59e0b 38%, #92400e 100%);
+  box-shadow: 0 0 22px rgba(251, 191, 36, 0.48);
+}
+
+.shane-ornament-ball.is-emerald {
+  background: radial-gradient(circle at 32% 28%, #a7f3d0 0%, #10b981 38%, #064e3b 100%);
+  box-shadow: 0 0 22px rgba(16, 185, 129, 0.42);
 }
 
 .shane-garland {
@@ -24346,9 +24451,10 @@ body:has(.evang-page) {
 .shane-player-hero {
   border-radius: 1.35rem;
   padding: 1.2rem 1.2rem;
-  background: linear-gradient(155deg, rgba(136, 19, 55, 0.72) 0%, rgba(30, 27, 75, 0.85) 55%, rgba(6, 78, 59, 0.76) 100%);
-  border: 1.5px solid rgba(251, 191, 36, 0.45);
-  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.35);
+  background: linear-gradient(155deg, rgba(136, 19, 55, 0.78) 0%, rgba(28, 22, 62, 0.88) 55%, rgba(6, 78, 59, 0.8) 100%);
+  border: 1.5px solid rgba(251, 191, 36, 0.5);
+  backdrop-filter: blur(14px);
+  box-shadow: inset 0 1px 0 rgba(253, 230, 138, 0.42), 0 18px 40px rgba(0, 0, 0, 0.42);
   display: grid;
   gap: 0.55rem;
 }
@@ -24415,8 +24521,8 @@ body:has(.evang-page) {
   padding: 1.25rem 1.2rem;
   background: #fffaf2;
   color: #1c1917;
-  border: 2px solid #f59e0b;
-  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.34);
+  border: 2px solid #fbbf24;
+  box-shadow: 0 0 0 1px rgba(253, 230, 138, 0.45), 0 0 38px rgba(245, 158, 11, 0.25), 0 22px 44px rgba(0, 0, 0, 0.44);
   display: grid;
   gap: 0.8rem;
 }
@@ -24515,11 +24621,13 @@ body:has(.evang-page) {
 }
 
 .shane-mini-standings {
-  border-radius: 1.1rem;
-  padding: 0.85rem 0.95rem;
-  background: rgba(255, 250, 242, 0.96);
-  color: #1c1917;
-  border: 1.5px solid rgba(251, 191, 36, 0.55);
+  border-radius: 1.15rem;
+  padding: 0.9rem 1rem;
+  background: rgba(16, 20, 42, 0.84);
+  color: #fffaf0;
+  border: 1.5px solid rgba(251, 191, 36, 0.48);
+  backdrop-filter: blur(14px);
+  box-shadow: inset 0 1px 0 rgba(253, 230, 138, 0.28), 0 14px 32px rgba(0, 0, 0, 0.36);
   display: grid;
   gap: 0.55rem;
 }
@@ -24533,14 +24641,14 @@ body:has(.evang-page) {
 }
 
 .shane-mini-standings__head strong {
-  font-size: 0.86rem;
+  font-size: 0.88rem;
   font-weight: 900;
-  color: #881337;
+  color: #fde68a;
 }
 
 .shane-mini-standings__head span {
   font-size: 0.72rem;
-  color: #78716c;
+  color: rgba(255, 250, 240, 0.74);
   font-weight: 700;
 }
 
@@ -24553,32 +24661,32 @@ body:has(.evang-page) {
   display: flex;
   align-items: center;
   gap: 0.55rem;
-  padding: 0.45rem 0.65rem;
-  border-radius: 0.75rem;
-  background: #f8f5ef;
-  border: 1px solid #e7e0d4;
+  padding: 0.46rem 0.68rem;
+  border-radius: 0.78rem;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .shane-podium-item.is-rank-1 {
-  background: linear-gradient(90deg, #fef3c7, #fffbeb);
-  border-color: #f59e0b;
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.28), rgba(190, 18, 60, 0.24));
+  border-color: #fbbf24;
 }
 
 .shane-podium-item.is-me {
-  box-shadow: inset 0 0 0 2px #059669;
+  box-shadow: inset 0 0 0 1.5px #34d399;
 }
 
 .shane-podium-item__name {
   flex: 1 1 auto;
-  font-size: 0.85rem;
+  font-size: 0.86rem;
   font-weight: 800;
-  color: #1c1917;
+  color: #ffffff;
 }
 
 .shane-podium-item__score {
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   font-weight: 900;
-  color: #9f1239;
+  color: #fde68a;
 }
 
 .shane-game-grid {
@@ -24593,27 +24701,30 @@ body:has(.evang-page) {
   width: 100%;
   text-align: left;
   border-radius: 1.15rem;
-  padding: 0.82rem 0.9rem;
-  background: rgba(255, 251, 245, 0.97);
-  color: #1c1917;
-  border: 1.5px solid rgba(251, 191, 36, 0.48);
+  padding: 0.85rem 0.92rem;
+  background: rgba(17, 21, 44, 0.86);
+  color: #fffaf0;
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  border-left: 4px solid var(--card-glow, #fbbf24);
+  backdrop-filter: blur(14px);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.75rem;
   cursor: pointer;
-  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.24);
-  transition: transform 0.14s ease, box-shadow 0.14s ease;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.34), 0 0 22px color-mix(in srgb, var(--card-glow, #fbbf24) 20%, transparent);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
 }
 
 .shane-game-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.34);
+  border-color: var(--card-glow, #fbbf24);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.44), 0 0 30px color-mix(in srgb, var(--card-glow, #fbbf24) 38%, transparent);
 }
 
 .shane-game-card.is-top-1 {
-  border-color: #f59e0b;
-  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35), 0 12px 24px rgba(0, 0, 0, 0.28);
+  border-color: #fbbf24;
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.55), 0 0 28px rgba(251, 191, 36, 0.28), 0 14px 28px rgba(0, 0, 0, 0.38);
 }
 
 .shane-game-card__icon {
@@ -24622,7 +24733,7 @@ body:has(.evang-page) {
   border-radius: 1rem;
   display: grid;
   place-items: center;
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.16);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28), 0 0 14px color-mix(in srgb, var(--card-glow, #fbbf24) 30%, transparent);
 }
 
 .shane-game-card__body {
@@ -24641,13 +24752,13 @@ body:has(.evang-page) {
   margin: 0;
   font-size: 1rem;
   font-weight: 900;
-  color: #1c1917;
+  color: #fffbeb;
 }
 
 .shane-game-card__tag {
   font-size: 0.69rem;
   font-weight: 700;
-  color: #78716c;
+  color: rgba(255, 250, 240, 0.72);
 }
 
 .shane-game-card__meta {
@@ -24662,20 +24773,21 @@ body:has(.evang-page) {
   display: inline-flex;
   align-items: center;
   gap: 0.24rem;
-  color: #b45309;
+  color: #fde68a;
   font-weight: 800;
 }
 
 .shane-game-card__open {
-  color: #047857;
+  color: #6ee7b7;
   font-weight: 700;
 }
 
 .shane-game-card__best {
-  padding: 0.1rem 0.45rem;
+  padding: 0.1rem 0.48rem;
   border-radius: 999px;
-  background: #ede9fe;
-  color: #5b21b6;
+  background: rgba(167, 139, 250, 0.22);
+  border: 1px solid rgba(196, 181, 253, 0.45);
+  color: #ede9fe;
   font-weight: 800;
   font-size: 0.7rem;
 }
@@ -24698,7 +24810,7 @@ body:has(.evang-page) {
 
 /* ---- /shanechristmaspresent Living-Room TV Widescreen Board ---- */
 .shane-tv-shell {
-  padding: 1rem 1.25rem;
+  padding: 2.2rem 1.25rem 1rem;
   min-height: 100dvh;
 }
 
@@ -24711,6 +24823,80 @@ body:has(.evang-page) {
   gap: 0.9rem;
 }
 
+@keyframes shane-toast-pop {
+  0% { opacity: 0; transform: translate(-50%, 18px) scale(0.94); }
+  100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+@keyframes shane-shine-sweep {
+  0% { transform: translateX(-140%) skewX(-22deg); }
+  55%, 100% { transform: translateX(220%) skewX(-22deg); }
+}
+
+@keyframes shane-halo-flow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes shane-crown-bob {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(-5px) rotate(4deg); }
+}
+
+@keyframes shane-card-fresh {
+  0% { box-shadow: 0 0 0 3px #fbbf24, 0 0 36px rgba(251, 191, 36, 0.72); }
+  100% { box-shadow: 0 12px 28px rgba(0, 0, 0, 0.34), 0 0 22px color-mix(in srgb, var(--card-glow, #fbbf24) 22%, transparent); }
+}
+
+.shane-tv-toast {
+  position: fixed;
+  bottom: 6.6rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  z-index: 40;
+  overflow: hidden;
+  display: grid;
+  gap: 0.14rem;
+  padding: 0.75rem 1.55rem;
+  border-radius: 1.15rem;
+  background: linear-gradient(135deg, rgba(136, 19, 55, 0.96), rgba(30, 27, 75, 0.96));
+  border: 2px solid #fbbf24;
+  color: #fffbeb;
+  text-align: center;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55), 0 0 34px rgba(251, 191, 36, 0.45);
+  animation: shane-toast-pop 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.shane-tv-toast.is-crown {
+  background: linear-gradient(135deg, rgba(180, 83, 9, 0.97), rgba(159, 18, 57, 0.97));
+  border-color: #fef08a;
+  box-shadow: 0 20px 46px rgba(0, 0, 0, 0.6), 0 0 44px rgba(253, 224, 71, 0.62);
+}
+
+.shane-tv-toast strong {
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: #fef08a;
+}
+
+.shane-tv-toast span:not(.shane-tv-toast__shine) {
+  font-size: 0.84rem;
+  color: #fffaf0;
+}
+
+.shane-tv-toast__shine {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 44%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  animation: shane-shine-sweep 2.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
 .shane-tv-header {
   display: flex;
   flex-wrap: wrap;
@@ -24719,9 +24905,10 @@ body:has(.evang-page) {
   gap: 0.85rem;
   padding: 0.85rem 1.15rem;
   border-radius: 1.15rem;
-  background: rgba(18, 22, 41, 0.78);
-  border: 1.5px solid rgba(251, 191, 36, 0.45);
-  backdrop-filter: blur(12px);
+  background: rgba(18, 22, 41, 0.8);
+  border: 1.5px solid rgba(251, 191, 36, 0.5);
+  backdrop-filter: blur(14px);
+  box-shadow: inset 0 1px 0 rgba(253, 230, 138, 0.35), 0 18px 40px rgba(0, 0, 0, 0.38);
 }
 
 .shane-tv-brand {
@@ -24739,6 +24926,7 @@ body:has(.evang-page) {
   place-items: center;
   font-size: 1.75rem;
   border: 1.5px solid #fde68a;
+  box-shadow: 0 8px 20px rgba(245, 158, 11, 0.35);
 }
 
 .shane-tv-brand__eyebrow {
@@ -24783,6 +24971,27 @@ body:has(.evang-page) {
   color: #fde68a;
 }
 
+.shane-tv-ctl-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  border: 1px solid rgba(253, 230, 138, 0.42);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fde68a;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  font-size: 1rem;
+  font-weight: 800;
+  transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+}
+
+.shane-tv-ctl-btn:hover {
+  transform: translateY(-1px);
+  background: rgba(251, 191, 36, 0.22);
+  border-color: #fde68a;
+}
+
 .shane-tv-live-pill {
   display: inline-flex;
   align-items: center;
@@ -24823,10 +25032,11 @@ body:has(.evang-page) {
 .shane-tv-qr-panel {
   border-radius: 1.35rem;
   padding: 1.35rem 1.2rem;
-  background: linear-gradient(165deg, #fffdf8 0%, #fef3c7 100%);
-  color: #1c1917;
-  border: 3px solid #f59e0b;
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.35);
+  background: linear-gradient(165deg, rgba(88, 16, 40, 0.9) 0%, rgba(20, 18, 44, 0.94) 55%, rgba(12, 34, 38, 0.92) 100%);
+  color: #fffaf0;
+  border: 2px solid rgba(251, 191, 36, 0.72);
+  backdrop-filter: blur(16px);
+  box-shadow: inset 0 1px 0 rgba(253, 230, 138, 0.42), 0 0 42px rgba(245, 158, 11, 0.2), 0 22px 48px rgba(0, 0, 0, 0.45);
   display: grid;
   align-content: center;
   justify-items: center;
@@ -24835,34 +25045,45 @@ body:has(.evang-page) {
 }
 
 .shane-tv-qr-kicker {
-  padding: 0.28rem 0.75rem;
+  padding: 0.28rem 0.82rem;
   border-radius: 999px;
-  background: #881337;
-  color: #fffbeb;
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  color: #1c1917;
   font-size: 0.74rem;
   font-weight: 900;
   letter-spacing: 0.06em;
+  box-shadow: 0 6px 16px rgba(245, 158, 11, 0.32);
 }
 
 .shane-tv-qr-heading {
   margin: 0;
   font-size: 2rem;
   font-weight: 900;
-  color: #881337;
+  color: #fffbeb;
+  text-shadow: 0 2px 18px rgba(251, 191, 36, 0.45);
   line-height: 1.05;
 }
 
+.shane-tv-qr-halo {
+  padding: 5px;
+  border-radius: 1.38rem;
+  background: linear-gradient(135deg, #fbbf24, #fb7185, #34d399, #fbbf24);
+  background-size: 240% 240%;
+  animation: shane-halo-flow 6s ease infinite;
+  box-shadow: 0 0 34px rgba(251, 191, 36, 0.42);
+}
+
 .shane-tv-qr-frame {
-  padding: 0.7rem;
-  border-radius: 1.15rem;
+  padding: 0.72rem;
+  border-radius: 1.12rem;
   background: #ffffff;
-  border: 2px solid #d97706;
-  box-shadow: 0 12px 26px rgba(180, 83, 9, 0.2);
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.35);
 }
 
 .shane-tv-qr-img {
   display: block;
-  width: min(280px, 100%);
+  width: min(272px, 100%);
   height: auto;
   border-radius: 0.5rem;
 }
@@ -24879,7 +25100,7 @@ body:has(.evang-page) {
 .shane-tv-steps {
   width: 100%;
   display: grid;
-  gap: 0.4rem;
+  gap: 0.42rem;
   text-align: left;
 }
 
@@ -24887,10 +25108,11 @@ body:has(.evang-page) {
   display: flex;
   align-items: center;
   gap: 0.55rem;
-  padding: 0.44rem 0.65rem;
-  border-radius: 0.75rem;
-  background: rgba(255, 255, 255, 0.8);
-  border: 1px solid rgba(217, 119, 6, 0.28);
+  padding: 0.46rem 0.68rem;
+  border-radius: 0.78rem;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(253, 230, 138, 0.28);
+  color: #fffaf0;
   font-size: 0.86rem;
 }
 
@@ -24898,7 +25120,7 @@ body:has(.evang-page) {
   width: 24px;
   height: 24px;
   border-radius: 999px;
-  background: #be123c;
+  background: linear-gradient(135deg, #f59e0b, #be123c);
   color: #ffffff;
   display: grid;
   place-items: center;
@@ -24908,11 +25130,12 @@ body:has(.evang-page) {
 }
 
 .shane-tv-url-pill {
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 800;
-  color: #78350f;
-  background: rgba(217, 119, 6, 0.14);
-  padding: 0.34rem 0.8rem;
+  color: #fde68a;
+  background: rgba(251, 191, 36, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.34);
+  padding: 0.34rem 0.82rem;
   border-radius: 999px;
   word-break: break-all;
 }
@@ -24926,9 +25149,10 @@ body:has(.evang-page) {
 .shane-tv-overall-card {
   border-radius: 1.25rem;
   padding: 1rem 1.15rem;
-  background: rgba(18, 22, 41, 0.78);
-  border: 1.5px solid rgba(251, 191, 36, 0.52);
-  backdrop-filter: blur(12px);
+  background: rgba(18, 22, 41, 0.82);
+  border: 1.5px solid rgba(251, 191, 36, 0.56);
+  backdrop-filter: blur(14px);
+  box-shadow: inset 0 1px 0 rgba(253, 230, 138, 0.32), 0 18px 40px rgba(0, 0, 0, 0.38);
   display: grid;
   gap: 0.75rem;
 }
@@ -24968,27 +25192,61 @@ body:has(.evang-page) {
   gap: 0.75rem;
 }
 
+.shane-tv-podium.is-olympic {
+  align-items: end;
+  padding-top: 0.45rem;
+}
+
 .shane-tv-podium-tile {
+  position: relative;
+  overflow: hidden;
   border-radius: 1rem;
   padding: 0.85rem 0.95rem;
   background: rgba(255, 255, 255, 0.1);
-  border: 1.5px solid rgba(255, 255, 255, 0.2);
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
   display: grid;
   gap: 0.28rem;
 }
 
+.shane-tv-podium-tile__shine {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 46%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.16), transparent);
+  animation: shane-shine-sweep 4.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.shane-tv-float-crown {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.72rem;
+  font-size: 1.45rem;
+  line-height: 1;
+  filter: drop-shadow(0 4px 10px rgba(251, 191, 36, 0.65));
+  animation: shane-crown-bob 2.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
 .shane-tv-podium-tile.is-rank-1 {
-  background: linear-gradient(155deg, rgba(245, 158, 11, 0.34), rgba(190, 18, 60, 0.3));
+  background: linear-gradient(155deg, rgba(245, 158, 11, 0.42), rgba(190, 18, 60, 0.34));
   border-color: #fbbf24;
-  box-shadow: 0 10px 26px rgba(245, 158, 11, 0.22);
+  box-shadow: inset 0 1px 0 rgba(254, 240, 138, 0.45), 0 12px 30px rgba(245, 158, 11, 0.28);
+}
+
+.shane-tv-podium.is-olympic .shane-tv-podium-tile.is-rank-1 {
+  min-height: 118px;
+  transform: translateY(-6px);
 }
 
 .shane-tv-podium-tile.is-rank-2 {
-  border-color: rgba(226, 232, 240, 0.65);
+  background: linear-gradient(155deg, rgba(148, 163, 184, 0.22), rgba(30, 41, 59, 0.42));
+  border-color: rgba(226, 232, 240, 0.72);
 }
 
 .shane-tv-podium-tile.is-rank-3 {
-  border-color: rgba(251, 146, 60, 0.65);
+  background: linear-gradient(155deg, rgba(217, 119, 6, 0.22), rgba(67, 20, 7, 0.38));
+  border-color: rgba(251, 146, 60, 0.72);
 }
 
 .shane-tv-podium-tile__badge {
@@ -25045,14 +25303,24 @@ body:has(.evang-page) {
 }
 
 .shane-tv-game-card {
-  border-radius: 1rem;
-  padding: 0.8rem 0.9rem;
-  background: rgba(255, 251, 245, 0.96);
-  color: #1c1917;
-  border: 1.5px solid rgba(251, 191, 36, 0.45);
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.05rem;
+  padding: 0.85rem 0.95rem;
+  background: rgba(16, 20, 42, 0.84);
+  color: #fffaf0;
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  border-top: 3px solid var(--card-glow, #fbbf24);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.34), 0 0 22px color-mix(in srgb, var(--card-glow, #fbbf24) 22%, transparent);
   display: grid;
   gap: 0.55rem;
   align-content: start;
+}
+
+.shane-tv-game-card.is-fresh {
+  border-color: #fbbf24;
+  animation: shane-card-fresh 2.4s ease-out;
 }
 
 .shane-tv-game-card__head {
@@ -25068,18 +25336,19 @@ body:has(.evang-page) {
   display: grid;
   place-items: center;
   flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25), 0 0 12px color-mix(in srgb, var(--card-glow, #fbbf24) 30%, transparent);
 }
 
 .shane-tv-game-card__head h3 {
   margin: 0;
   font-size: 0.95rem;
   font-weight: 900;
-  color: #1c1917;
+  color: #fffbeb;
 }
 
 .shane-tv-game-card__head small {
   font-size: 0.7rem;
-  color: #78716c;
+  color: rgba(255, 250, 240, 0.72);
   font-weight: 700;
 }
 
@@ -25087,7 +25356,7 @@ body:has(.evang-page) {
   padding: 0.55rem 0;
   font-size: 0.8rem;
   font-weight: 700;
-  color: #047857;
+  color: #6ee7b7;
 }
 
 .shane-tv-game-list {
@@ -25095,28 +25364,29 @@ body:has(.evang-page) {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.28rem;
+  gap: 0.3rem;
 }
 
 .shane-tv-game-list li {
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.3rem 0.5rem;
-  border-radius: 0.55rem;
-  background: #f5f0e6;
+  padding: 0.32rem 0.55rem;
+  border-radius: 0.58rem;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.11);
   font-size: 0.82rem;
 }
 
 .shane-tv-game-list li.is-rank-1 {
-  background: #fef3c7;
-  border: 1px solid #f59e0b;
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.28), rgba(190, 18, 60, 0.2));
+  border-color: rgba(251, 191, 36, 0.68);
 }
 
 .shane-tv-game-name {
   flex: 1 1 auto;
   font-weight: 800;
-  color: #1c1917;
+  color: #ffffff;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -25124,7 +25394,7 @@ body:has(.evang-page) {
 
 .shane-tv-game-score {
   font-weight: 900;
-  color: #9f1239;
+  color: #fde68a;
 }
 
 .shane-tv-ticker {
@@ -25170,8 +25440,10 @@ body:has(.evang-page) {
 .shane-admin-hero {
   border-radius: 1.35rem;
   padding: 1.25rem 1.35rem;
-  background: linear-gradient(155deg, rgba(136, 19, 55, 0.76), rgba(18, 22, 41, 0.88));
-  border: 1.5px solid rgba(251, 191, 36, 0.45);
+  background: linear-gradient(155deg, rgba(136, 19, 55, 0.8), rgba(18, 22, 41, 0.9));
+  border: 1.5px solid rgba(251, 191, 36, 0.52);
+  backdrop-filter: blur(14px);
+  box-shadow: inset 0 1px 0 rgba(253, 230, 138, 0.4), 0 18px 42px rgba(0, 0, 0, 0.42);
   display: grid;
   gap: 1rem;
 }
@@ -25242,8 +25514,10 @@ body:has(.evang-page) {
 }
 
 .shane-admin-panel {
-  background: #fffdf9;
+  background: rgba(255, 253, 249, 0.98);
   color: #1c1917;
+  border: 1.5px solid rgba(251, 191, 36, 0.45);
+  box-shadow: 0 0 0 1px rgba(253, 230, 138, 0.28), 0 18px 40px rgba(0, 0, 0, 0.36);
   padding: 1.15rem 1.2rem;
   display: grid;
   gap: 0.85rem;
@@ -25354,13 +25628,33 @@ body:has(.evang-page) {
   .shane-admin-kpis {
     grid-template-columns: 1fr;
   }
+  .shane-tv-podium.is-olympic {
+    align-items: stretch;
+    padding-top: 0;
+  }
+  .shane-tv-podium.is-olympic .shane-tv-podium-tile.is-rank-1 {
+    min-height: auto;
+    transform: none;
+  }
+  .shane-ornament-wrap {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .fu-mini-btn--remind.is-flashing,
   .fu-mini-btn--wishes.is-flashing,
   .shane-bulb,
-  .shane-flake {
+  .shane-flake,
+  .shane-aurora,
+  .shane-orb,
+  .shane-ornament-wrap,
+  .shane-tv-qr-halo,
+  .shane-tv-float-crown,
+  .shane-tv-podium-tile__shine,
+  .shane-tv-toast,
+  .shane-tv-toast__shine,
+  .shane-tv-game-card.is-fresh {
     animation: none;
   }
 }
